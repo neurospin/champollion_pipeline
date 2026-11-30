@@ -8,10 +8,12 @@ from run_cortical_tiles.py, which no longer re-exports them.
 import glob
 import os
 from os.path import isdir, join
+from pathlib import PurePath
 
 from cortical_tiles.brainvisa.utils.skip_list import session_key
 from soma import aims
 
+from champollion_pipeline.file_indexer.pipeline_checks import T1MRI_DIR
 from champollion_pipeline.run_cortical_tiles_graphs import GraphListing
 from champollion_pipeline.utils.qc_report import REASON_SEPARATOR, read_qc_tsv
 from champollion_pipeline.utils.skeleton_qc import compute_skeleton_reasons
@@ -49,6 +51,21 @@ def resolve_graph_paths(morpho_dir: str, path_to_graph: str, subject: str) -> li
             continue
         rels.add(rel)
     return sorted(rels)
+
+
+def list_skeleton_search_folders(input_abs: str, path_sk_with_hull: str, subject: str) -> list[str]:
+    """The ``<subject>/t1mri/<acquisition>`` folders the skeleton look-up of ``path_sk_with_hull`` reaches.
+
+    When the value's first segment is the t1mri folder and a second one follows, the existing folders the
+    first two segments match (``*`` the only wildcard, resolve_graph_paths' rule), each as
+    ``<subject>/<rel>`` in POSIX form, sorted; else none. No file opened.
+    """
+    first, _, rest = path_sk_with_hull.partition("/")
+    acquisition = rest.partition("/")[0]
+    if first != T1MRI_DIR or not acquisition:
+        return []
+    rels = resolve_graph_paths(input_abs, f"{first}/{acquisition}", subject)
+    return sorted(f"{subject}/{PurePath(rel).as_posix()}" for rel in rels)
 
 
 def resolve_bids_graph_paths(morpho_dir: str, path_to_graph: str, volume_id: str) -> list[str]:

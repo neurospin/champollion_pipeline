@@ -101,8 +101,8 @@ dataset:
   crops_path: ''
   embeddings_path: ''
   njobs: 22
-  path_to_graph: t1mri/default_acquisition/default_analysis/folds/3.3/base
-  path_sk_with_hull: t1mri/default_acquisition/default_analysis/segmentation
+  path_to_graph: t1mri/*/default_analysis/folds/3.3/base
+  path_sk_with_hull: t1mri/*/default_analysis/segmentation
   sk_qc_path: ''
   masks_version: canonical_corrected_26_1
   region_masks: []

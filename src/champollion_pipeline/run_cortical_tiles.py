@@ -53,6 +53,7 @@ from champollion_pipeline.run_cortical_tiles_inputs import (
     fetch_input_qc_rows,
     fetch_sk_qc_ids,
     find_dotted_ids,
+    list_skeleton_search_folders,
 )
 from champollion_pipeline.run_cortical_tiles_whole_brain import (
     compute_fusion_failure_status,
@@ -94,7 +95,7 @@ from champollion_pipeline.utils.region_masks import (
     refuse_masks_with_region_masks,
 )
 from champollion_pipeline.utils.resource_copy import grants_no_write, replace_with_writable_copy
-from champollion_pipeline.utils.skeleton_qc import save_config_skel_qc, save_crop_qc
+from champollion_pipeline.utils.skeleton_qc import has_skeleton_reason, save_config_skel_qc, save_crop_qc
 from champollion_pipeline.utils.transform_qc import transform_qc_rows
 
 logger = logging.getLogger(__name__)
@@ -345,8 +346,16 @@ class RunCorticalTiles(ScriptBuilder):
         for row in rows:
             if row["qc"] == 0:
                 log = logger.warning if row["reason"] == REASON_EXCLUDED_BY_SK_QC else logger.error
-                log(f"input QC excluded {row['participant_id']}: {row['reason']}")
+                log(self._describe_exclusion(input_abs, row))
         return qc_path, any(row["qc"] == 1 for row in rows), save_crop_qc(join(output_abs, DERIVATIVES_FOLDER), rows)
+
+    def _describe_exclusion(self, input_abs: str, row: dict[str, object]) -> str:
+        """Record of a qc 0 input_qc.tsv ``row``; a skeleton reason also names the acquisition folders searched."""
+        record = f"input QC excluded {row['participant_id']}: {row['reason']}"
+        if not has_skeleton_reason(row):
+            return record
+        folders = list_skeleton_search_folders(input_abs, self.args.path_sk_with_hull, str(row["participant_id"]))
+        return f"{record}; skeletons searched in {', '.join(folders)}" if folders else record
 
     def _list_input_types(self) -> list[str]:
         """Input types of this run: --input-types, else INPUT_TYPES_DEFAULT."""
