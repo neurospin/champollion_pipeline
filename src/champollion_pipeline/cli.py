@@ -58,6 +58,7 @@ from champollion_pipeline.config import (
     GraphSelectionFilterError,
     PipelineConfig,
     check_graph_selection_filters,
+    graph_selection_filters,
 )
 from champollion_pipeline.derivatives_layout import compute_champollion_configs_root as compute_champollion_configs_root
 from champollion_pipeline.derivatives_layout import compute_combined_embeddings_dir as compute_combined_embeddings_dir
@@ -309,7 +310,12 @@ class PipelineOrchestrator:
 
 def _default_stage_indexer(config: PipelineConfig) -> StageIndexer:
     """The one place the sequential stages' indexer adapter is chosen."""
-    return FileIndexStageIndexer(config.outputs_path, config.dataset.bids, config.dataset.path_to_graph or "")
+    return FileIndexStageIndexer(
+        config.outputs_path,
+        config.dataset.bids,
+        config.dataset.path_to_graph or "",
+        filters=graph_selection_filters(config.dataset),
+    )
 
 
 # ====================== CLI Interface ======================
