@@ -17,6 +17,7 @@ from champollion_pipeline.derivatives_layout import (
     compute_run_log_derivatives_dir,
     compute_run_log_path,
 )
+from champollion_pipeline.file_indexer.scan_id import SCAN_KEY_PARTS
 from champollion_pipeline.process_setup import init_pipeline_process
 from champollion_pipeline.utils.input_kind import T1_SUFFIXES, find_t1_files
 from champollion_pipeline.utils.nifti_check import check_nifti_input
@@ -28,7 +29,6 @@ NO_BIDS_SUBJECT = "no_bids_subject"
 NO_BIDS_ENTITY = "no_bids_entity"
 DEFAULT_ACQUISITION = "default_acquisition"
 T1W_ENDING = "_T1w"  # input_kind's _BIDS_T1_ENDING is private
-ENTITY_KEY_PARTS = ("ses", "acq", "run")  # cortical_tiles skip_list.SESSION_PARTS: stage 1 imports no cortical_tiles
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +90,7 @@ def _compute_bids_key(name: str) -> _InputKey:
 
 
 def _compute_entity_key(acquisition: str) -> tuple[str | None, ...]:
-    """Values of the ses, acq and run entities of an acquisition folder, None for an absent one.
+    """Values of the SCAN_KEY_PARTS entities of an acquisition folder, None for an absent one.
 
     The first value of each key counts, so an absent entity equals only an absent one and the order of the
     entities in the folder text does not count.
@@ -100,7 +100,7 @@ def _compute_entity_key(acquisition: str) -> tuple[str | None, ...]:
         entity = _bids_entity(part)
         if entity is not None:
             values.setdefault(*entity)
-    return tuple(values.get(key) for key in ENTITY_KEY_PARTS)
+    return tuple(values.get(key) for key in SCAN_KEY_PARTS)
 
 
 def _bids_participant_id(name: str) -> str | None:
@@ -167,7 +167,7 @@ class GenerateMorphologistGraphs(ScriptBuilder):
 
     @staticmethod
     def _find_colliding_scans(groups: dict[tuple[str, str], list[tuple[str, str]]]) -> set[tuple[str, str]]:
-        """Scans of one participant whose different acquisition folders hold equal ses, acq and run entities.
+        """Scans of one participant whose different acquisition folders hold equal SCAN_KEY_PARTS entities.
 
         Only scans none of whose files is refused count (a refused one goes out on its own reason).
         """

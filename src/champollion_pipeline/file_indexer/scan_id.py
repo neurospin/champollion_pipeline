@@ -5,12 +5,25 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-# Mirrors cortical_tiles (read-only submodule)
-# external/cortical_tiles/cortical_tiles/brainvisa/generate_skeletons.py,
-# GraphConvert2Skeleton.get_skeleton_filename: with --bids the sequential subject ID is the subject
-# followed by '_' + the first match of each pattern, in this fixed order, a missing entity skipped.
-# Inlined, not imported: upstream it is an inline method body that needs aims.
-_BIDS_ENTITY_PATTERNS: tuple[str, ...] = ("ses-([^_/]+)", "acq-([^_/]+)", "run-([^_/]+)")
+# Named set "scan key parts", in key order: the one definition of a scan's entity parts (stage 1 imports it).
+SCAN_KEY_PARTS: tuple[str, ...] = ("ses", "acq", "run", "ana")
+# ana- counts only as an entity: at the path start or right after '/' or '_' (never inside a word: banana-2).
+_ENTITY_BOUNDARY: dict[str, str] = {"ana": r"(?<![^/_])"}
+_SCAN_KEY_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
+    re.compile(_ENTITY_BOUNDARY.get(part, "") + rf"{part}-[^_/]+") for part in SCAN_KEY_PARTS
+)
+
+
+def scan_key(subject: str, path: str, bids: bool) -> str:
+    """Pipeline scan key of ``subject`` and ``path``: the owner of the scan-id rule.
+
+    Outside BIDS mode the subject alone. In BIDS mode the subject followed by '_' plus the first match in
+    ``path`` of each SCAN_KEY_PARTS entity, in that order, an absent entity skipped. Mirror of cortical_tiles
+    skip_list.session_key (dev 1d84766), not an import: the kernel layer imports no cortical_tiles.
+    """
+    if not bids:
+        return subject
+    return "_".join([subject, *(match[0] for match in (p.search(path) for p in _SCAN_KEY_PATTERNS) if match)])
 
 
 @dataclass(frozen=True, order=True)
@@ -21,8 +34,8 @@ class ScanId:
     top-level subject folder name and ``acquisition`` the acquisition folder name, kept verbatim and
     never split (``default_acquisition``, ``ses-V1``, ``ses-1_run-1``). Identity, hash and ordering are
     ``(subject, acquisition)``; ``bids`` (the subjects follow --bids naming) is not part of identity.
-    ``str()`` is the sequential pipeline's subject ID: the subject alone, or with ``bids`` the subject
-    followed by the ses-, acq- and run- entities found in ``path_prefix``, in that order.
+    ``str()`` is the sequential pipeline's subject ID: ``scan_key(subject, path_prefix, bids)``, the subject
+    alone, or with ``bids`` the subject followed by the SCAN_KEY_PARTS entities found in ``path_prefix``.
     """
 
     subject: str
@@ -35,11 +48,4 @@ class ScanId:
         return f"{self.subject}/t1mri/{self.acquisition}"
 
     def __str__(self) -> str:
-        if not self.bids:
-            return self.subject
-        parts = [self.subject]
-        for pattern in _BIDS_ENTITY_PATTERNS:
-            match = re.search(pattern, self.path_prefix)
-            if match:
-                parts.append(match[0])
-        return "_".join(parts)
+        return scan_key(self.subject, self.path_prefix, self.bids)
