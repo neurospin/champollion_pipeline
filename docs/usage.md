@@ -776,7 +776,7 @@ Stage 2's skeleton check and the pre-check of `main.py` accept two names for the
 
 A hemisphere with either name counts as found. When the pre-check reports a missing skeleton, it names the classic pattern if the subject has a `t1mri` folder, and the morphologist-cli pattern otherwise.
 
-The pre-check also finds subjects without a `t1mri` folder: a subject folder that holds no `t1mri` acquisition but has a `.arg` graph below it is checked as one scan, its subject folder found by graph discovery. As in graph discovery, only the first session of a subject is kept for now.
+The pre-check also finds subjects without a `t1mri` folder: a subject folder that holds no `t1mri` acquisition but has a `.arg` graph below it is checked from its graphs, its subject folder found by graph discovery. Without `--bids` such a subject is one scan. With `--bids` each session, run and analysis folder holding a graph (`ses-*`, `run-*`, `ana-*`) is its own scan, named by its scan key (for example `sub-01_ses-1_run-0_ana-0`), and `--session`, `--run` and `--analysis` keep only the scans whose folder name starts with a match of their value. A subject with a `t1mri` folder keeps one scan per acquisition folder, in both modes and whatever the filters.
 
 ## Replay config
 

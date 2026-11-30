@@ -6,12 +6,15 @@ the scan folder; the sequential pre-stage report uses ``check_subject_patterns``
 with patterns relative to the subject folder. After a sequential stage,
 ``build_output_report`` indexes the stage's output directory and counts its files
 by extension. ``FileIndexStageIndexer`` is the default StageIndexer adapter main.py
-uses for the sequential stages' pre and post index files. Patterns and paths come
+uses for the sequential stages' pre and post index files; in BIDS mode its pre-check
+lists a subject without t1mri folder as one scan per session, run and analysis of
+its selected graphs (the run's --session, --run and --analysis filters applied). Patterns and paths come
 from the user's configuration, so they are checked, never trusted.
 """
 
 from __future__ import annotations
 
+import functools
 import glob
 import json
 import logging
@@ -32,7 +35,7 @@ from champollion_pipeline.utils.skeleton_qc import ANY_DEPTH_SEGMENT, SKELETON_A
 from champollion_pipeline.utils.subject_folders import find_graph_subject_folder, list_morphologist_subjects
 
 from .btree import BTree
-from .scan_id import ScanId
+from .scan_id import ScanId, scan_key
 
 logger = logging.getLogger(__name__)
 
@@ -134,8 +137,10 @@ class SubjectEligibilityReport:
 class SubjectEligibilityChecker:
     """Index ``subjects_dir`` and check the required patterns of each scan.
 
-    A scan is one Morphologist acquisition folder ``<subject>/t1mri/<acquisition>``, or, for a subject with no such
-    folder but a graph below it (a morphologist-cli tree), the subject folder itself. Patterns are
+    A scan is one Morphologist acquisition folder ``<subject>/t1mri/<acquisition>``. A subject with no such folder
+    but a graph below it (a morphologist-cli or morphologist-bids tree) is listed from its graphs and judged on its
+    subject folder: one scan per subject without ``bids``; with ``bids``, one scan per distinct (session, run,
+    analysis) of its ``graph_selector`` items, named by ``scan_key``. Patterns are
     relative to it for ``scan_has_pattern`` and ``check``, and to the subject folder for
     ``scan_has_subject_pattern`` and ``check_subject_patterns``. ``path_to_graph`` only records the
     dataset's graph sub-path for the caller and is read by no method. Not thread-safe: use one
@@ -151,6 +156,7 @@ class SubjectEligibilityChecker:
         path_to_graph: str = "",
         btree_order: int = 64,
         include_hidden: bool = False,
+        graph_selector: Callable[[str], list[GraphItem]] | None = None,
     ) -> None:
         if isinstance(required_patterns, str):
             raise TypeError("required_patterns must be a list of patterns, not a single string")
@@ -167,6 +173,9 @@ class SubjectEligibilityChecker:
         self.include_hidden = include_hidden
         self._tree: BTree | None = None
         self._warned_subjects: set[str] = set()
+        # folder -> its select_graphs items, filters bound by the caller; read on BIDS graph-only subjects only.
+        self._graph_selector = graph_selector or FileIndexStageIndexer("").select_graphs
+        self._graph_scans: frozenset[ScanId] = frozenset()
 
     def list_scans(self) -> list[ScanId]:
         """Return the scans of the subject folders under ``subjects_dir``, sorted.
@@ -177,21 +186,59 @@ class SubjectEligibilityChecker:
             logger.warning("Subjects directory not found or not a directory: %s", self.subjects_dir)
             return []
         scans: list[ScanId] = []
-        graph_subjects: frozenset[str] | None = None
+        graph_only: list[ScanId] = []
+        graph_subjects: list[frozenset[str]] = []  # non-BIDS: _graph_subjects(), computed at most once per call
         for subject in list_morphologist_subjects(self.subjects_dir):
             if self.bids and not subject.startswith(BIDS_SUBJECT_PREFIX):
                 continue
             acquisitions = self._acquisitions(subject)
-            if not acquisitions:
-                if graph_subjects is None:
-                    graph_subjects = self._graph_subjects()
-                if subject in graph_subjects:
-                    scans.append(ScanId(subject, "", bids=self.bids))
-                else:
-                    self._warn_no_acquisition(subject)
+            if acquisitions:
+                scans.extend(ScanId(subject, acquisition, bids=self.bids) for acquisition in acquisitions)
                 continue
-            scans.extend(ScanId(subject, acquisition, bids=self.bids) for acquisition in acquisitions)
+            graph_scans = self._graph_only_scans(subject, graph_subjects)
+            if graph_scans:
+                scans.extend(graph_scans)
+                graph_only.extend(graph_scans)
+            else:
+                self._warn_no_acquisition(subject)
+        self._graph_scans = frozenset(graph_only)
         return sorted(scans)
+
+    def _graph_only_scans(self, subject: str, graph_subjects: list[frozenset[str]]) -> list[ScanId]:
+        """Scans of a subject folder holding no t1mri acquisition, listed from its graphs.
+
+        BIDS mode: ``_bids_graph_scans``. Non-BIDS mode: one ``ScanId(subject, "")`` when a graph names the subject
+        (``_graph_subjects``, memoised in ``graph_subjects`` for the current listing), else none.
+        """
+        if self.bids:
+            return self._bids_graph_scans(subject)
+        if not graph_subjects:
+            graph_subjects.append(self._graph_subjects())
+        return [ScanId(subject, "", bids=self.bids)] if subject in graph_subjects[0] else []
+
+    def _bids_graph_scans(self, subject: str) -> list[ScanId]:
+        """One scan per distinct (session, run, analysis) of the subject folder's selected graphs.
+
+        The graph selector (select_graphs, the run's filters bound) reads this one subject folder; the first item of
+        a triple, in its order, names the scan: its acquisition is ``scan_key`` of the subject and that graph's path
+        relative to ``subjects_dir``, the leading ``<subject>_`` removed. None counts as a value. An OSError (the folder
+        vanished or is unreadable) gives no scan; a ValueError (a bad filter) reaches the caller.
+        O(entries below the subject folder) + O(items log items).
+        """
+        folder = join(self.subjects_dir, subject)
+        try:
+            items = self._graph_selector(folder)
+        except OSError:
+            logger.debug("Cannot select the graphs of %s; no scan taken from it", folder, exc_info=True)
+            return []
+        by_triple: dict[tuple[str | None, str | None, str | None], ScanId] = {}
+        for item in items:
+            triple = (item.attributes["session"], item.attributes["run"], item.attributes["analysis"])
+            if triple in by_triple:
+                continue
+            key = scan_key(subject, f"{subject}/{item.path}", True)
+            by_triple[triple] = ScanId(subject, key[len(subject) + 1 :], bids=True)
+        return list(dict.fromkeys(by_triple.values()))
 
     def scan_has_pattern(self, scan_id: ScanId, pattern: str) -> bool:
         """Return True when an indexed file matches ``<path_prefix>/<pattern>``."""
@@ -329,15 +376,18 @@ class SubjectEligibilityChecker:
             T1MRI_DIR,
         )
 
-    @staticmethod
-    def _scan_folder(scan_id: ScanId) -> str:
-        """Relative folder of a scan: ``<subject>/t1mri/<acquisition>``, or the subject folder of a graph-only scan."""
-        return scan_id.path_prefix if scan_id.acquisition else scan_id.subject
+    def _scan_folder(self, scan_id: ScanId) -> str:
+        """Relative folder of a scan: ``<subject>/t1mri/<acquisition>``, or the subject folder of a graph-only scan.
 
-    @staticmethod
-    def _full_pattern(scan_id: ScanId, pattern: str) -> str:
+        A graph-only scan has an empty acquisition (non-BIDS) or is one of the last listing's graph-only scans (BIDS).
+        """
+        if not scan_id.acquisition or scan_id in self._graph_scans:
+            return scan_id.subject
+        return scan_id.path_prefix
+
+    def _full_pattern(self, scan_id: ScanId, pattern: str) -> str:
         """The single place a scan and a pattern are composed: ``<scan folder>/<pattern>``."""
-        return f"{SubjectEligibilityChecker._scan_folder(scan_id)}/{pattern}"
+        return f"{self._scan_folder(scan_id)}/{pattern}"
 
     def _save_index(self, path: str) -> None:
         """Write the index as BTree.to_dict() JSON, atomically."""
@@ -403,10 +453,19 @@ def build_input_index(folders: list[str], save_index_to: str, btree_order: int =
 class FileIndexStageIndexer:  # noqa: V102 - used by main.py
     """Default StageIndexer adapter: B-tree JSON indexes index_<phase>_<stage>.json under outputs_path."""
 
-    def __init__(self, outputs_path: str, bids: bool = False, path_to_graph: str = "") -> None:
+    def __init__(
+        self,
+        outputs_path: str,
+        bids: bool = False,
+        path_to_graph: str = "",
+        filters: Mapping[str, str] | None = None,
+    ) -> None:
+        """filters: the run's select_graphs filters (session, run, analysis), checked at once; ValueError if invalid."""
+        _compile_filters(filters or {})
         self.outputs_path = outputs_path
         self.bids = bids
         self.path_to_graph = path_to_graph
+        self.filters = dict(filters or {})
 
     def _index_path(self, phase: str, stage_name: str) -> str | None:
         """Path of the pre/post index JSON of a stage, or None without outputs_path."""
@@ -433,6 +492,7 @@ class FileIndexStageIndexer:  # noqa: V102 - used by main.py
                 stage_name=stage_name,
                 bids=self.bids,
                 path_to_graph=self.path_to_graph,
+                graph_selector=functools.partial(self.select_graphs, filters=self.filters),
             )
             checker.check_subject_patterns(save_index_to=index_path).log_summary()
             return
