@@ -374,6 +374,7 @@ class GenerateSnapshots(ScriptBuilder):
                     mesh_path=white_mesh,
                 )
                 snapshots.append(snap)
+                logger.output(f"Sulcal snapshot {out}: subject {first.attributes['subject']}, graph {first_path}")
             except Exception as e:
                 logger.exception(f"Error processing {first_path}: {e}")
 
