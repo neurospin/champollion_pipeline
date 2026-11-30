@@ -59,6 +59,7 @@ ANALYSIS_PATH = "t1mri/default_acquisition/default_analysis"
 REAL_GRAPH_FOLDER = f"{ANALYSIS_PATH}/folds/3.1"
 REAL_SKELETON_FOLDER = f"{ANALYSIS_PATH}/segmentation"
 ANY_ACQUISITION_SKELETON_PATH = "t1mri/*/default_analysis/segmentation"
+ANY_ACQUISITION_GRAPH_PATH = "t1mri/*/default_analysis/folds/3.3/base"
 
 
 @dataclass
@@ -585,4 +586,11 @@ def test_failed_crop_status_stays(stage):
 
 
 def test_default_skeleton_path_is_the_segmentation_folder():
-    assert DatasetConfig().path_sk_with_hull == REAL_SKELETON_FOLDER
+    assert DatasetConfig().path_sk_with_hull == ANY_ACQUISITION_SKELETON_PATH
+
+
+# ====================== REQ-ARGDISC-BDRABCZUK-161BED1F0AB4: default graph folder ======================
+
+
+def test_default_graph_path_is_any_acquisition_base_folder():
+    assert DatasetConfig().path_to_graph == ANY_ACQUISITION_GRAPH_PATH

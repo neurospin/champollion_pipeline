@@ -117,6 +117,8 @@ class SubjectEligibilityReport:
     input_dir: str
     eligible: list[ScanId] = field(default_factory=list)
     ineligible: dict[ScanId, list[str]] = field(default_factory=dict)
+    # Name of an ineligible scan in the WARNING; a scan absent here is named str(scan)
+    scan_names: dict[ScanId, str] = field(default_factory=dict)
 
     def log_summary(self) -> None:
         """Log the summary record, and one warning when a scan is ineligible."""
@@ -130,7 +132,10 @@ class SubjectEligibilityReport:
             self.input_dir,
         )
         if self.ineligible:
-            details = "; ".join(f"{scan} missing {', '.join(missing)}" for scan, missing in self.ineligible.items())
+            details = "; ".join(
+                f"{self.scan_names.get(scan, str(scan))} missing {', '.join(missing)}"
+                for scan, missing in self.ineligible.items()
+            )
             logger.warning("Pre-check %s: %d ineligible scans: %s", self.stage_name, len(self.ineligible), details)
 
 
@@ -315,11 +320,22 @@ class SubjectEligibilityChecker:
             missing = [p for p in self.required_patterns if not has_pattern(scan, p)]
             if missing:
                 report.ineligible[scan] = [self._describe_missing(scan, p) for p in missing]
+                report.scan_names[scan] = self._describe_scan(scan)
             else:
                 report.eligible.append(scan)
         if save_index_to is not None:
             self._save_index(save_index_to)
         return report
+
+    def _describe_scan(self, scan_id: ScanId) -> str:
+        """Name of a scan in the WARNING: ``<subject>/t1mri/<acquisition>`` for a classic scan, else ``str(scan_id)``.
+
+        A classic scan is one listed from a t1mri acquisition folder (its scan folder is its path_prefix), in both
+        ``bids`` modes; a graph-only scan keeps its sequential ID. O(1), no I/O.
+        """
+        if self._scan_folder(scan_id) == scan_id.path_prefix:
+            return scan_id.path_prefix
+        return str(scan_id)
 
     def _describe_missing(self, scan_id: ScanId, pattern: str) -> str:
         """Text a report names for a missing ``pattern``: never the raw alternatives string.

@@ -10,6 +10,8 @@ REQ-PRECHECK-BDRABCZUK-853A20036CEC: on a one-scan subject whose path_to_graph l
 pre-check and input_qc.tsv agree on missing graphs.
 REQ-PRECHECK-BDRABCZUK-E5BA26B20CC8: ineligible scans come in ScanId order, however the file system lists folders.
 REQ-PRECHECK-BDRABCZUK-6898C699FF81: the index file holds the same bytes, however the file system lists folders.
+REQ-ARGDISC-BDRABCZUK-CBD6AD2C2D47: the WARNING names a classic scan <subject>/t1mri/<acquisition>, so the expected
+keys below are scan folders, not subjects.
 
 Each test goes through PipelineOrchestrator.run() with the crop step mocked and reads the records the user
 reads, so it holds wherever the fix sits. Each tree also holds a complete subject: that subject is what the
@@ -84,6 +86,11 @@ def _add_graphs(scan_dir: Path, subject: str, sides: str = "LR") -> None:
 def _add_skeletons(scan_dir: Path, subject: str, sides: str = "LR") -> None:
     for side in sides:
         _touch(scan_dir / SKELETON_SUBPATH / f"{side}skeleton_{subject}.nii.gz")
+
+
+def _scan_name(subject: str, acquisition: str = ACQUISITION) -> str:
+    """The name the pre-check WARNING gives a classic scan: its folder <subject>/t1mri/<acquisition>."""
+    return f"{subject}/t1mri/{acquisition}"
 
 
 def _skeleton_pattern(side: str) -> str:
@@ -185,7 +192,7 @@ def test_absent_hemisphere_graph_is_missing(subjects, run_pre_check, absent, pre
 
     result = run_pre_check()
 
-    assert result.missing == {OTHER_SUBJECT: {f"{GRAPH_PATH}/{absent}*.arg"}}
+    assert result.missing == {_scan_name(OTHER_SUBJECT): {f"{GRAPH_PATH}/{absent}*.arg"}}
     assert result.counts == (1, 2)
 
 
@@ -197,7 +204,7 @@ def test_graph_of_another_acquisition_does_not_count(subjects, run_pre_check):
     result = run_pre_check(ANY_ACQUISITION_GRAPH_PATH, ANY_ACQUISITION_SKELETON_PATH, bids=True)
 
     expected = {f"{ANY_ACQUISITION_GRAPH_PATH}/{side}*.arg" for side in "LR"}
-    assert result.missing == {f"{COMPLETE_SUBJECT}_ses-2": expected}
+    assert result.missing == {_scan_name(COMPLETE_SUBJECT, "ses-2"): expected}
     assert result.counts == (1, 2)
 
 
@@ -209,7 +216,7 @@ def test_literal_path_names_one_acquisition(subjects, run_pre_check):
     result = run_pre_check()
 
     expected = {f"{GRAPH_PATH}/{side}*.arg" for side in "LR"} | {_skeleton_pattern(side) for side in "LR"}
-    assert result.missing == {COMPLETE_SUBJECT: expected}
+    assert result.missing == {_scan_name(COMPLETE_SUBJECT, "other_acquisition"): expected}
     assert result.counts == (1, 2)
 
 
@@ -240,7 +247,7 @@ def test_glob_characters_in_path_are_literal(subjects, run_pre_check, folder):
 
     result = run_pre_check(path_to_graph)
 
-    assert result.missing == {OTHER_SUBJECT: {f"{path_to_graph}/{side}*.arg" for side in "LR"}}
+    assert result.missing == {_scan_name(OTHER_SUBJECT): {f"{path_to_graph}/{side}*.arg" for side in "LR"}}
     assert result.counts == (1, 2)
 
 
@@ -262,7 +269,7 @@ def test_bids_session_path_is_reported_verbatim(subjects, run_pre_check):
 
     result = run_pre_check(session_path, bids=True)
 
-    assert result.missing == {OTHER_SUBJECT: {f"{session_path}/{side}*.arg" for side in "LR"}}
+    assert result.missing == {_scan_name(OTHER_SUBJECT): {f"{session_path}/{side}*.arg" for side in "LR"}}
 
 
 def test_graph_outside_scan_folder_is_missing(subjects, run_pre_check):
@@ -273,7 +280,7 @@ def test_graph_outside_scan_folder_is_missing(subjects, run_pre_check):
 
     result = run_pre_check(outside_path)
 
-    assert result.missing == {OTHER_SUBJECT: {f"{outside_path}/{side}*.arg" for side in "LR"}}
+    assert result.missing == {_scan_name(OTHER_SUBJECT): {f"{outside_path}/{side}*.arg" for side in "LR"}}
 
 
 # ====================== REQ-PRECHECK-BDRABCZUK-05899543409B: skeleton ======================
@@ -293,7 +300,7 @@ def test_present_skeleton_is_not_missing(subjects, run_pre_check, path_to_graph,
 
     result = run_pre_check(path_to_graph, path_sk_with_hull)
 
-    assert result.missing == {OTHER_SUBJECT: {f"{path_to_graph}/{side}*.arg" for side in "LR"}}
+    assert result.missing == {_scan_name(OTHER_SUBJECT): {f"{path_to_graph}/{side}*.arg" for side in "LR"}}
 
 
 @pytest.mark.parametrize(("absent", "present"), [("L", "R"), ("R", "L")])
@@ -306,7 +313,7 @@ def test_absent_skeleton_is_missing(subjects, run_pre_check, absent, present):
 
     result = run_pre_check()
 
-    assert result.missing == {OTHER_SUBJECT: {_skeleton_pattern(absent)}}
+    assert result.missing == {_scan_name(OTHER_SUBJECT): {_skeleton_pattern(absent)}}
     assert result.counts == (1, 2)
 
 
@@ -320,7 +327,7 @@ def test_other_volume_is_not_a_skeleton(subjects, run_pre_check):
 
     result = run_pre_check()
 
-    assert result.missing == {OTHER_SUBJECT: {_skeleton_pattern("R")}}
+    assert result.missing == {_scan_name(OTHER_SUBJECT): {_skeleton_pattern("R")}}
 
 
 # ====================== REQ-PRECHECK-BDRABCZUK-853A20036CEC: the two views ======================
@@ -355,8 +362,8 @@ def _labelled_graphs_in_side_named_session(graph_dir: Path, subject: str) -> Non
 
 
 def _pre_check_sides(result: PreCheck, subject: str) -> set[str]:
-    """Hemispheres whose graph pattern the pre-check reported missing for ``subject``."""
-    matches = (GRAPH_SIDE_PATTERN.search(pattern) for pattern in result.missing.get(subject, ()))
+    """Hemispheres whose graph pattern the pre-check reported missing for the one scan of ``subject``."""
+    matches = (GRAPH_SIDE_PATTERN.search(pattern) for pattern in result.missing.get(_scan_name(subject), ()))
     return {match[1] for match in matches if match}
 
 
@@ -415,8 +422,8 @@ def test_ineligible_scans_keep_their_order(subjects, run_pre_check, listing):
         result = run_pre_check()
 
     assert result.details == (
-        f"{OTHER_SUBJECT} missing {GRAPH_PATH}/L*.arg, {GRAPH_PATH}/R*.arg; "
-        f"{third_subject} missing {_skeleton_pattern('L')}, {_skeleton_pattern('R')}"
+        f"{_scan_name(OTHER_SUBJECT)} missing {GRAPH_PATH}/L*.arg, {GRAPH_PATH}/R*.arg; "
+        f"{_scan_name(third_subject)} missing {_skeleton_pattern('L')}, {_skeleton_pattern('R')}"
     )
 
 
