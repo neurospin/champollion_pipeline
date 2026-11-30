@@ -292,6 +292,7 @@ champollion_pipeline/
 │       ├── process_setup.py
 │       ├── cli_options.py           # Registry of champollion-pipeline arguments, one per config field
 │       ├── env_file.py              # Reads champollion-pipeline --env files and CHAMPOLLION_* variables (python-dotenv)
+│       ├── flag_aliases.py          # Kebab-case flag helper: deprecated underscore aliases that log a WARNING
 │       ├── replay_config.py         # Writes the replay config of a champollion-pipeline run into its logs folder (--config replays it)
 │       ├── run_masks.py             # Resolves the run's per-region Mask version map once before stage 1 (--region-masks)
 │       ├── mask_version_checks.py   # Stops champollion-pipeline before stage 1 when a Mask version contradicts the local model set (--allow-version-mismatch)
