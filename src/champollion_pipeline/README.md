@@ -30,6 +30,7 @@ Subpackages, each with its own README:
 | `config.py` | `DatasetConfig`, `PipelineConfig` and `ConfigLoader`, which loads and saves the pipeline YAML config. |
 | `derivatives_layout.py` | Where the champollion_V1 outputs live in a dataset's derivatives tree (configs, crops, embeddings, snapshots, models cache, run logs). Pure path computation. |
 | `env_file.py` | Reads the HF token, root path, config path, stage dependencies and data root from a `--env` file and from the process environment. |
+| `flag_aliases.py` | `add_kebab_argument`: declares a kebab-case flag with its underscore spelling as a deprecated alias; help and errors show the kebab spelling, the underscore one logs one WARNING per run. Standard library only. |
 | `generate_champollion_config.py` | Stage 3 script: writes the champollion_V1 dataset YAML configs for each region of the crops. |
 | `generate_embeddings.py` | Stage 4 script: runs champollion_V1's `evaluate.py` for each region model to write per-region embeddings. |
 | `generate_labelling_qc.py` | Writes a labelling QC TSV: per subject, whether both labelled hemisphere graphs that cortical_tiles needs exist. |
