@@ -41,6 +41,7 @@ from champollion_pipeline.process_setup import init_pipeline_process
 from champollion_pipeline.run_cortical_tiles_graphs import (
     GraphListing,
     compute_several_sets_message,
+    graph_filters,
     list_subject_graphs,
     log_unlabelled,
     write_graphs_file,
@@ -76,7 +77,6 @@ from champollion_pipeline.utils.cortical_tiles_config import (
     write_crop_config,
     write_marker_names,
 )
-from champollion_pipeline.utils.graph_item import LooseGraphError
 from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER, LABELLING_SESSION_CANDIDATES
 from champollion_pipeline.utils.qc_report import (
     CROP_KIND_MASK,
@@ -118,7 +118,11 @@ class _ExplicitLabellingSession(argparse.Action):
 
 ROOT_FORBIDDEN_SUBSTRINGS = ("ses-", "acq-", "run-", "_cropped")
 EXIT_SEVERAL_LABELLING_SETS = 2  # cortical_tiles' own status for several labelling sets
-EXIT_LOOSE_GRAPH = 2  # a graph outside any subject folder: the entry layer maps LooseGraphError to status 2
+EXIT_GRAPH_LISTING = 2  # any ValueError of the graph listing (loose graph, invalid filter) stops the run
+_GRAPH_FILTER_HELP = (
+    "Regular expression matched at the start of the {prefix} folder name of a graph of a subject folder holding "
+    "no t1mri folder (Python re.match). Read with --bids and without --path_to_graph; default empty: no filter."
+)
 
 
 class RunCorticalTiles(ScriptBuilder):
@@ -150,6 +154,9 @@ class RunCorticalTiles(ScriptBuilder):
                 "Without it, a subject folder holding graphs of several labelling sets stops the run (status 2).",
                 default=None,
             )
+            .add_argument("--session", default="", metavar="REGEX", help=_GRAPH_FILTER_HELP.format(prefix="ses-"))
+            .add_argument("--run", default="", metavar="REGEX", help=_GRAPH_FILTER_HELP.format(prefix="run-"))
+            .add_argument("--analysis", default="", metavar="REGEX", help=_GRAPH_FILTER_HELP.format(prefix="ana-"))
             .add_required_argument("--path_sk_with_hull", "Contains the sub-path where to get the skeleton with hull.")
             .add_optional_argument("--sk_qc_path", "The path to the QC file if it exists.", default="")
             .add_flag(
@@ -516,21 +523,28 @@ class RunCorticalTiles(ScriptBuilder):
         """The graph listing of a run without --path_to_graph (None with it); one WARNING per unlabelled listing."""
         if self.args.path_to_graph is not None:
             return None
-        listing = list_subject_graphs(input_abs, self.args.graph_label, FileIndexStageIndexer("").discover_graphs)
+        listing = list_subject_graphs(
+            input_abs,
+            self.args.graph_label,
+            FileIndexStageIndexer("").select_graphs,
+            bids=self.args.bids,
+            filters=graph_filters(self.args.session, self.args.run, self.args.analysis),
+        )
         log_unlabelled(listing)
         return listing
 
     def _prepare_graphs(self, input_abs: str) -> tuple[GraphListing | None, int | None]:
         """The graph listing (None with --path_to_graph) and the status that stops the run before any crop command.
 
-        A graph outside any subject folder, or a subject folder with several labelling sets and no --graph_label,
-        stops it with status 2 after one ERROR record.
+        A graph outside any subject folder, a --session, --run or --analysis value that is no valid regular
+        expression, or a subject folder with several labelling sets and no --graph_label, stops it with status 2
+        after one ERROR record.
         """
         try:
             graphs = self._list_graphs(input_abs)
-        except LooseGraphError as error:
+        except ValueError as error:  # LooseGraphError included
             logger.error(str(error))
-            return None, EXIT_LOOSE_GRAPH
+            return None, EXIT_GRAPH_LISTING
         if graphs is not None and graphs.several_sets:
             logger.error(compute_several_sets_message(graphs))
             return graphs, EXIT_SEVERAL_LABELLING_SETS

@@ -15,7 +15,7 @@ from pathlib import Path
 from champollion_utils.script_builder import ScriptBuilder
 
 from champollion_pipeline._stage_base import PipelineStage, StageResult, existing_dir
-from champollion_pipeline.config import DatasetConfig, PipelineConfig
+from champollion_pipeline.config import DatasetConfig, PipelineConfig, graph_selection_filters
 from champollion_pipeline.derivatives_layout import (
     DEFAULT_MASKS_VERSION,
     compute_champollion_configs_root,
@@ -125,6 +125,7 @@ class RunCorticalTilesStage(PipelineStage):
             args.append(f"--labelling_session={self.config.dataset.labelling_session}")
         if self.config.dataset.graph_label:
             args.append(f"--graph_label={self.config.dataset.graph_label}")
+        args.extend(f"--{name}={value}" for name, value in graph_selection_filters(self.config.dataset).items())
 
         if self.config.dataset.sk_qc_path:
             args.append(f"--sk_qc_path={self.config.dataset.sk_qc_path}")

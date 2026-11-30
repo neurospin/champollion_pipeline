@@ -261,6 +261,9 @@ Datasets whose crops were built before the `skel_seed` key existed used clock-se
 |---|---|---|---|
 | `--path_to_graph` | `PATTERN` | none: graph discovery | Optional. Glob pattern to `.arg` graph files, relative to the subjects dir; `*` matches a variable path segment. Without it, graphs are found by graph discovery. |
 | `--graph_label` | `LABEL` | none | Labelling set (for example `default_session_auto`) whose graphs graph discovery lists in preference. Without it, several labelling sets in a subject folder stop the run with status 2. |
+| `--session` | `REGEX` | empty: no `ses-` filter, every session is its own scan | Regular expression matched at the start of the `ses-` folder name of a graph (Python `re.match`); graphs of other sessions are left out of the graphs map. Read with `--bids` and without `--path_to_graph`. |
+| `--run` | `REGEX` | empty: no `run-` filter, every run is its own scan | Regular expression matched at the start of the `run-` folder name of a graph (Python `re.match`); graphs of other runs are left out of the graphs map. Read with `--bids` and without `--path_to_graph`. |
+| `--analysis` | `REGEX` | empty: no `ana-` filter, every analysis is its own scan | Regular expression matched at the start of the `ana-` folder name of a graph (Python `re.match`); graphs of other analyses are left out of the graphs map. Read with `--bids` and without `--path_to_graph`. |
 | `--path_sk_with_hull` | `SUBPATH` | none: required | **Required.** Skeleton-with-hull sub-path, relative to the subjects dir. |
 | `--sk_qc_path` | `PATH` | none: every subject is processed | Path to QC TSV file (`participant_id` and `qc` columns, see [QC File](#qc-file)); subjects with `qc` 0 are skipped |
 | `--sk_qc_input_only` | - | off | Limit the input QC to the subjects of the input: an id of the `--sk_qc_path` file with no input subject folder gets no `input_qc.tsv` row. For a run on part of the cohort the file covers. |
