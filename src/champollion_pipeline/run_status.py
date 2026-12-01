@@ -1,0 +1,207 @@
+"""Run status file of a champollion-pipeline run: <outputs_path>/run_status.json, schema_version 1.
+
+The batch GUI, or any reader, follows a run's stage-level progress from this file after the GUI is closed. The file is
+rewritten atomically at run open, at each stage start and end, and at run finish; there is no periodic heartbeat.
+
+Inputs:
+    The process: sys.argv (each secret option value written as ***), the host name and the process ID, captured
+    when RunStatusFile is built.
+    PipelineOrchestrator and ChampollionPipeline (cli.py): the outputs_path folder, the enabled stages in run order,
+    each stage boundary and the exit status of the process.
+
+Outputs:
+    <outputs_path>/run_status.json: one JSON object (schema_version, argv, host, pid, started_at, ended_at,
+    heartbeat_at, exit_status, stages [{name, state, started_at, ended_at, exit_code}]). Times are local ISO 8601
+    date-times with their UTC offset, in milliseconds. When the file cannot be written, one warning names its path and
+    the error and the run goes on.
+
+```mermaid
+flowchart LR
+    cli[cli.py] -.calls.-> this[run_status.py]
+    this --> status[(outputs_path/run_status.json)]
+    status --> gui[batch GUI]
+```
+"""
+
+import json
+import logging
+import os
+import socket
+from collections.abc import Callable, Sequence
+from datetime import datetime
+from pathlib import Path
+
+logger = logging.getLogger(__name__)
+
+RUN_STATUS_FILE = "run_status.json"
+SCHEMA_VERSION = 1
+PENDING = "pending"
+RUNNING = "running"
+COMPLETED = "completed"
+PARTIAL = "partial"
+FAILED = "failed"
+SKIPPED = "skipped"
+SECRET_NAME_PARTS = ("token", "secret", "password", "key")
+REDACTED = "***"
+
+_TERMINAL_STATES = frozenset((COMPLETED, PARTIAL, FAILED))
+
+
+def _local_now() -> datetime:
+    """The current local time with its UTC offset."""
+    return datetime.now().astimezone()
+
+
+def _iso(moment: datetime | None) -> str | None:
+    """moment as an ISO 8601 date-time in milliseconds, with its UTC offset; None stays None."""
+    return None if moment is None else moment.isoformat(timespec="milliseconds")
+
+
+def stage_state(succeeded: bool, partial: bool) -> str:
+    """The state of an ended stage: failed when it did not succeed, partial when it succeeded partly, else completed."""
+    if not succeeded:
+        result = FAILED
+    elif partial:
+        result = PARTIAL
+    else:
+        result = COMPLETED
+    assert succeeded or result == "failed", 'RunStatusFile.stage_state post: succeeded or result == "failed"'
+    assert not succeeded or not partial or result == "partial", (
+        'RunStatusFile.stage_state post: not succeeded or not partial or result == "partial"'
+    )
+    assert not succeeded or partial or result == "completed", (
+        'RunStatusFile.stage_state post: not succeeded or partial or result == "completed"'
+    )
+    return result
+
+
+def redact_argv(argv: Sequence[str]) -> list[str]:
+    """A copy of argv with the value of each secret option replaced by ***; argv itself is left unchanged.
+
+    argv[0] is the program and is copied as is. After it, an argument starting with - is an option, named by its text
+    before the first = (the whole argument without =). The option is secret when its lower-case name contains a member
+    of SECRET_NAME_PARTS. A secret option written name=value becomes name=***. A secret option without = takes the next
+    argument as its value, replaced by ***, unless it is the last argument or the next argument starts with -: then
+    nothing is replaced and that next argument is judged on its own.
+    """
+    result = list(argv)
+    index = 1
+    while index < len(result):
+        argument = result[index]
+        index += 1
+        if not argument.startswith("-"):
+            continue
+        name, equals, _ = argument.partition("=")
+        if not any(part in name.lower() for part in SECRET_NAME_PARTS):
+            continue
+        if equals:
+            result[index - 1] = f"{name}={REDACTED}"
+        elif index < len(result) and not result[index].startswith("-"):
+            result[index] = REDACTED
+            index += 1
+    assert len(result) == len(argv), "RunStatusFile.redact_argv post: len(result) == len(argv)"
+    return result
+
+
+class RunStatusFile:
+    """The run_status.json document of one run and its atomic writes."""
+
+    def __init__(self, argv: Sequence[str], *, clock: Callable[[], datetime] = _local_now) -> None:
+        """Capture the process (argv, host, pid) and the run start time; nothing is written yet."""
+        self._clock = clock
+        self._argv = redact_argv(argv)
+        self._host = socket.gethostname()
+        self._pid = os.getpid()
+        self._started_at = clock()
+        self._ended_at: datetime | None = None
+        self._exit_status: int | None = None
+        self._rows: list[dict] = []
+        self._path: Path | None = None
+
+    @property
+    def path(self) -> Path | None:
+        """<absolute outputs_path>/run_status.json once opened, else None."""
+        return self._path
+
+    def open(self, outputs_path: str | os.PathLike, stage_names: Sequence[str]) -> None:
+        """Create the outputs_path folder, one pending row per stage name in the given order, and write the file."""
+        folder = Path(os.path.abspath(outputs_path))
+        self._path = folder / RUN_STATUS_FILE
+        self._rows = [
+            {"name": name, "state": PENDING, "started_at": None, "ended_at": None, "exit_code": None}
+            for name in stage_names
+        ]
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except OSError as error:
+            logger.warning(f"Run status file {self._path} not written: {error}")
+            return
+        self._write()
+
+    def stage_started(self, name: str) -> None:
+        """Mark the stage running with its start time and write the file; a name with no row: ValueError."""
+        row = self._row(name)
+        row["state"] = RUNNING
+        row["started_at"] = self._clock()
+        self._write()
+
+    def stage_ended(self, name: str, state: str, exit_code: int | None) -> None:
+        """Set the stage's end state (completed, partial or failed), end time and exit code and write the file."""
+        if state not in _TERMINAL_STATES:
+            raise ValueError(f"stage {name}: {state!r} is not an end state ({', '.join(sorted(_TERMINAL_STATES))})")
+        row = self._row(name)
+        row["state"] = state
+        row["ended_at"] = self._clock()
+        row["exit_code"] = exit_code
+        self._write()
+
+    def finish(self, exit_status: int) -> None:
+        """Mark the pending stages skipped, set the run end time and exit status, and write the file; not opened:
+        nothing."""
+        if self._path is None:
+            return
+        self._ended_at = self._clock()
+        for row in self._rows:
+            if row["state"] == PENDING:
+                row["state"] = SKIPPED
+        self._exit_status = exit_status
+        self._write()
+
+    def _row(self, name: str) -> dict:
+        """The row of the stage named name; ValueError when the file has none."""
+        for row in self._rows:
+            if row["name"] == name:
+                return row
+        raise ValueError(f"stage {name} has no row in {RUN_STATUS_FILE}")
+
+    def _document(self, heartbeat_at: datetime) -> dict:
+        """The schema_version 1 document, keys in schema order."""
+        return {
+            "schema_version": SCHEMA_VERSION,
+            "argv": self._argv,
+            "host": self._host,
+            "pid": self._pid,
+            "started_at": _iso(self._started_at),
+            "ended_at": _iso(self._ended_at),
+            "heartbeat_at": _iso(heartbeat_at),
+            "exit_status": self._exit_status,
+            "stages": [
+                {**row, "started_at": _iso(row["started_at"]), "ended_at": _iso(row["ended_at"])} for row in self._rows
+            ],
+        }
+
+    def _write(self) -> None:
+        """Write the document to a temp file in the same folder, then rename it onto the path; OSError: one warning."""
+        if self._path is None:
+            return
+        text = json.dumps(self._document(self._clock()), indent=2) + "\n"
+        tmp = self._path.with_name(f".{RUN_STATUS_FILE}.{self._pid}.tmp")
+        try:
+            with open(tmp, "w", encoding="utf-8") as handle:
+                handle.write(text)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(tmp, self._path)
+        except OSError as error:
+            logger.warning(f"Run status file {self._path} not written: {error}")
+            tmp.unlink(missing_ok=True)

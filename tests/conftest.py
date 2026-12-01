@@ -194,6 +194,30 @@ def _stub_stage5_output_qc(monkeypatch):
 
 
 @pytest.fixture(autouse=True)  # noqa: V103
+def _keep_run_status_out_of_repository(monkeypatch, tmp_path_factory):
+    """Write run_status.json under a temp folder when a test run's outputs_path is empty or inside the repository.
+
+    main.py writes <outputs_path>/run_status.json; many tests run it with no --outputs-path (outputs_path "" or the
+    inferred <repo>/outputs), which would leave untracked files in the checkout. Runs started as a child process
+    are not covered here: they pass their own --outputs-path.
+    """
+    try:
+        run_status_class = importlib.import_module("champollion_pipeline.run_status").RunStatusFile
+    except ImportError:  # a collection test that hides champollion_pipeline: nothing to redirect
+        return
+    repo_root = Path(__file__).resolve().parents[1]
+    original_open = run_status_class.open
+
+    def _open(self, outputs_path, stage_names):
+        target = Path(os.path.abspath(outputs_path))
+        if target == repo_root or repo_root in target.parents:
+            outputs_path = tmp_path_factory.mktemp("run_status_outputs")
+        return original_open(self, outputs_path, stage_names)
+
+    monkeypatch.setattr(run_status_class, "open", _open)
+
+
+@pytest.fixture(autouse=True)  # noqa: V103
 def restore_logging_and_excepthooks():
     """Restore the root logger handlers and level and the exception hooks after each test.
 

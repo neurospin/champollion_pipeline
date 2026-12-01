@@ -97,6 +97,7 @@ from champollion_pipeline.pipeline_stages import _scoped_env as _scoped_env
 from champollion_pipeline.process_setup import init_pipeline_process
 from champollion_pipeline.replay_config import write_replay_config
 from champollion_pipeline.run_masks import RegionMasksError, RunMasks, parse_given_region_masks, resolve_run_masks
+from champollion_pipeline.run_status import RunStatusFile, stage_state
 from champollion_pipeline.scan_choice import choose_scans
 from champollion_pipeline.streaming import StreamingSettings
 from champollion_pipeline.utils.cortical_tiles_config import compute_versioned_crops_dir as compute_versioned_crops_dir
@@ -161,6 +162,9 @@ class PipelineOrchestrator:
         self.logger = self._setup_logger()
         self.stages: dict[str, PipelineStage] = {}
         self._register_stages()
+        # Set by the caller after construction (the run_status.json writer of the run); None: no status file.
+        self.run_status: RunStatusFile | None = None
+        self._stage_exit_codes: dict[str, int] = {}
 
     def _setup_logger(self) -> logging.Logger:
         """Setup logging configuration."""
@@ -254,6 +258,7 @@ class PipelineOrchestrator:
         self._report_pre_stage(stage_name, stage)
         with _stage_segment(stage_name):
             result = stage.execute()
+        self._stage_exit_codes[stage_name] = result.return_code
         if result.partial:
             partial_stages.append(stage_name)
         if result.success:
@@ -262,6 +267,16 @@ class PipelineOrchestrator:
         if self.config.stop_on_error:
             self.logger.error("Stopping pipeline due to stage failure")
         return False
+
+    def _run_tracked_stage(self, stage_name: str, completed_stages: list[str], partial_stages: list[str]) -> bool:
+        """_run_stage bracketed by the stage's start and end rows in run_status.json, when the run has one."""
+        if self.run_status is None:
+            return self._run_stage(stage_name, completed_stages, partial_stages)
+        self.run_status.stage_started(stage_name)
+        succeeded = self._run_stage(stage_name, completed_stages, partial_stages)
+        state = stage_state(succeeded, stage_name in partial_stages)
+        self.run_status.stage_ended(stage_name, state, self._stage_exit_codes.get(stage_name))
+        return succeeded
 
     def _log_summary(self, completed_stages: list[str], failed_stages: list[str], partial_stages: list[str]) -> int:
         """Log the execution summary and return the pipeline exit code."""
@@ -287,6 +302,8 @@ class PipelineOrchestrator:
 
         enabled_stages = self._get_enabled_stages()
         self.logger.info(f"Enabled stages: {enabled_stages}\n")
+        if self.run_status is not None:
+            self.run_status.open(self.config.outputs_path, enabled_stages)
 
         if not enabled_stages:
             self.logger.warning("No stages enabled. Nothing to do.")
@@ -300,7 +317,7 @@ class PipelineOrchestrator:
             if stage_name not in self.stages:
                 self.logger.warning(f"Stage '{stage_name}' not registered. Skipping.")
                 continue
-            if self._run_stage(stage_name, completed_stages, partial_stages):
+            if self._run_tracked_stage(stage_name, completed_stages, partial_stages):
                 completed_stages.append(stage_name)
                 continue
             failed_stages.append(stage_name)
@@ -436,8 +453,14 @@ def _resolve_streaming_input(config: PipelineConfig, args: argparse.Namespace) -
     return config
 
 
-def _run_streaming_mode(config: PipelineConfig, args: argparse.Namespace, *, run_log_path: str | None) -> int:
-    """Run the scan-centric streaming mode after its two guards."""
+def _run_streaming_mode(
+    config: PipelineConfig,
+    args: argparse.Namespace,
+    *,
+    run_log_path: str | None,
+    run_status: RunStatusFile | None = None,
+) -> int:
+    """Run the scan-centric streaming mode after its two guards; run_status, when given, is opened at run level."""
     if not config.dataset.embeddings_only:
         logger.error(
             "--mode streaming requires dataset.embeddings_only: true in the --config YAML "
@@ -446,6 +469,8 @@ def _run_streaming_mode(config: PipelineConfig, args: argparse.Namespace, *, run
         return 1
     config = _resolve_streaming_input(config, args)
     write_replay_config(config)
+    if run_status is not None:
+        run_status.open(config.outputs_path, ())
     try:
         from champollion_pipeline.streaming.runner import run_parallel_pipeline
     except ImportError as e:
@@ -606,6 +631,7 @@ class ChampollionPipeline(ScriptBuilder):
 
     def __init__(self) -> None:
         self._run_log_path: str | None = None
+        self._run_status: RunStatusFile | None = None
         super().__init__(SCRIPT_NAME, SCRIPT_DESCRIPTION)
         self._add_pipeline_options()
 
@@ -669,7 +695,22 @@ class ChampollionPipeline(ScriptBuilder):
     def run(self) -> int:
         """Run the pipeline; InputChoiceError (its exit_status: 1; NeitherInput, its subclass DerivedVolumesOnly and
         LooseGraphInput 2), ArgumentConflictError, EnvFileError, RegionMasksError, MaskVersionStop,
-        GraphSelectionFilterError (2): one ERROR record."""
+        GraphSelectionFilterError (2): one ERROR record. The run_status.json file, when the run opened one, ends with
+        the exit status of the process; KeyboardInterrupt and other BaseException leave it as it is."""
+        self._run_status = RunStatusFile(sys.argv)
+        try:
+            exit_status = self._exit_status()
+        except SystemExit as error:
+            self._run_status.finish(_system_exit_status(error.code))
+            raise
+        except Exception:
+            self._run_status.finish(1)
+            raise
+        self._run_status.finish(exit_status)
+        return exit_status
+
+    def _exit_status(self) -> int:
+        """The exit status of _run_pipeline, its expected refusals mapped to their exit statuses."""
         try:
             return self._run_pipeline(self.args)
         except InputChoiceError as error:
@@ -703,7 +744,7 @@ class ChampollionPipeline(ScriptBuilder):
         is_map_dropped = _check_given_masks(config, args)
         _start_config_profiling(config, args)
         if config.mode == "streaming":
-            return _run_streaming_mode(config, args, run_log_path=self._run_log_path)
+            return _run_streaming_mode(config, args, run_log_path=self._run_log_path, run_status=self._run_status)
         configless_input = not args.config and bool(config.dataset.input_path)
         if configless_input:
             _prepare_configless_input_run(config, args)
@@ -721,7 +762,16 @@ class ChampollionPipeline(ScriptBuilder):
         choose_scans(config)
         write_replay_config(config)
         with _silence_stage4_mismatch(bool(accepted)):
-            return PipelineOrchestrator(config).run()
+            orchestrator = PipelineOrchestrator(config)
+            orchestrator.run_status = self._run_status
+            return orchestrator.run()
+
+
+def _system_exit_status(code: object) -> int:
+    """The process exit status of a SystemExit code, as Python sets it: None 0, an int itself, anything else 1."""
+    if code is None:
+        return 0
+    return code if isinstance(code, int) else 1
 
 
 def main() -> int:

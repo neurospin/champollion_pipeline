@@ -77,7 +77,12 @@ runpy.run_path(target, run_name="__main__")
 
 
 def _run_driver(tmp_path: Path, target: Path, argv, *, raise_in: str = "") -> subprocess.CompletedProcess:
-    """Run target as __main__; when raise_in names a ScriptBuilder method, that method raises."""
+    """Run target as __main__; when raise_in names a ScriptBuilder method, that method raises.
+
+    main.py gets --outputs-path under tmp_path, so its run_status.json never lands in the repository.
+    """
+    if target == MAIN_PY:
+        argv = [*argv, "--outputs-path", str(tmp_path / "outputs")]
     driver = tmp_path / "crash_driver.py"
     driver.write_text(
         DRIVER_TEMPLATE.format(target=str(target), argv=list(argv), raise_in=raise_in),

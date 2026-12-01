@@ -293,6 +293,7 @@ champollion_pipeline/
 │       ├── input_kind_choice.py     # Asks or stops on an ambiguous champollion-pipeline input (--input-kind)
 │       ├── option_description.py    # Prints every champollion-pipeline option as one JSON object (--describe-options)
 │       ├── scan_choice.py           # Asks or stops, before any stage, on several acquisitions, sessions, runs or analyses (--session, --scan-choices)
+│       ├── run_status.py            # Writes <outputs_path>/run_status.json: stage-level progress of a run, read by the batch GUI
 │       ├── utils/                   # Shared helpers (listed in its README.md), among them:
 │       │   └── scan_choices.py      # Exact-name-first filter rule and the --scan-choices table (participant_id, acquisition)
 │       ├── process_setup.py
