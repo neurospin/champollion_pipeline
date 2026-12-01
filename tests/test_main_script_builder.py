@@ -104,7 +104,8 @@ GOLDEN_COMMAND_LINES = [
 ]
 
 # main.py --help at commit cbe51d7 (Python 3.11 argparse, COLUMNS=100); the --mode and --worker-timeout
-# entries carry the texts of TASK-STREAMING-BDRABCZUK-7CD70A508D2E.
+# entries carry the texts of TASK-STREAMING-BDRABCZUK-7CD70A508D2E; the --describe-options entry after --dry-run
+# is TASK-GUI-BDRABCZUK-0FB186EB96A9's (REQ-REFACTOR-BDRABCZUK-4689331F0B2F; usage lines are not compared).
 CBE51D7_HELP = """\
 usage: main.py [-h] [--config CONFIG]
                [--stages {generate_morphologist_graphs,run_cortical_tiles,generate_champollion_config,generate_embeddings,put_together_embeddings,generate_snapshots} [{generate_morphologist_graphs,run_cortical_tiles,generate_champollion_config,generate_embeddings,put_together_embeddings,generate_snapshots} ...]]
@@ -144,6 +145,8 @@ options:
                         each stage's default log path (its derivatives .log folder). Overrides the
                         config file's log.
   --dry-run             Enumerate scans and report without processing (streaming mode only).
+  --describe-options    Print every option of this command as one JSON object (schema_version 1)
+                        for a command builder, then exit
 
 Examples:
   # Run with default config
@@ -290,7 +293,7 @@ def _is_left_out_entry(line: str) -> bool:
 def _comparable_help(text: str) -> str:
     """Help text without the usage lines, the left-out entries, the "positional arguments" and "profiling" groups.
 
-    REQ-REFACTOR-BDRABCZUK-007502A6260E leaves out the positional arguments section (INPUT, OUTPUT), the --log,
+    REQ-REFACTOR-BDRABCZUK-4689331F0B2F leaves out the positional arguments section (INPUT, OUTPUT), the --log,
     --allow-prefix-ids, --output-path and --env entries and the entry of each CONFIG_ARGUMENTS flag.
     --allow-prefix-ids is TEMPORARY (DEF-CORTILES-BDRABCZUK-8A44DAD7F312) and REQ-CORTILES-BDRABCZUK-937E3705E661
     requires it listed.
@@ -453,7 +456,7 @@ def test_help_usage_names_champollion_pipeline(harness, monkeypatch, capsys):
     assert text.startswith(f"usage: {SCRIPT_NAME} "), text.splitlines()[0]
 
 
-# REQ-REFACTOR-BDRABCZUK-230A54CA2187, head REQ-REFACTOR-BDRABCZUK-007502A6260E
+# REQ-REFACTOR-BDRABCZUK-230A54CA2187, head REQ-REFACTOR-BDRABCZUK-4689331F0B2F
 def test_help_text_unchanged_since_cbe51d7(harness, monkeypatch, capsys):
     text = _help_text(harness, monkeypatch, capsys)
     assert _comparable_help(text) == _comparable_help(CBE51D7_HELP)
