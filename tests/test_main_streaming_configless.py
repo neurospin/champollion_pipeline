@@ -18,6 +18,7 @@ import pytest
 import champollion_pipeline.streaming.runner as streaming_runner
 from champollion_pipeline.config import PipelineConfig
 from champollion_pipeline.path_inference import infer_paths
+from champollion_pipeline.run_status import RunStatusFile
 from champollion_pipeline.streaming import StreamingSettings
 from champollion_pipeline.utils.input_kind import InputKind
 from tests.main_stage_helpers import enter_work_dir, load_main_module, stub_main_setup
@@ -40,6 +41,11 @@ def run_streaming(monkeypatch, tmp_path):
         return 0
 
     monkeypatch.setattr(streaming_runner, "run_parallel_pipeline", _recorder)
+    # These runs pass no --outputs-path: keep their run_status.json under tmp_path, never in the repository.
+    original_open = RunStatusFile.open
+    monkeypatch.setattr(
+        RunStatusFile, "open", lambda self, _outputs_path, names: original_open(self, tmp_path / "outputs", names)
+    )
 
     def _run(*cli_args: str):
         monkeypatch.setattr("sys.argv", ["main.py", *cli_args])

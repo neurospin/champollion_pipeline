@@ -48,6 +48,7 @@ Subpackages, each with its own README:
 | `purge_subject.py` | Deletes every cortical_tiles output of one subject: crop files, per-subject folders and its rows in the aggregated arrays. |
 | `put_together_embeddings.py` | Stage 5 script: checks each region's `full_embeddings.csv` and collects them into one output folder. |
 | `replay_config.py` | Writes the effective config of a run to `replay_<timestamp>.yaml` in the logs folder, so `--config` can run it again. |
+| `run_status.py` | Writes `<outputs_path>/run_status.json` atomically at each stage start and end: argv (secret option values as `***`), host, pid, per-stage state and exit code, and the run's exit status, so a closed batch GUI can follow the run again. |
 | `scan_choice.py` | The scan choices of a batch run, once before any stage: per classic subject folder one acquisition folder (`--session`, `--scan-choices`, a terminal prompt or an exit 2 stop), and in BIDS mode the session, run and analysis prompts. |
 | `run_cortical_tiles.py` | Stage 2 script: runs cortical_tiles on the Morphologist graphs to write the sulcal region crops. |
 | `run_cortical_tiles_graphs.py` | Stage 2 graph handoff: the graphs of each subject folder found by graph discovery (labelled set first, then the first in natural order), or by `--path_to_graph` when `--session` or `--scan-choices` narrows a classic subject folder to one acquisition, as the `--graphs` map cortical_tiles reads. |
