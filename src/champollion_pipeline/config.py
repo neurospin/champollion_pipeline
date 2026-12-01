@@ -69,6 +69,9 @@ class DatasetConfig:
     # "": no file; else a TSV (participant_id, acquisition): outside BIDS mode stage 2 keeps, per named subject folder,
     # that acquisition alone
     scan_choices: str = ""
+    # []: no default; else acquisition folder names in priority order: outside BIDS mode each undecided classic subject
+    # folder takes the first one --session keeps there (--scan-choices lines first)
+    acquisition_default: list[str] = field(default_factory=list)
     model: str = ""  # "": combine every model id; else only that model id (put_together_embeddings --model)
 
     # Region filter (empty = all 56 regions)

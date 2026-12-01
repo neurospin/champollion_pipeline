@@ -148,6 +148,11 @@ _SCAN_CHOICES_HELP = (
     "(t1mri acquisition folder name): outside BIDS mode, stage 2 keeps for each subject folder named the graphs of "
     "that acquisition folder alone; default empty: no file"
 )
+_ACQUISITION_DEFAULT_HELP = (
+    "Acquisition folder name, repeatable, in priority order: outside BIDS mode each classic subject folder left with "
+    "several acquisition folders takes the first given name that it holds as an acquisition folder kept by the session "
+    "filter; a scan choices file line wins; a name no subject folder holds is skipped; default empty: no default"
+)
 
 # Options of single fields; they win over those of their kind. The levels are attributes of the logging module,
 # which main.py reads: the champollion_utils level names are not, so they stay out.
@@ -178,6 +183,8 @@ _FIELD_OPTIONS = {
         for field_name, prefix in _GRAPH_SELECTION_PREFIXES.items()
     },
     "scan_choices": {"metavar": "FILE", "help": _SCAN_CHOICES_HELP},
+    # extend: each repeat of the flag adds its names in command-line order; default None stays "not given"
+    "acquisition_default": {"action": "extend", "metavar": "NAME", "help": _ACQUISITION_DEFAULT_HELP},
 }
 
 

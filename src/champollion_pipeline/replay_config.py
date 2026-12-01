@@ -60,8 +60,10 @@ _DATASET_PATH_FIELDS = (
     "champollion_data_root",
     "scan_choices",
 )
-# Keys ConfigLoader.save_to_yaml would write but a replay leaves out (dataset.hf_token it never writes).
-_EXEMPT_KEYS = ("root_path", "dependencies", "dataset.config_path")
+# Keys ConfigLoader.save_to_yaml would write but a replay leaves out (dataset.hf_token it never writes);
+# dataset.acquisition_default: the rule is not stored, the answers file holds its per-subject result
+# (REQ-ARGDISC-BDRABCZUK-F2A330948392).
+_EXEMPT_KEYS = ("root_path", "dependencies", "dataset.config_path", "dataset.acquisition_default")
 _STAMP_FORMAT = "%Y%m%d-%H%M%S"
 
 

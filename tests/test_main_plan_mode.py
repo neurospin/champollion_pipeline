@@ -77,6 +77,9 @@ PATH_FIELDS = (
 OUTPUTS_FIELD = "outputs_path"
 ONE_SCAN_EACH = {"aa01": ("3TV0",), "aa02": ("3TV0",)}
 INPUT_KINDS = ("t1", "morphologist")
+ACQUISITION_DEFAULT_OPTION = "--acquisition-default"
+# aa01 holds 3TV0, aa02 holds 3TV2, aa03 holds neither (3TV10 after 3TV1 in natural order).
+ACQUISITION_DEFAULT_TREE = {"aa01": ("3TV0", "3TV1"), "aa02": ("3TV1", "3TV2"), "aa03": ("3TV10", "3TV1")}
 
 
 @pytest.fixture
@@ -348,3 +351,14 @@ def test_plan_subjects_are_the_passing_participants(main_module, monkeypatch, tm
     (raw / "sub-02.nii.gz").write_bytes(b"synthetic")
     plan = _plan(main_module, monkeypatch, _config(main_module, tmp_path, raw), "--stages", STAGE1, STAGE2)
     assert plan.get("subjects") == ["sub-01", "sub-03", "sub-04"], plan
+
+
+@pytest.mark.usefixtures("no_stage_run")
+def test_plan_acquisition_choices_leave_out_acquisition_default_holders(main_module, monkeypatch, tmp_path):
+    """REQ-GUI-BDRABCZUK-EA17D22AEFCA (TASK-ARGDISC-BDRABCZUK-D2D3B419892D, user answer 2026-12-01 Q2):
+    --acquisition-default 3TV0 then 3TV2: aa01 holds 3TV0 and aa02 holds 3TV2, so neither is listed; aa03 holds
+    neither name and stays listed, in natural order."""
+    root = _morphologist_root(tmp_path, ACQUISITION_DEFAULT_TREE)
+    defaults = [arg for name in ("3TV0", "3TV2") for arg in (ACQUISITION_DEFAULT_OPTION, name)]
+    plan = _plan(main_module, monkeypatch, _config(main_module, tmp_path, root), "--stages", STAGE2, *defaults)
+    assert plan.get("acquisition_choices") == {"aa03": ["3TV1", "3TV10"]}, plan

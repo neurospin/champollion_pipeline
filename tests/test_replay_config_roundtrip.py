@@ -51,7 +51,13 @@ T1 = "t1"
 MORPHOLOGIST = "morphologist"
 MORPHOLOGIST_STAGE = "generate_morphologist_graphs"
 # Keys the replay file leaves out by design: (section, key); section None is the top level.
-EXEMPT_KEYS = ((None, "root_path"), (None, "dependencies"), ("dataset", "config_path"), ("dataset", "hf_token"))
+EXEMPT_KEYS = (
+    (None, "root_path"),
+    (None, "dependencies"),
+    ("dataset", "config_path"),
+    ("dataset", "hf_token"),
+    ("dataset", "acquisition_default"),  # REQ-ARGDISC-BDRABCZUK-F2A330948392: the rule is not stored
+)
 # Fields whose relative value the replay file makes absolute: the property generates them absolute, empty or None.
 PATH_FIELDS = {
     PipelineConfig: {
