@@ -21,6 +21,7 @@ import them; no module here runs on its own. Several modules use the standard li
 | `pipeline_commit.py` | The commit of the running code, for the `pipeline_commit` key of `provenance.json`. |
 | `qc_report.py` | The shared QC report format: writes and reads the per-subject and per-run QC TSV files. |
 | `region_masks.py` | The `--region-masks` option: one Mask version per region model name, parsed and checked. |
+| `scan_choices.py` | The exact-name-first rule of the `--session`, `--run` and `--analysis` filters (`match_names`) and the `--scan-choices` table (`participant_id`, `acquisition`) reader and writer. Standard library only. |
 | `resource_copy.py` | A writable working copy of a packaged resource file. |
 | `skeleton_qc.py` | The skeleton check of the stage 2 input QC and the `crop_qc.tsv` file that keeps its exclusions out of the crop step. |
 | `subject_folders.py` | Which entries of a Morphologist subjects folder are subjects. `find_graph_subject_folder` finds the subject folder of a graph from its path, `has_graph` tells whether a folder holds a graph, and `list_morphologist_subjects` lists the subjects. |

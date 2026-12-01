@@ -76,6 +76,7 @@ PATH_FIELDS = {
         "snapshots_path",
         "reference_data_path",
         "champollion_data_root",
+        "scan_choices",
     },
 }
 

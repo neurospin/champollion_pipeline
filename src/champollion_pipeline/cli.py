@@ -96,6 +96,7 @@ from champollion_pipeline.pipeline_stages import _scoped_env as _scoped_env
 from champollion_pipeline.process_setup import init_pipeline_process
 from champollion_pipeline.replay_config import write_replay_config
 from champollion_pipeline.run_masks import RegionMasksError, RunMasks, parse_given_region_masks, resolve_run_masks
+from champollion_pipeline.scan_choice import choose_scans
 from champollion_pipeline.streaming import StreamingSettings
 from champollion_pipeline.utils.cortical_tiles_config import compute_versioned_crops_dir as compute_versioned_crops_dir
 from champollion_pipeline.utils.input_kind import InputKind
@@ -710,6 +711,7 @@ class ChampollionPipeline(ScriptBuilder):
         run_masks = _resolve_run_masks(config, args)
         accepted = _check_run_masks(config, run_masks)
         _apply_run_masks(config, run_masks, inferred=configless_input)
+        choose_scans(config)
         write_replay_config(config)
         with _silence_stage4_mismatch(bool(accepted)):
             return PipelineOrchestrator(config).run()

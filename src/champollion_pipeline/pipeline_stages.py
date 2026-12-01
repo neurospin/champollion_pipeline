@@ -126,6 +126,8 @@ class RunCorticalTilesStage(PipelineStage):
         if self.config.dataset.graph_label:
             args.append(f"--graph_label={self.config.dataset.graph_label}")
         args.extend(f"--{name}={value}" for name, value in graph_selection_filters(self.config.dataset).items())
+        if self.config.dataset.scan_choices:
+            args.append(f"--scan-choices={self.config.dataset.scan_choices}")
 
         if self.config.dataset.sk_qc_path:
             args.append(f"--sk_qc_path={self.config.dataset.sk_qc_path}")

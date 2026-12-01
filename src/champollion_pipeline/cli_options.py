@@ -137,6 +137,17 @@ _KIND_OPTIONS = {
 
 # Folder name prefix each graph selection field's regex applies to (select_graphs keeps the prefix in the match).
 _GRAPH_SELECTION_PREFIXES = {"session": "ses-", "run": "run-", "analysis": "ana-"}
+# What a graph selection field's regex also applies to, beyond its folder name prefix. No help text holds " --": the
+# --help entry of an option runs up to the next " --".
+_GRAPH_SELECTION_EXTRA = {
+    "session": ", or outside BIDS mode the t1mri acquisition folder name of a classic subject folder "
+    "(<subject>/t1mri/<acquisition>)"
+}
+_SCAN_CHOICES_HELP = (
+    "Tab-separated file with a header line and the columns participant_id (subject folder name) and acquisition "
+    "(t1mri acquisition folder name): outside BIDS mode, stage 2 keeps for each subject folder named the graphs of "
+    "that acquisition folder alone; default empty: no file"
+)
 
 # Options of single fields; they win over those of their kind. The levels are attributes of the logging module,
 # which main.py reads: the champollion_utils level names are not, so they stay out.
@@ -161,10 +172,12 @@ _FIELD_OPTIONS = {
         field_name: {
             "metavar": "REGEX",
             "help": f"A regular expression matched at the start of the {prefix} folder name of a scan (Python "
-            f"re.match), for graph selection; default empty: no {prefix} filter",
+            f"re.match){_GRAPH_SELECTION_EXTRA.get(field_name, '')}, for graph selection; a value equal to a folder "
+            f"name selects that folder alone; default empty: no {prefix} filter",
         }
         for field_name, prefix in _GRAPH_SELECTION_PREFIXES.items()
     },
+    "scan_choices": {"metavar": "FILE", "help": _SCAN_CHOICES_HELP},
 }
 
 
