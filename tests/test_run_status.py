@@ -16,13 +16,13 @@ import os
 import socket
 import subprocess
 import sys
-import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 from champollion_pipeline.run_status import RunStatusFile
+from tests.staged_child_process import StagedChildProcess
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STATUS_FILE = "run_status.json"
@@ -34,7 +34,6 @@ STAGE_C = "put_together_embeddings"
 STAGES = (STAGE_A, STAGE_B, STAGE_C)
 
 # Seconds a test waits for the child to reach a stage or to end; generous for a loaded machine.
-WAIT_SECONDS = 120
 # Tolerance, in seconds, between a time written in the file and a time the test measured.
 CLOCK_SLACK = timedelta(seconds=2)
 
@@ -94,7 +93,7 @@ sys.exit(cli.main())
 """
 
 
-class PipelineRun:
+class PipelineRun(StagedChildProcess):
     """One champollion-pipeline child process run with test stages, and the files it writes."""
 
     def __init__(self, tmp_path: Path) -> None:
@@ -105,6 +104,7 @@ class PipelineRun:
             folder.mkdir()
         self.args: list[str] = []
         self.process: subprocess.Popen | None = None
+        self.stages = STAGES
         self.started = datetime.now().astimezone()
 
     @property
@@ -132,44 +132,13 @@ class PipelineRun:
         )
         return self
 
-    def wait_entered(self, stage: str) -> None:
-        """Wait until the test stage named stage has started executing in the child."""
-        marker = self.signals / f"entered_{stage}"
-        deadline = time.monotonic() + WAIT_SECONDS
-        while not marker.exists():
-            if self.process.poll() is not None:
-                pytest.fail(f"champollion-pipeline exited {self.process.returncode} before {stage}: {self._stderr()}")
-            if time.monotonic() > deadline:
-                pytest.fail(f"stage {stage} did not start within {WAIT_SECONDS} s")
-            time.sleep(0.02)
-
-    def release(self, stage: str) -> None:
-        (self.signals / f"release_{stage}").touch()
-
-    def finish(self) -> int:
-        """Release every stage, wait for the child to exit and return its exit status."""
-        for stage in STAGES:
-            self.release(stage)
-        try:
-            return self.process.wait(timeout=WAIT_SECONDS)
-        except subprocess.TimeoutExpired:
-            self.process.kill()
-            pytest.fail(f"champollion-pipeline did not exit within {WAIT_SECONDS} s")
-
-    def stop(self) -> None:
-        if self.process is not None and self.process.poll() is None:
-            for stage in STAGES:
-                self.release(stage)
-            try:
-                self.process.wait(timeout=30)
-            except subprocess.TimeoutExpired:
-                self.process.kill()
-                self.process.wait()
-
     def status(self) -> dict:
         """The parsed run_status.json; a failed assertion when the file is missing."""
         assert self.status_path.is_file(), f"no {STATUS_FILE} in the outputs_path folder {self.outputs}"
         return json.loads(self.status_path.read_text(encoding="utf-8"))
+
+    def child_output(self) -> str:
+        return self._stderr()
 
     def _stderr(self) -> str:
         return self.process.stderr.read()[-2000:] if self.process.stderr else ""
