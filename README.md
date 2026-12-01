@@ -43,6 +43,7 @@ repository's root; OUTPUT is the dataset root (the second positional argument, o
 | `--stages` | `STAGE [STAGE ...]` | all six with INPUT and no config file; else `generate_embeddings` | Stages to run, the others turned off: `generate_morphologist_graphs`, `run_cortical_tiles`, `generate_champollion_config`, `generate_embeddings`, `put_together_embeddings`, `generate_snapshots` |
 | `--mode` | `{sequential,streaming}` | `sequential` | Stage by stage over all scans, or scan by scan with one worker per scan (needs `--embeddings-only`) |
 | `--dry-run` | - | off | Streaming mode: list the scans and report, without processing |
+| `--describe-options` | - | off | Print every option as one JSON object (`schema_version` 1) for a command builder and exit with status 0, without running a stage |
 | `--n-workers` | `N` | `0` (CPU count) | Number of parallel scan workers in streaming mode |
 | `--worker-timeout` | `SECONDS` | `7200` | Streaming mode: time limit of one scan's run; a longer run ends FAILED |
 | `--stop-on-error`, `--no-stop-on-error` | - | on | Stop the run at the first failed stage |
@@ -290,6 +291,7 @@ champollion_pipeline/
 │       ├── purge_subject.py
 │       ├── profile_report.py        # Aggregates a --profile run dir into report.json (pixi run profile-report)
 │       ├── input_kind_choice.py     # Asks or stops on an ambiguous champollion-pipeline input (--input-kind)
+│       ├── option_description.py    # Prints every champollion-pipeline option as one JSON object (--describe-options)
 │       ├── scan_choice.py           # Asks or stops, before any stage, on several acquisitions, sessions, runs or analyses (--session, --scan-choices)
 │       ├── utils/                   # Shared helpers (listed in its README.md), among them:
 │       │   └── scan_choices.py      # Exact-name-first filter rule and the --scan-choices table (participant_id, acquisition)

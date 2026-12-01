@@ -45,6 +45,7 @@ both in the Option column; a list option takes one or more values.
 | `--enable-all-stages` | - | off: the stages of `stages` | `stages` | Turn on all six stages |
 | `--generate-config` | `OUTPUT_PATH` | none: run the pipeline | - | Write a Config file template, with the other options applied, to `OUTPUT_PATH` and exit with status 0 without running a stage |
 | `--dry-run` | - | off | - | Streaming mode only: list the scans that would run and process none |
+| `--describe-options` | - | off | - | Print every option, the stages with their default dependencies and the input kinds as one JSON object (`schema_version` 1) and exit with status 0, with no stage run, no update check and no `--env` file read |
 | `--data-path` | `DATA_PATH` | empty; without `--config`: `<checkout>/data` | `data_path` | Data folder; without `--config` and without a Dataset root, the Dataset root is `<data_path>/<dataset name>` |
 | `--models-path` | `MODELS_PATH` | empty: the stage 4 model source order (Model sources) | `models_path` | Local models folder, archive or Hugging Face repo id that stage 4 and streaming mode embed with, unless `dataset.hf_enabled` is true |
 | `--outputs-path` | `OUTPUTS_PATH` | empty; without `--config`: `<checkout>/outputs`; config-less input run: `<Dataset root>/derivatives/champollion_V1` | `outputs_path` | Pipeline output folder: its `logs` folder holds `pipeline.log` and the replay file when `log_dir` is empty; streaming mode writes there |

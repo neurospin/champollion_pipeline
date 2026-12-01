@@ -74,6 +74,7 @@ from champollion_pipeline.input_kind_choice import (
     choose_subjects_folder,
 )
 from champollion_pipeline.mask_version_checks import MaskVersionStop, check_run_masks, compute_run_region_names
+from champollion_pipeline.option_description import add_describe_option, exit_if_describe_asked
 from champollion_pipeline.path_inference import DatasetRootNotInferable, infer_paths, refresh_version_paths
 from champollion_pipeline.pipeline_stages import _HF_REPO_ID_REQUIRED as _HF_REPO_ID_REQUIRED
 from champollion_pipeline.pipeline_stages import (
@@ -633,6 +634,7 @@ class ChampollionPipeline(ScriptBuilder):
             action="store_true",
             help="Enumerate scans and report without processing (streaming mode only).",
         )
+        add_describe_option(self.parser)
         add_config_arguments(self.parser)
         add_path_arguments(self.parser)
         add_env_argument(self.parser)
@@ -641,6 +643,11 @@ class ChampollionPipeline(ScriptBuilder):
         """main.py's own run log: only with a bare --log, stored for the streaming log_dir. args.log is left as is."""
         self._run_log_path = self.default_log_path() if self.args.log == "" else None
         return self._run_log_path
+
+    def parse_args(self, args: list[str] | None = None) -> argparse.Namespace:
+        """Print the --describe-options description and exit 0 when asked, before any parse; else parse."""
+        exit_if_describe_asked(self.parser, sys.argv[1:] if args is None else args)
+        return super().parse_args(args)
 
     def build(self) -> "ChampollionPipeline":
         """Parse the arguments, then check for updates once, never with --generate-config."""
