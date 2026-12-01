@@ -1,0 +1,77 @@
+"""Pre-check of main.py on classic subject folders holding more than one t1mri acquisition folder.
+
+TASK-ARGDISC-BDRABCZUK-1975F8F58041 (user rule 2026-11-30 13:35, REQ-ARGDISC-BDRABCZUK-71E60394075A).
+
+- REQ-ARGDISC-BDRABCZUK-544D961D43F6 (supersedes 0C634A0234A6, user decision 2026-11-30 14:22 "Exact name wins"): in
+  non-BIDS mode, --session keeps the classic scans whose acquisition folder name equals it when an acquisition folder
+  name of the input equals it, else those whose name starts with a match of it (main.py pre-check route:
+  cli._default_stage_indexer(config).index_pre).
+- REQ-ARGDISC-BDRABCZUK-455E4F7A9EA6: the scans of one subject folder come in natural order of their acquisition
+  folder names (3TV2 before 3TV10), the order the acquisition prompt uses.
+
+Trees: names only (tests/classic_acquisition_fixtures.py), made-up subject ids.
+"""
+
+from pathlib import Path
+
+import pytest
+
+from champollion_pipeline.cli import _default_stage_indexer
+from champollion_pipeline.config import PipelineConfig
+from champollion_pipeline.file_indexer.pipeline_checks import SubjectEligibilityChecker
+from tests.acquisition_choice_fixtures import classic_tree
+
+pytestmark = pytest.mark.unit  # noqa: V107
+
+_CHECKS_LOGGER = "champollion_pipeline.file_indexer.pipeline_checks"
+_STAGE = "run_cortical_tiles"
+_ANY_GRAPH = "**/*.arg"
+
+
+def _pre_check_total(root: Path, outputs: Path, caplog: pytest.LogCaptureFixture, session: str) -> int:
+    """Scan total of the pre-check summary record main.py logs for root in non-BIDS mode, with ``session``."""
+    config = PipelineConfig(root_path="/r", data_path="/r/data", models_path="/r/models", outputs_path=str(outputs))
+    config.dataset.bids = False
+    config.dataset.session = session
+    with caplog.at_level(1, logger=_CHECKS_LOGGER):
+        _default_stage_indexer(config).index_pre(_STAGE, [str(root)], [_ANY_GRAPH])
+    summaries = [r for r in caplog.records if r.name == _CHECKS_LOGGER and r.msg.startswith("Pre-check %s: %d of")]
+    assert len(summaries) == 1
+    return summaries[0].args[2]
+
+
+def test_non_bids_pre_check_applies_the_session_filter(tmp_path, caplog):
+    """--session 3TV1 keeps aa01/t1mri/3TV1 and aa02/t1mri/3TV1, and leaves both 3TV0 scans out."""
+    root = classic_tree(tmp_path / "subjects", {"aa01": ("3TV0", "3TV1"), "aa02": ("3TV0", "3TV1")})
+
+    assert _pre_check_total(root, tmp_path / "outputs", caplog, session="3TV1") == 2
+
+
+def test_pre_check_lists_acquisitions_in_natural_order(tmp_path):
+    """aa01's acquisitions 3TV1, 3TV10 and 3TV2 are listed 3TV1, 3TV2, 3TV10."""
+    root = classic_tree(tmp_path / "subjects", {"aa01": ("3TV10", "3TV2", "3TV1")})
+
+    scans = SubjectEligibilityChecker(str(root), []).list_scans()
+
+    assert [scan.acquisition for scan in scans] == ["3TV1", "3TV2", "3TV10"]
+
+
+def test_non_bids_pre_check_session_equal_to_an_acquisition_keeps_it_alone(tmp_path, caplog):
+    """--session 3TV1 equals an acquisition folder name: aa01/3TV1 and aa02/3TV1 stay, 3TV10 is left out."""
+    root = classic_tree(tmp_path / "subjects", {"aa01": ("3TV1", "3TV10"), "aa02": ("3TV1", "3TV10")})
+
+    assert _pre_check_total(root, tmp_path / "outputs", caplog, session="3TV1") == 2
+
+
+def test_non_bids_pre_check_equal_name_applies_across_subjects(tmp_path, caplog):
+    """aa01 holds 3TV1: --session 3TV1 selects 3TV1 alone, so aa02 holding only 3TV10 lists no scan."""
+    root = classic_tree(tmp_path / "subjects", {"aa01": ("3TV1", "3TV10"), "aa02": ("3TV10",)})
+
+    assert _pre_check_total(root, tmp_path / "outputs", caplog, session="3TV1") == 1
+
+
+def test_non_bids_pre_check_session_without_equal_name_matches_start(tmp_path, caplog):
+    """No acquisition folder is named 3TV1: --session 3TV1 keeps 3TV10 and 3TV11 (anchored-start match)."""
+    root = classic_tree(tmp_path / "subjects", {"aa01": ("3TV10",), "aa02": ("3TV11",), "aa03": ("3TV0",)})
+
+    assert _pre_check_total(root, tmp_path / "outputs", caplog, session="3TV1") == 2

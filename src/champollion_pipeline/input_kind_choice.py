@@ -197,17 +197,30 @@ def _ask_subjects_folder(error: AmbiguousSubjectsFolders) -> str:
     return _ask(lines, _FOLDER_QUESTION, error.candidates, f"No subjects folder was read for {error.path}.")
 
 
+def is_terminal() -> bool:  # noqa: V103 - used by scan_choice.py
+    """Whether standard input and standard output are both terminals, read at call time (_is_terminal)."""
+    return _is_terminal()
+
+
+def read_answer(lines: list[str], question: str, on_eof: str) -> str:  # noqa: V103 - used by scan_choice.py
+    """One answer read after the prompt lines, as typed; end of input stops main.py (exit status 1)."""
+    try:
+        return input("\n".join([*lines, question]))
+    except EOFError:
+        raise InputChoiceError(f"{on_eof} main.py stops.") from None
+
+
 def _is_terminal() -> bool:
     """Whether standard input and standard output are both terminals, read at call time."""
     return sys.stdin.isatty() and sys.stdout.isatty()
 
 
 def _ask(lines: list[str], question: str, choices: tuple[str, ...], on_eof: str) -> str:
-    """One answer read after the prompt lines; it must be one of choices, as typed."""
-    try:
-        answer = input("\n".join([*lines, question]))
-    except EOFError:
-        raise InputChoiceError(f"{on_eof} main.py stops.") from None
+    """One answer read after the prompt lines; read without the spaces around it, it must be one of choices.
+
+    The whole answer is one item, never split on commas (a subjects folder path may hold one).
+    """
+    answer = read_answer(lines, question, on_eof).strip()
     if answer not in choices:
         raise InputChoiceError(f"{answer!r} is not one of {', '.join(choices)}; main.py stops.")
     return answer

@@ -58,6 +58,7 @@ _DATASET_PATH_FIELDS = (
     "snapshots_path",
     "reference_data_path",
     "champollion_data_root",
+    "scan_choices",
 )
 # Keys ConfigLoader.save_to_yaml would write but a replay leaves out (dataset.hf_token it never writes).
 _EXEMPT_KEYS = ("root_path", "dependencies", "dataset.config_path")

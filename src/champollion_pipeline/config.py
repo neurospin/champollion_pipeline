@@ -66,6 +66,9 @@ class DatasetConfig:
     session: str = ""
     run: str = ""
     analysis: str = ""
+    # "": no file; else a TSV (participant_id, acquisition): outside BIDS mode stage 2 keeps, per named subject folder,
+    # that acquisition alone
+    scan_choices: str = ""
     model: str = ""  # "": combine every model id; else only that model id (put_together_embeddings --model)
 
     # Region filter (empty = all 56 regions)

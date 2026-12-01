@@ -1,6 +1,7 @@
 """
 Stage 2 input listing and input QC: the subject folders of the input, the folders --path_to_graph
-matches (``*`` its only wildcard, BIDS volume ids through cortical_tiles' session_key), the --sk_qc_path
+matches (``*`` its only wildcard, BIDS volume ids through cortical_tiles' session_key) and their graphs as
+graph items, the --sk_qc_path
 file, the input_qc.tsv rows, the temporary subject-ID finders and the end status of the stage. Moved
 from run_cortical_tiles.py, which no longer re-exports them.
 """
@@ -13,8 +14,9 @@ from pathlib import PurePath
 from cortical_tiles.brainvisa.utils.skip_list import session_key
 from soma import aims
 
-from champollion_pipeline.file_indexer.pipeline_checks import T1MRI_DIR
+from champollion_pipeline.file_indexer.pipeline_checks import T1MRI_DIR, natural_key
 from champollion_pipeline.run_cortical_tiles_graphs import GraphListing
+from champollion_pipeline.utils.graph_item import GraphItem
 from champollion_pipeline.utils.qc_report import REASON_SEPARATOR, read_qc_tsv
 from champollion_pipeline.utils.skeleton_qc import compute_skeleton_reasons
 from champollion_pipeline.utils.subject_folders import list_morphologist_subjects
@@ -51,6 +53,28 @@ def resolve_graph_paths(morpho_dir: str, path_to_graph: str, subject: str) -> li
             continue
         rels.add(rel)
     return sorted(rels)
+
+
+def glob_graph_items(input_abs: str, path_to_graph: str) -> list[GraphItem]:
+    """One item per L*.arg or R*.arg file of the folders ``path_to_graph`` matches in each subject folder.
+
+    Item path ``<subject>/<rel>/<name>`` in POSIX form, relative to ``input_abs``; attributes subject, hemisphere
+    (the name's first letter) and labelling_set None. A folder that cannot be listed is skipped. Sorted by
+    natural_key of the path: one natural order, not the text order of the wildcard. No file opened.
+    """
+    items = []
+    for subject in list_input_subjects(input_abs):
+        for rel in resolve_graph_paths(input_abs, path_to_graph, subject):
+            folder = join(input_abs, subject, rel)
+            try:
+                names = sorted(os.listdir(folder))
+            except OSError:
+                continue
+            for name in names:
+                if name.endswith(".arg") and name[:1] in GRAPH_SIDES and os.path.isfile(join(folder, name)):
+                    path = PurePath(subject, rel, name).as_posix()
+                    items.append(GraphItem(path, {"subject": subject, "hemisphere": name[0], "labelling_set": None}))
+    return sorted(items, key=lambda item: natural_key(item.path))
 
 
 def list_skeleton_search_folders(input_abs: str, path_sk_with_hull: str, subject: str) -> list[str]:

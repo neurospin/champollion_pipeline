@@ -21,7 +21,7 @@ import logging
 import os
 import re
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
 from os.path import join, splitext
@@ -31,6 +31,7 @@ from champollion_utils.logger import OUTPUT
 
 from champollion_pipeline.utils.graph_item import GraphItem, LooseGraphError
 from champollion_pipeline.utils.input_kind import graph_files
+from champollion_pipeline.utils.scan_choices import match_names
 from champollion_pipeline.utils.skeleton_qc import ANY_DEPTH_SEGMENT, SKELETON_ALTERNATIVE
 from champollion_pipeline.utils.subject_folders import find_graph_subject_folder, list_morphologist_subjects
 
@@ -162,7 +163,10 @@ class SubjectEligibilityChecker:
         btree_order: int = 64,
         include_hidden: bool = False,
         graph_selector: Callable[[str], list[GraphItem]] | None = None,
+        acquisition_filter: Callable[[Collection[str]], Collection[str]] | None = None,
     ) -> None:
+        """acquisition_filter: the acquisition folder names of every classic scan of one listing -> the names kept
+        (index_pre binds match_names of the run's --session outside BIDS mode); None keeps every classic scan."""
         if isinstance(required_patterns, str):
             raise TypeError("required_patterns must be a list of patterns, not a single string")
         for pattern in required_patterns:
@@ -180,25 +184,30 @@ class SubjectEligibilityChecker:
         self._warned_subjects: set[str] = set()
         # folder -> its select_graphs items, filters bound by the caller; read on BIDS graph-only subjects only.
         self._graph_selector = graph_selector or FileIndexStageIndexer("").select_graphs
+        self._acquisition_filter = acquisition_filter
         self._graph_scans: frozenset[ScanId] = frozenset()
 
     def list_scans(self) -> list[ScanId]:
-        """Return the scans of the subject folders under ``subjects_dir``, sorted.
+        """Return the scans of the subject folders under ``subjects_dir``: subject name order, then natural order.
 
-        The subjects come from ``list_morphologist_subjects``; an OSError from listing them reaches the caller.
+        The subjects come from ``list_morphologist_subjects``; an OSError from listing them reaches the caller. The
+        acquisition filter, when given, reads the acquisition folder names of the whole listing at once, so a name
+        equal to the --session value in one subject folder leaves longer names out of every subject folder. A classic
+        subject folder keeping no acquisition gives no scan and no WARNING.
         """
         if not os.path.isdir(self.subjects_dir):
             logger.warning("Subjects directory not found or not a directory: %s", self.subjects_dir)
             return []
         scans: list[ScanId] = []
         graph_only: list[ScanId] = []
+        classic: dict[str, list[str]] = {}
         graph_subjects: list[frozenset[str]] = []  # non-BIDS: _graph_subjects(), computed at most once per call
         for subject in list_morphologist_subjects(self.subjects_dir):
             if self.bids and not subject.startswith(BIDS_SUBJECT_PREFIX):
                 continue
             acquisitions = self._acquisitions(subject)
             if acquisitions:
-                scans.extend(ScanId(subject, acquisition, bids=self.bids) for acquisition in acquisitions)
+                classic[subject] = acquisitions
                 continue
             graph_scans = self._graph_only_scans(subject, graph_subjects)
             if graph_scans:
@@ -206,8 +215,12 @@ class SubjectEligibilityChecker:
                 graph_only.extend(graph_scans)
             else:
                 self._warn_no_acquisition(subject)
+        every_name = {name for names in classic.values() for name in names}
+        kept = self._acquisition_filter(every_name) if self._acquisition_filter else every_name
+        for subject, acquisitions in classic.items():
+            scans.extend(ScanId(subject, name, bids=self.bids) for name in acquisitions if name in kept)
         self._graph_scans = frozenset(graph_only)
-        return sorted(scans)
+        return sorted(scans, key=_scan_order)
 
     def _graph_only_scans(self, subject: str, graph_subjects: list[frozenset[str]]) -> list[ScanId]:
         """Scans of a subject folder holding no t1mri acquisition, listed from its graphs.
@@ -354,23 +367,9 @@ class SubjectEligibilityChecker:
             self.refresh()
         return self._tree
 
-    def _visible_dirs(self, directory: str) -> list[str]:
-        return sorted(
-            entry.name
-            for entry in os.scandir(directory)
-            if entry.is_dir() and (self.include_hidden or not _is_hidden(entry.name))
-        )
-
     def _acquisitions(self, subject: str) -> list[str]:
-        """Acquisition folder names under ``<subject>/t1mri``, verbatim; empty when there is none."""
-        t1mri = join(self.subjects_dir, subject, T1MRI_DIR)
-        if not os.path.isdir(t1mri):
-            return []
-        try:
-            return self._visible_dirs(t1mri)
-        except OSError:
-            logger.debug("Cannot list %s; no acquisition taken from it", t1mri, exc_info=True)
-            return []
+        """Acquisition folder names under ``<subject>/t1mri``, verbatim, natural order; empty when there is none."""
+        return acquisition_names(join(self.subjects_dir, subject), self.include_hidden)
 
     def _graph_subjects(self) -> frozenset[str]:
         """Names of the child folders of ``subjects_dir`` that hold a graph, by ``find_graph_subject_folder``.
@@ -508,13 +507,40 @@ class FileIndexStageIndexer:  # noqa: V102 - used by main.py
                 stage_name=stage_name,
                 bids=self.bids,
                 path_to_graph=self.path_to_graph,
-                graph_selector=functools.partial(self.select_graphs, filters=self.filters),
+                graph_selector=functools.partial(self.select_graphs, filters=self._bids_filters(input_dirs[0])),
+                acquisition_filter=self._acquisition_filter(),
             )
             checker.check_subject_patterns(save_index_to=index_path).log_summary()
             return
         if index_path is None or not any(os.path.isdir(folder) for folder in input_dirs):
             return
         build_input_index(input_dirs, index_path)
+
+    def _bids_filters(self, folder: str) -> dict[str, str]:
+        """The filters the pre-check binds in BIDS mode, each equal value resolved across the whole input folder.
+
+        The checker selects one subject folder at a time, so a filter text equal to a folder name anywhere in the
+        input becomes that name escaped and anchored (re.escape + "$"). {} outside BIDS mode or without filters; the
+        filters unresolved when the input cannot be read (stage 2 then reports it).
+        """
+        if not self.bids or not self.filters:
+            return {}
+        try:
+            items = self.select_graphs(folder)
+        except (OSError, LooseGraphError):  # NotADirectoryError is an OSError
+            return dict(self.filters)
+        resolved = {}
+        for attribute, text in self.filters.items():
+            values = {item.attributes[attribute] for item in items}
+            resolved[attribute] = re.escape(text) + "$" if text in values else text
+        return resolved
+
+    def _acquisition_filter(self) -> Callable[[Collection[str]], Collection[str]] | None:
+        """match_names of the --session value outside BIDS mode, for the classic acquisition folders; else None."""
+        session = self.filters.get("session")
+        if self.bids or not session:
+            return None
+        return functools.partial(match_names, session)
 
     def index_post(self, stage_name: str, output_dir: str) -> None:  # noqa: V105 - used by main.py
         """Index output_dir and log the post-stage summary."""
@@ -570,9 +596,11 @@ class FileIndexStageIndexer:  # noqa: V102 - used by main.py
 
         session, run and analysis are the names of the nearest ses-*, run-* and ana-* folders between the item's
         subject folder (find_graph_subject_folder) and its graph, prefix kept, else None. filters (capsul
-        DataSelector's filter API) map subject, session, run or analysis to a regular expression applied with
-        re.match; an item is kept when each matches its value, never when that value is None. None or empty keeps
-        every item. Paths and order are those of discover_graphs. No file is opened, no index written.
+        DataSelector's filter API) map subject, session, run or analysis to a text: when a value of that attribute
+        among the items of folder equals the text, only that value is kept; otherwise the values the text, a regular
+        expression, matches at their start (re.match; match_names). Each filter reads all the items of folder, never
+        what another filter kept. A None value is never kept. None or empty keeps every item. Paths and order are
+        those of discover_graphs. No file is opened, no index written.
 
         Raises:
             ValueError: a filter names another attribute, or is no valid regular expression; checked before folder
@@ -581,18 +609,19 @@ class FileIndexStageIndexer:  # noqa: V102 - used by main.py
 
         Complexity: discover_graphs, plus O(items x depth) name compares and O(items x filters) matches.
         """
-        patterns = _compile_filters(filters or {})
+        _compile_filters(filters or {})
         root_name = os.path.basename(os.path.abspath(folder))
-        result = []
+        items = []
         for item in self.discover_graphs(folder):
             *parts, name = item.path.split("/")
             subject_folder = find_graph_subject_folder(root_name, tuple(parts), name)
-            attributes = {**item.attributes, **_scan_attributes(parts[len(subject_folder or ()) :])}
-            if all(
-                attributes[attribute] is not None and pattern.match(attributes[attribute])
-                for attribute, pattern in patterns
-            ):
-                result.append(GraphItem(item.path, attributes))
+            scan = _scan_attributes(parts[len(subject_folder or ()) :])
+            items.append(GraphItem(item.path, {**item.attributes, **scan}))
+        kept = {
+            attribute: match_names(text, {item.attributes[attribute] for item in items} - {None})
+            for attribute, text in (filters or {}).items()
+        }
+        result = [item for item in items if all(item.attributes[name] in values for name, values in kept.items())]
         assert len({x.path for x in result}) == len(result), (
             "FileIndexStageIndexer.select_graphs post: len(set(x.path for x in result)) == len(result)"
         )
@@ -651,3 +680,50 @@ def natural_key(path: str) -> tuple[tuple[str | int, ...], str]:
     """Sort key comparing runs of digits as numbers; the plain path breaks ties, so the order is total."""
     pieces = _DIGIT_RUN.split(path)
     return (tuple(int(piece) if index % 2 else piece for index, piece in enumerate(pieces)), path)
+
+
+def acquisition_names(subject_dir: str, include_hidden: bool = False) -> list[str]:
+    """Names of the acquisition folders under ``<subject_dir>/t1mri``, verbatim, in natural order; [] when none.
+
+    Folder entries only (links followed), dot names left out unless include_hidden. An OSError from listing (the
+    folder vanished or is unreadable mid-listing) gives []. Only the direct t1mri child of the subject folder counts.
+    """
+    t1mri = join(subject_dir, T1MRI_DIR)
+    if not os.path.isdir(t1mri):
+        return []
+    try:
+        names = [
+            entry.name
+            for entry in sorted(os.scandir(t1mri), key=lambda entry: entry.name)
+            if entry.is_dir() and (include_hidden or not _is_hidden(entry.name))
+        ]
+    except OSError:
+        logger.debug("Cannot list %s; no acquisition taken from it", t1mri, exc_info=True)
+        return []
+    return sorted(names, key=natural_key)
+
+
+def kept_acquisitions(  # noqa: V103 - used by main.py
+    subjects_dir: str, session: str, include_hidden: bool = False
+) -> dict[str, list[str]]:
+    """Each classic subject folder of ``subjects_dir`` (name order) -> the acquisition folder names ``session`` keeps.
+
+    All of them, natural order, when session is empty; else those match_names(session, <every acquisition folder name
+    of the input>) selects: a name equal to session alone, else the names session matches at their start. A classic
+    subject folder keeping none maps to []; subject folders holding no t1mri acquisition folder are absent.
+    Raises ValueError when session is no valid regular expression. O(subject folders + acquisition folders).
+    """
+    by_subject = {}
+    for subject in list_morphologist_subjects(subjects_dir):
+        names = acquisition_names(join(subjects_dir, subject), include_hidden)
+        if names:
+            by_subject[subject] = names
+    if not session:
+        return by_subject
+    kept = match_names(session, {name for names in by_subject.values() for name in names})
+    return {subject: [name for name in names if name in kept] for subject, names in by_subject.items()}
+
+
+def _scan_order(scan: ScanId) -> tuple[str, tuple[tuple[str | int, ...], str]]:
+    """Sort key of a listed scan: its subject folder name, then the natural order of its acquisition name."""
+    return (scan.subject, natural_key(scan.acquisition))

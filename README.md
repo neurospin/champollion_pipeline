@@ -68,9 +68,10 @@ repository's root; OUTPUT is the dataset root (the second positional argument, o
 | `--morphologist-graphs` | `MORPHOLOGIST_GRAPHS` | `OUTPUT/derivatives/morphologist-6.0` | Morphologist subjects folder read by stage 2 |
 | `--path-to-graph` | `PATH_TO_GRAPH` | `t1mri/*/default_analysis/folds/3.3/base` | Folder of the sulcal graphs below each subject |
 | `--graph-label` | `GRAPH_LABEL` | empty: not passed to cortical_tiles | Labelling set (for example `default_session_auto`) that graph discovery lists in preference; passed to cortical_tiles as its graph label |
-| `--session` | `REGEX` | empty: no `ses-` filter, every session is its own scan | A regular expression matched at the start of the `ses-` folder name of a scan (Python `re.match`), for graph selection: anchored at the start of the folder name, its `ses-` prefix kept (for example `ses-2`) |
-| `--run` | `REGEX` | empty: no `run-` filter, every run is its own scan | A regular expression matched at the start of the `run-` folder name of a scan (Python `re.match`), for graph selection: anchored at the start of the folder name, its `run-` prefix kept (for example `run-1`) |
-| `--analysis` | `REGEX` | empty: no `ana-` filter, every analysis is its own scan | A regular expression matched at the start of the `ana-` folder name of a scan (Python `re.match`), for graph selection: anchored at the start of the folder name, its `ana-` prefix kept (for example `ana-default`) |
+| `--session` | `REGEX` | empty: no `ses-` filter, every session is its own scan | A regular expression matched at the start of the `ses-` folder name of a scan (Python `re.match`), for graph selection: anchored at the start of the folder name, its `ses-` prefix kept (for example `ses-2`); outside BIDS mode it also matches the t1mri acquisition folder name of a classic subject folder (`<subject>/t1mri/<acquisition>`, for example `3TV0`); a value equal to a folder name of the input selects that folder alone (`--session ses-1` keeps `ses-1`, not `ses-10`) |
+| `--run` | `REGEX` | empty: no `run-` filter, every run is its own scan | A regular expression matched at the start of the `run-` folder name of a scan (Python `re.match`), for graph selection: anchored at the start of the folder name, its `run-` prefix kept (for example `run-1`); a value equal to a folder name of the input selects that folder alone (`--run run-1` keeps `run-1`, not `run-10`) |
+| `--analysis` | `REGEX` | empty: no `ana-` filter, every analysis is its own scan | A regular expression matched at the start of the `ana-` folder name of a scan (Python `re.match`), for graph selection: anchored at the start of the folder name, its `ana-` prefix kept (for example `ana-default`); a value equal to a folder name of the input selects that folder alone (`--analysis ana-1` keeps `ana-1`, not `ana-10`) |
+| `--scan-choices` | `FILE` | empty: no file | Tab-separated file with a header line and the columns `participant_id` (subject folder name) and `acquisition` (t1mri acquisition folder name): outside BIDS mode, stage 2 keeps for each subject folder named the graphs of that acquisition folder alone (see the Scan choices section of docs/usage.md) |
 | `--path-sk-with-hull` | `PATH_SK_WITH_HULL` | `t1mri/*/default_analysis/segmentation` | Folder of the skeletons with hull below each subject |
 | `--cortical-tiles-output` | `CORTICAL_TILES_OUTPUT` | `OUTPUT/derivatives` | Output folder of cortical_tiles (stage 2) |
 | `--njobs` | `NJOBS` | `22` | Number of parallel jobs of cortical_tiles |
@@ -289,6 +290,9 @@ champollion_pipeline/
 │       ├── purge_subject.py
 │       ├── profile_report.py        # Aggregates a --profile run dir into report.json (pixi run profile-report)
 │       ├── input_kind_choice.py     # Asks or stops on an ambiguous champollion-pipeline input (--input-kind)
+│       ├── scan_choice.py           # Asks or stops, before any stage, on several acquisitions, sessions, runs or analyses (--session, --scan-choices)
+│       ├── utils/                   # Shared helpers (listed in its README.md), among them:
+│       │   └── scan_choices.py      # Exact-name-first filter rule and the --scan-choices table (participant_id, acquisition)
 │       ├── process_setup.py
 │       ├── cli_options.py           # Registry of champollion-pipeline arguments, one per config field
 │       ├── env_file.py              # Reads champollion-pipeline --env files and CHAMPOLLION_* variables (python-dotenv)

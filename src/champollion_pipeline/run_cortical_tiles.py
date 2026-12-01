@@ -18,6 +18,7 @@ the correct labelled masks are used during region extraction.
 
 import argparse
 import csv
+import functools
 import glob
 import logging
 import sys
@@ -53,6 +54,7 @@ from champollion_pipeline.run_cortical_tiles_inputs import (
     fetch_input_qc_rows,
     fetch_sk_qc_ids,
     find_dotted_ids,
+    glob_graph_items,
     list_skeleton_search_folders,
 )
 from champollion_pipeline.run_cortical_tiles_whole_brain import (
@@ -95,6 +97,7 @@ from champollion_pipeline.utils.region_masks import (
     refuse_masks_with_region_masks,
 )
 from champollion_pipeline.utils.resource_copy import grants_no_write, replace_with_writable_copy
+from champollion_pipeline.utils.scan_choices import read_scan_choices
 from champollion_pipeline.utils.skeleton_qc import has_skeleton_reason, save_config_skel_qc, save_crop_qc
 from champollion_pipeline.utils.transform_qc import transform_qc_rows
 
@@ -121,8 +124,18 @@ ROOT_FORBIDDEN_SUBSTRINGS = ("ses-", "acq-", "run-", "_cropped")
 EXIT_SEVERAL_LABELLING_SETS = 2  # cortical_tiles' own status for several labelling sets
 EXIT_GRAPH_LISTING = 2  # any ValueError of the graph listing (loose graph, invalid filter) stops the run
 _GRAPH_FILTER_HELP = (
-    "Regular expression matched at the start of the {prefix} folder name of a graph of a subject folder holding "
-    "no t1mri folder (Python re.match). Read with --bids and without --path_to_graph; default empty: no filter."
+    "Regular expression matched at the start of the {prefix} folder name (Python re.match) of a graph of a subject "
+    "folder holding no t1mri folder, read with --bids; a value equal to a folder name selects that folder alone."
+    "{extra} Default empty: no filter."
+)
+_SESSION_EXTRA = (
+    " Without --bids, it matches the t1mri acquisition folder name of a classic subject folder "
+    "(<subject>/t1mri/<acquisition>) the same way."
+)
+_SCAN_CHOICES_HELP = (
+    "Tab-separated file with a header line and the columns participant_id (subject folder name) and acquisition "
+    "(t1mri acquisition folder name). Without --bids, for each subject folder named, only the graphs of that "
+    "acquisition folder are listed. Default empty: no file."
 )
 
 
@@ -155,9 +168,17 @@ class RunCorticalTiles(ScriptBuilder):
                 "Without it, a subject folder holding graphs of several labelling sets stops the run (status 2).",
                 default=None,
             )
-            .add_argument("--session", default="", metavar="REGEX", help=_GRAPH_FILTER_HELP.format(prefix="ses-"))
-            .add_argument("--run", default="", metavar="REGEX", help=_GRAPH_FILTER_HELP.format(prefix="run-"))
-            .add_argument("--analysis", default="", metavar="REGEX", help=_GRAPH_FILTER_HELP.format(prefix="ana-"))
+            .add_argument(
+                "--session",
+                default="",
+                metavar="REGEX",
+                help=_GRAPH_FILTER_HELP.format(prefix="ses-", extra=_SESSION_EXTRA),
+            )
+            .add_argument("--run", default="", metavar="REGEX", help=_GRAPH_FILTER_HELP.format(prefix="run-", extra=""))
+            .add_argument(
+                "--analysis", default="", metavar="REGEX", help=_GRAPH_FILTER_HELP.format(prefix="ana-", extra="")
+            )
+            .add_argument("--scan-choices", default="", metavar="FILE", help=_SCAN_CHOICES_HELP)
             .add_required_argument("--path_sk_with_hull", "Contains the sub-path where to get the skeleton with hull.")
             .add_optional_argument("--sk_qc_path", "The path to the QC file if it exists.", default="")
             .add_flag(
@@ -529,17 +550,30 @@ class RunCorticalTiles(ScriptBuilder):
             exclude_empty_crops(region_dirs, dropped, [crop_pass.side])
 
     def _list_graphs(self, input_abs: str) -> GraphListing | None:
-        """The graph listing of a run without --path_to_graph (None with it); one WARNING per unlabelled listing."""
-        if self.args.path_to_graph is not None:
+        """The graph listing of the run: always without --path_to_graph; with it, only when --session or
+        --scan-choices narrows a non-BIDS run (the folders --path_to_graph matches are then listed, and the rest of the
+        run is a map run). None for the legacy --path_to_graph route. One WARNING per unlabelled listing found by graph
+        discovery. A --scan-choices file that cannot be read raises ScanChoicesFileError, a ValueError."""
+        args = self.args
+        choices = read_scan_choices(args.scan_choices) if args.scan_choices and not args.bids else {}
+        narrows = not args.bids and bool(args.session or choices)
+        if args.path_to_graph is not None and not narrows:
             return None
+        if args.path_to_graph is None:
+            select = FileIndexStageIndexer("").select_graphs
+        else:
+            select = functools.partial(glob_graph_items, path_to_graph=args.path_to_graph)
         listing = list_subject_graphs(
             input_abs,
-            self.args.graph_label,
-            FileIndexStageIndexer("").select_graphs,
-            bids=self.args.bids,
-            filters=graph_filters(self.args.session, self.args.run, self.args.analysis),
+            args.graph_label,
+            select,
+            bids=args.bids,
+            filters=graph_filters(args.session, args.run, args.analysis),
+            choices=choices,
         )
-        log_unlabelled(listing)
+        if args.path_to_graph is None:
+            log_unlabelled(listing)
+        args.path_to_graph = None
         return listing
 
     def _prepare_graphs(self, input_abs: str) -> tuple[GraphListing | None, int | None]:

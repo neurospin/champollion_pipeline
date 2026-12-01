@@ -7,12 +7,15 @@ labelling set in preference to an unlabelled one, then the first in natural path
 generate_sulcal_regions the result as a ``--graphs`` file: {entry key: {"L": [.arg], "R": [.arg]}}. The entry key is
 the scan_key of the graph's subject folder and path: the subject folder name outside BIDS mode, the scan key (the key
 cortical_tiles gives that graph's crops) in BIDS mode. In BIDS mode the --session, --run and --analysis filters narrow
-the graphs of the subject folders holding no t1mri folder. The pipeline owns this choice; cortical_tiles does none once
-it is given a map (anticorruption layer: select_graphs is its pure function, called through this module only).
+the graphs of the subject folders holding no t1mri folder. Outside BIDS mode --session and the --scan-choices lines
+narrow the graphs of a classic subject folder to its kept t1mri acquisition folders (an equal name first). The
+pipeline owns this choice; cortical_tiles does none once it is given a map (anticorruption layer: select_graphs is its
+pure function, called through this module only).
 
 Inputs:
     input_abs: absolute folder of subject folders; label: the --graph_label value or None
-    select: the port's select_graphs (FileIndexStageIndexer("").select_graphs); bids, filters: the run's options
+    select: the port's select_graphs (FileIndexStageIndexer("").select_graphs), or the --path_to_graph glob
+    bids, filters: the run's options; choices: subject folder name -> acquisition folder name (--scan-choices)
 Outputs:
     GraphListing: the map, the subject folder of each entry, the entries listed with an unlabelled graph, the subject
     folders with several labelling sets (to stop on, when no label was given); a graphs file for the crop command.
@@ -28,7 +31,7 @@ from tempfile import TemporaryDirectory
 
 from cortical_tiles.brainvisa.subject_graphs import GraphSelection, SeveralLabellingSetsError, select_graphs
 
-from champollion_pipeline.file_indexer.pipeline_checks import T1MRI_DIR
+from champollion_pipeline.file_indexer.pipeline_checks import T1MRI_DIR, kept_acquisitions
 from champollion_pipeline.file_indexer.scan_id import scan_key
 from champollion_pipeline.utils.graph_item import GraphItem
 
@@ -71,31 +74,36 @@ def graph_filters(session: str, run: str, analysis: str) -> dict[str, str]:
     return result
 
 
-def list_subject_graphs(
+def list_subject_graphs(  # noqa: PLR0913 - keyword-only run options beside the three positional inputs
     input_abs: str,
     label: str | None,
     select: Select,
     *,
     bids: bool = False,
     filters: Mapping[str, str] | None = None,
+    choices: Mapping[str, str] | None = None,
 ) -> GraphListing:
     """List the graphs of each scan below ``input_abs``, one entry per entry key (scan_key).
 
     A scan with no graph gets no entry. With ``label`` None and a subject folder holding graphs of two or more
     labelling sets (all its graphs, filters not applied), nothing is listed for it and it goes to ``several_sets``;
     all such folders are collected. In BIDS mode with non-empty ``filters``, a subject folder holding no t1mri folder
-    keeps only its graphs that ``select(input_abs, filters)`` returns; outside BIDS mode ``filters`` is not read.
+    keeps only its graphs that ``select(input_abs, filters)`` returns. Outside BIDS mode only ``filters["session"]``
+    is read: with it or with ``choices``, a classic subject folder keeps the graphs of its acquisition folders that
+    kept_acquisitions(input_abs, session) keeps and, when ``choices`` names it, of that acquisition alone; a graph
+    outside any acquisition folder is left out. Subject folders holding no t1mri folder are not narrowed there.
 
     Raises:
         LooseGraphError: from ``select``, a graph directly in ``input_abs`` outside any subject folder.
         NotADirectoryError: from ``select``, ``input_abs`` is no folder.
-        ValueError: from ``select``, a filter that is no valid regular expression.
+        ValueError: from ``select`` or kept_acquisitions, a filter that is no valid regular expression.
 
     Complexity: O(graphs below input_abs) per select call (two with filters) plus the sort of each entry's graphs.
     """
     assert len(input_abs) > 0, 'stage2_graph_handoff.list_subject_graphs pre: len(params["input_abs"]) > 0'
     by_subject = _group_by_subject(input_abs, select(input_abs))
     kept = set(_absolute_paths(input_abs, select(input_abs, filters))) if bids and filters else None
+    acquisitions = None if bids else _kept_acquisitions(input_abs, (filters or {}).get("session", ""), choices or {})
     listing = GraphListing()
     for subject, arg_paths in by_subject.items():
         subject_dir = os.path.join(input_abs, subject)
@@ -104,12 +112,48 @@ def list_subject_graphs(
         except SeveralLabellingSetsError as error:
             listing.several_sets.update(error.sets_by_folder)
             continue
-        if kept is not None and not os.path.isdir(os.path.join(subject_dir, T1MRI_DIR)):
-            arg_paths = [path for path in arg_paths if path in kept]
+        arg_paths = _narrowed(subject_dir, arg_paths, kept, (acquisitions or {}).get(subject))
         for key, entry_paths in _group_by_entry_key(subject, arg_paths, bids).items():
             _add_entry(listing, key, subject, select_graphs(subject_dir, entry_paths, label))
     assert listing is not None, "stage2_graph_handoff.list_subject_graphs post: result is not None"
     return listing
+
+
+def _narrowed(
+    subject_dir: str, arg_paths: list[str], kept: set[str] | None, acquisitions: set[str] | None
+) -> list[str]:
+    """The paths of one subject folder left by the filters.
+
+    kept: the BIDS-filtered paths, read for a subject folder holding no t1mri folder; acquisitions: the acquisition
+    folder names a classic subject folder keeps (None: not narrowed).
+    """
+    if kept is not None and not os.path.isdir(os.path.join(subject_dir, T1MRI_DIR)):
+        arg_paths = [path for path in arg_paths if path in kept]
+    if acquisitions is not None:
+        arg_paths = [path for path in arg_paths if acquisition_of(subject_dir, path) in acquisitions]
+    return arg_paths
+
+
+def _kept_acquisitions(input_abs: str, session: str, choices: Mapping[str, str]) -> dict[str, set[str]] | None:
+    """Classic subject folder -> the acquisition folder names its graphs may come from; None when nothing narrows.
+
+    kept_acquisitions(input_abs, session), each subject folder named in ``choices`` narrowed to its line's
+    acquisition (none when session leaves that one out).
+    """
+    if not session and not choices:
+        return None
+    return {
+        subject: {name for name in names if subject not in choices or name == choices[subject]}
+        for subject, names in kept_acquisitions(input_abs, session).items()
+    }
+
+
+def acquisition_of(subject_dir: str, path: str) -> str | None:
+    """The <acquisition> of a path <subject_dir>/t1mri/<acquisition>/..., else None; pure, no I/O."""
+    relative = os.path.relpath(path, subject_dir).split(os.sep)
+    result = relative[1] if len(relative) > 2 and relative[0] == T1MRI_DIR else None
+    assert result is None or "/" not in result, "stage2_graph_handoff.acquisition_of post: one folder name"
+    return result
 
 
 def _absolute_paths(input_abs: str, items: list[GraphItem]) -> list[str]:
