@@ -8,6 +8,9 @@ module only decides and asks.
 
 import logging
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from champollion_pipeline.config import DatasetConfig
 from champollion_pipeline.utils.graph_item import LooseGraphError
@@ -27,6 +30,9 @@ _KIND_QUESTION = "Input kind (t1 or morphologist): "
 _FOLDER_QUESTION = "Subjects folder (one path as listed): "
 
 logger = logging.getLogger(__name__)
+
+# Set while a prompts_off() block runs (--plan): no choice is asked, each stops or keeps as without a terminal.
+_PROMPTS_OFF: ContextVar[bool] = ContextVar("prompts_off", default=False)
 
 
 class InputChoiceError(ValueError):
@@ -197,6 +203,17 @@ def _ask_subjects_folder(error: AmbiguousSubjectsFolders) -> str:
     return _ask(lines, _FOLDER_QUESTION, error.candidates, f"No subjects folder was read for {error.path}.")
 
 
+@contextmanager
+def prompts_off() -> Iterator[None]:  # noqa: V103 - used by main.py
+    """While the block runs, _is_terminal() is False whatever the standard streams are: no prompt is asked and no
+    answer read; choose_input_kind and choose_subjects_folder stop as without a terminal. Reset on exit."""
+    token = _PROMPTS_OFF.set(True)
+    try:
+        yield
+    finally:
+        _PROMPTS_OFF.reset(token)
+
+
 def is_terminal() -> bool:  # noqa: V103 - used by scan_choice.py
     """Whether standard input and standard output are both terminals, read at call time (_is_terminal)."""
     return _is_terminal()
@@ -211,7 +228,9 @@ def read_answer(lines: list[str], question: str, on_eof: str) -> str:  # noqa: V
 
 
 def _is_terminal() -> bool:
-    """Whether standard input and standard output are both terminals, read at call time."""
+    """Whether standard input and standard output are both terminals, read at call time; False under prompts_off()."""
+    if _PROMPTS_OFF.get():
+        return False
     return sys.stdin.isatty() and sys.stdout.isatty()
 
 

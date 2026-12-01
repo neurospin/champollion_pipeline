@@ -68,24 +68,47 @@ def choose_scans(config: PipelineConfig) -> None:  # noqa: V103 - used by main.p
     _choose_acquisitions(config, subjects_dir)
 
 
+def list_acquisition_choices(config: PipelineConfig) -> dict[str, list[str]]:  # noqa: V103 - used by plan_mode
+    """The open acquisition choices of a batch run, as choose_scans would ask or stop on them; no prompt, no write.
+
+    {} when run_cortical_tiles is off, in BIDS mode, or when the stage 2 subjects folder is no folder; else each classic
+    subject folder holding more than one acquisition folder --session keeps and named on no --scan-choices line, mapped
+    to those acquisition folder names in natural order. Raises ScanChoiceStop as choose_scans does.
+    """
+    if not config.stages.get(CORTICAL_TILES_STAGE) or config.dataset.bids:
+        return {}
+    subjects_dir = _compute_morphologist_subjects_dir(config.dataset)
+    if not subjects_dir or not os.path.isdir(subjects_dir):
+        return {}
+    return _find_open_acquisitions(config.dataset, subjects_dir)[0]
+
+
 def _choose_acquisitions(config: PipelineConfig, subjects_dir: str) -> None:
     """The acquisition choice of each classic subject folder: --scan-choices lines, then prompts or a stop."""
     dataset = config.dataset
+    undecided, lines = _find_open_acquisitions(dataset, subjects_dir)
+    if not undecided:
+        return
+    if not is_terminal():
+        raise ScanChoiceStop(_several_acquisitions_text(dataset, undecided))
+    answers = {subject: _ask_acquisition(dataset, subject, names) for subject, names in undecided.items()}
+    _write_answers(config, {**lines, **answers})
+
+
+def _find_open_acquisitions(dataset: DatasetConfig, subjects_dir: str) -> tuple[dict[str, list[str]], dict[str, str]]:
+    """(open choices, --scan-choices lines): each subject folder left with more than one acquisition folder --session
+    keeps and named on no line, mapped to those folders in natural order (kept_acquisitions order). Raises
+    ScanChoiceStop on a --session that is no regular expression, an unreadable or a wrong --scan-choices file."""
     try:
         kept = kept_acquisitions(subjects_dir, dataset.session)
     except ValueError as error:
         raise ScanChoiceStop(f"--session {dataset.session!r}: {error}") from error
     if not kept:
-        return
+        return {}, {}
     lines = _read_lines(dataset)
     _check_lines(dataset, subjects_dir, kept, lines)
-    undecided = [subject for subject, names in kept.items() if len(names) > 1 and subject not in lines]
-    if not undecided:
-        return
-    if not is_terminal():
-        raise ScanChoiceStop(_several_acquisitions_text(dataset, kept, undecided))
-    answers = {subject: _ask_acquisition(dataset, subject, kept[subject]) for subject in undecided}
-    _write_answers(config, {**lines, **answers})
+    undecided = {subject: names for subject, names in kept.items() if len(names) > 1 and subject not in lines}
+    return undecided, lines
 
 
 def _read_lines(dataset: DatasetConfig) -> dict[str, str]:
@@ -119,10 +142,10 @@ def _check_lines(dataset: DatasetConfig, subjects_dir: str, kept: dict[str, list
     )
 
 
-def _several_acquisitions_text(dataset: DatasetConfig, kept: dict[str, list[str]], undecided: list[str]) -> str:
+def _several_acquisitions_text(dataset: DatasetConfig, undecided: dict[str, list[str]]) -> str:
     """The ERROR text of the headless stop: each subject folder, its acquisitions, --session and --scan-choices."""
     keeps = f" that --session {dataset.session!r} keeps" if dataset.session else ""
-    listed = "; ".join(f"{subject} ({', '.join(kept[subject])})" for subject in undecided)
+    listed = "; ".join(f"{subject} ({', '.join(names)})" for subject, names in undecided.items())
     return (
         f"{len(undecided)} subject folder(s) hold more than one {T1MRI_DIR} acquisition folder{keeps}: {listed}. "
         "Choose one acquisition folder per subject folder with --session (a value equal to an acquisition folder "

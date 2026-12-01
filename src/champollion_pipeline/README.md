@@ -41,6 +41,7 @@ Subpackages, each with its own README:
 | `mask_version_checks.py` | The run's Mask versions checked against the local model set before stage 1 (no single Mask version for a processed region model name; a given Mask version or map differing from the set's). Pure core. |
 | `path_inference.py` | Fills every unset path field of a config from the one input path and its kind, through `derivatives_layout.py`. |
 | `option_description.py` | Builds the `--describe-options` JSON document (schema_version 1): every option of the champollion-pipeline parser in `--help` order, with its kind, default, choices and replay-config field, for a command builder such as the batch GUI. |
+| `plan_mode.py` | Runs `--plan`: prints, as one JSON object, what a sequential run would do (input kind, stages, paths, input QC rows, subjects, acquisition choices) and writes nothing, for a batch GUI to preview a command. |
 | `pipeline_stages.py` | The six stage classes `cli.py` runs, one per stage script, and the paths each stage passes to its script. |
 | `process_setup.py` | Per-process logging setup: removes the root handlers champollion_V1 and cortical_tiles install, then installs the champollion_utils handlers. |
 | `profile_report.py` | Aggregates a `--profile` run directory (sidecars, cProfile dumps, tree samples) into `report.json` and merged profiles. |

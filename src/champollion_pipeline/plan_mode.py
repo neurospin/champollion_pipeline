@@ -1,0 +1,141 @@
+"""champollion-pipeline --plan: what a sequential run would do, as one JSON object, without running it.
+
+build_plan assembles the plan from read-only entry points of other modules: the run's input kind, its path fields,
+the stages it would execute, the input QC rows of its first stage (stage 1 or stage 2 only), the subjects passing them
+and the open acquisition choices. It writes no file, runs no stage and reads no standard input.
+
+cli.py adds the option right after --describe-options, refuses it in streaming mode (StreamingPlanError, exit 2),
+resolves the run configuration as the command without --plan does inside prompts_off() and planning_stdout(), then
+writes the plan to the real standard output with write_plan.
+"""
+
+import argparse
+import json
+import logging
+import sys
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager, redirect_stdout
+from contextvars import ContextVar
+from typing import TextIO
+
+from champollion_pipeline._stage_base import PipelineStage
+from champollion_pipeline.config import PipelineConfig
+from champollion_pipeline.scan_choice import list_acquisition_choices
+from champollion_pipeline.utils.input_kind import InputKind
+
+PLAN_OPTION = "--plan"
+SCHEMA_VERSION = 1
+PLAN_HELP = (
+    "Print the input kind, paths, stages, subjects and input QC of this run as one JSON object (schema_version 1) "
+    "without running any stage or writing any file, then exit (sequential mode only)"
+)
+PATH_FIELDS = (
+    "datasets_root",
+    "morphologist_graphs",
+    "path_to_graph",
+    "cortical_tiles_output",
+    "crops_path",
+    "embeddings_path",
+    "snapshots_path",
+    "outputs_path",
+    "path_sk_with_hull",
+)
+MORPHOLOGIST_STAGE = "generate_morphologist_graphs"
+CORTICAL_TILES_STAGE = "run_cortical_tiles"
+INPUT_QC_STAGES = (MORPHOLOGIST_STAGE, CORTICAL_TILES_STAGE)
+OUTPUTS_FIELD = "outputs_path"  # the one PATH_FIELDS field of the PipelineConfig, not of config.dataset
+PIPELINE_LOGGER = "champollion_pipeline"
+STREAMING_PLAN_TEXT = (
+    "--plan plans a sequential run only: it is refused in streaming mode (--mode streaming or mode: streaming in the "
+    "--config YAML)."
+)
+
+# The real standard output while a planning_stdout() block runs; None outside any.
+_REAL_STDOUT: ContextVar[TextIO | None] = ContextVar("plan_real_stdout", default=None)
+
+
+class StreamingPlanError(ValueError):
+    """--plan given in streaming mode: one ERROR record and exit status 2 in cli, before any stage."""
+
+    def __init__(self) -> None:
+        super().__init__(STREAMING_PLAN_TEXT)
+
+
+def add_plan_option(parser: argparse.ArgumentParser) -> None:
+    """Add --plan (store_true, dest plan, default False)."""
+    parser.add_argument(PLAN_OPTION, action="store_true", help=PLAN_HELP)
+
+
+@contextmanager
+def planning_stdout() -> Iterator[TextIO]:
+    """Within the block standard output goes to standard error; yields the real standard output.
+
+    Nested blocks yield the standard output the outermost one found, so cli can guard the whole --plan run (the
+    records logged before the plan is built included) and still write the plan to the real stream.
+    """
+    real = _REAL_STDOUT.get() or sys.stdout
+    token = _REAL_STDOUT.set(real)
+    try:
+        with redirect_stdout(sys.stderr):
+            yield real
+    finally:
+        _REAL_STDOUT.reset(token)
+
+
+def compute_plan_paths(config: PipelineConfig) -> dict[str, object]:
+    """Each PATH_FIELDS field mapped to its value in config (outputs_path from the PipelineConfig)."""
+    dataset = config.dataset
+    return {
+        field: getattr(config, field) if field == OUTPUTS_FIELD else getattr(dataset, field) for field in PATH_FIELDS
+    }
+
+
+def compute_input_qc(
+    config: PipelineConfig, stages: Sequence[str], registry: Mapping[str, type[PipelineStage]]
+) -> list[dict[str, object]] | None:
+    """The input QC rows the first stage would write (stage 1 or 2 first), else None."""
+    if not stages or stages[0] not in INPUT_QC_STAGES:
+        return None
+    stage = registry[stages[0]](name=stages[0], config=config, logger=logging.getLogger(PIPELINE_LOGGER))
+    if not stage.validate():
+        return []
+    script = stage.create_script()
+    try:
+        script.parse_args(stage.build_args())
+    except SystemExit:
+        return []
+    return script.compute_input_qc_rows()
+
+
+def compute_subjects(rows: list[dict[str, object]] | None) -> list[str] | None:
+    """The participant_id of each qc 1 row, in row order, once; None for None."""
+    if rows is None:
+        return None
+    return list(dict.fromkeys(str(row["participant_id"]) for row in rows if row["qc"] == 1))
+
+
+def build_plan(
+    config: PipelineConfig,
+    kind: InputKind | None,
+    stages: Sequence[str],
+    registry: Mapping[str, type[PipelineStage]],
+) -> dict[str, object]:
+    """The plan: schema_version, input_kind, paths, stages, input_qc, subjects, acquisition_choices."""
+    input_qc = compute_input_qc(config, stages, registry)
+    result: dict[str, object] = {
+        "schema_version": SCHEMA_VERSION,
+        "input_kind": None if kind is None else kind.value,
+        "paths": compute_plan_paths(config),
+        "stages": list(stages),
+        "input_qc": input_qc,
+        "subjects": compute_subjects(input_qc),
+        "acquisition_choices": list_acquisition_choices(config),
+    }
+    assert result["schema_version"] == 1, 'plan_mode.build_plan post: result["schema_version"] == 1'
+    return result
+
+
+def write_plan(plan: dict[str, object], stream: TextIO) -> None:
+    """Write the plan to stream as JSON indented by 2 spaces with a final newline, then flush."""
+    stream.write(json.dumps(plan, indent=2) + "\n")
+    stream.flush()

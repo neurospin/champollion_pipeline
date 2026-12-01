@@ -350,6 +350,20 @@ class RunCorticalTiles(ScriptBuilder):
 
         ``graphs``: the graph listing of a run without --path_to_graph, which the missing_graph_<side> reasons read.
         """
+        rows = self._fetch_input_qc_rows(input_abs, sk_qc_abs, graphs)
+        qc_path = join(output_abs, DERIVATIVES_FOLDER, INPUT_QC_FILENAME)
+        write_qc_tsv(qc_path, rows)
+        for row in rows:
+            if row["qc"] == 0:
+                log = logger.warning if row["reason"] == REASON_EXCLUDED_BY_SK_QC else logger.error
+                log(self._describe_exclusion(input_abs, row))
+        return qc_path, any(row["qc"] == 1 for row in rows), save_crop_qc(join(output_abs, DERIVATIVES_FOLDER), rows)
+
+    def _fetch_input_qc_rows(
+        self, input_abs: str, sk_qc_abs: str, graphs: GraphListing | None
+    ) -> list[dict[str, object]]:
+        """The input_qc.tsv rows of the run: the --sk_qc_path read (one ERROR record on a refused file), then the
+        rows of every subject folder. Writes nothing."""
         sk_qc = None
         is_refused = False
         if sk_qc_abs:
@@ -359,16 +373,24 @@ class RunCorticalTiles(ScriptBuilder):
                 logger.error(f"--sk_qc_path file {self.args.sk_qc_path} refused: {error}")
                 is_refused = True
         args = self.args
-        rows = fetch_input_qc_rows(
+        return fetch_input_qc_rows(
             input_abs, args.path_to_graph, sk_qc, is_refused, args.sk_qc_input_only, args.path_sk_with_hull, graphs
         )
-        qc_path = join(output_abs, DERIVATIVES_FOLDER, INPUT_QC_FILENAME)
-        write_qc_tsv(qc_path, rows)
-        for row in rows:
-            if row["qc"] == 0:
-                log = logger.warning if row["reason"] == REASON_EXCLUDED_BY_SK_QC else logger.error
-                log(self._describe_exclusion(input_abs, row))
-        return qc_path, any(row["qc"] == 1 for row in rows), save_crop_qc(join(output_abs, DERIVATIVES_FOLDER), rows)
+
+    def compute_input_qc_rows(self) -> list[dict[str, object]]:  # noqa: V103 - used by plan_mode
+        """The rows the input QC of run() would write to input_qc.tsv; [] when run() stops before it. Writes nothing:
+        no input_qc.tsv, crop_qc.tsv, graphs file or folder, no subprocess."""
+        if not self.validate_paths([self.args.input, self.args.output]):
+            return []
+        input_abs = abspath(self.args.input)
+        output_abs = abspath(self.args.output)
+        sk_qc_abs = abspath(self.args.sk_qc_path) if self.args.sk_qc_path else ""
+        if not self._check_subject_ids(input_abs, output_abs):  # TEMPORARY (DEF-CORTILES-BDRABCZUK-9C7D2B9265BC)
+            return []
+        graphs, stop_status = self._prepare_graphs(input_abs)
+        if stop_status is not None:
+            return []
+        return self._fetch_input_qc_rows(input_abs, sk_qc_abs, graphs)
 
     def _describe_exclusion(self, input_abs: str, row: dict[str, object]) -> str:
         """Record of a qc 0 input_qc.tsv ``row``; a skeleton reason also names the acquisition folders searched."""
