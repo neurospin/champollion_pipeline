@@ -72,6 +72,7 @@ from champollion_pipeline.input_kind_choice import (
     check_input_kind_value,
     choose_input_kind,
     choose_subjects_folder,
+    prompts_off,
 )
 from champollion_pipeline.mask_version_checks import MaskVersionStop, check_run_masks, compute_run_region_names
 from champollion_pipeline.option_description import add_describe_option, exit_if_describe_asked
@@ -94,6 +95,7 @@ from champollion_pipeline.pipeline_stages import _compute_snapshots_embeddings_d
 from champollion_pipeline.pipeline_stages import _compute_snapshots_output_dir as _compute_snapshots_output_dir
 from champollion_pipeline.pipeline_stages import _compute_stage4_crops_dir as _compute_stage4_crops_dir
 from champollion_pipeline.pipeline_stages import _scoped_env as _scoped_env
+from champollion_pipeline.plan_mode import StreamingPlanError, add_plan_option, build_plan, planning_stdout, write_plan
 from champollion_pipeline.process_setup import init_pipeline_process
 from champollion_pipeline.replay_config import write_replay_config
 from champollion_pipeline.run_masks import RegionMasksError, RunMasks, parse_given_region_masks, resolve_run_masks
@@ -193,28 +195,7 @@ class PipelineOrchestrator:
 
     def _get_enabled_stages(self) -> list[str]:
         """Get list of enabled stages in dependency order."""
-        enabled = [name for name, enabled in self.config.stages.items() if enabled]
-
-        # Sort by dependencies (topological sort)
-        sorted_stages = []
-        processed = set()
-
-        def add_stage_with_deps(stage_name: str):
-            if stage_name in processed:
-                return
-            # Add dependencies first
-            for dep in self.config.dependencies.get(stage_name, []):
-                if dep in enabled:
-                    add_stage_with_deps(dep)
-            # Then add this stage
-            if stage_name not in sorted_stages:
-                sorted_stages.append(stage_name)
-            processed.add(stage_name)
-
-        for stage_name in enabled:
-            add_stage_with_deps(stage_name)
-
-        return sorted_stages
+        return _compute_enabled_stages(self.config)
 
     def _check_dependencies(self, stage_name: str, completed: list[str]) -> bool:
         """Check if stage dependencies are satisfied."""
@@ -325,6 +306,27 @@ class PipelineOrchestrator:
                 break
 
         return self._log_summary(completed_stages, failed_stages, partial_stages)
+
+
+def _compute_enabled_stages(config: PipelineConfig) -> list[str]:
+    """The enabled stages in dependency order: a topological sort over config.dependencies, enabled ones only."""
+    enabled = [name for name, is_enabled in config.stages.items() if is_enabled]
+    sorted_stages: list[str] = []
+    processed: set[str] = set()
+
+    def add_stage_with_deps(stage_name: str) -> None:
+        if stage_name in processed:
+            return
+        for dep in config.dependencies.get(stage_name, []):
+            if dep in enabled:
+                add_stage_with_deps(dep)
+        if stage_name not in sorted_stages:
+            sorted_stages.append(stage_name)
+        processed.add(stage_name)
+
+    for stage_name in enabled:
+        add_stage_with_deps(stage_name)
+    return sorted_stages
 
 
 def _default_stage_indexer(config: PipelineConfig) -> StageIndexer:
@@ -661,13 +663,17 @@ class ChampollionPipeline(ScriptBuilder):
             help="Enumerate scans and report without processing (streaming mode only).",
         )
         add_describe_option(self.parser)
+        add_plan_option(self.parser)
         add_config_arguments(self.parser)
         add_path_arguments(self.parser)
         add_env_argument(self.parser)
 
     def _resolve_log_path(self) -> str | None:  # noqa: V105 - ScriptBuilder hook
-        """main.py's own run log: only with a bare --log, stored for the streaming log_dir. args.log is left as is."""
-        self._run_log_path = self.default_log_path() if self.args.log == "" else None
+        """main.py's own run log: only with a bare --log and no --plan, stored for the streaming log_dir.
+
+        args.log is left as is.
+        """
+        self._run_log_path = self.default_log_path() if self.args.log == "" and not self.args.plan else None
         return self._run_log_path
 
     def parse_args(self, args: list[str] | None = None) -> argparse.Namespace:
@@ -676,9 +682,15 @@ class ChampollionPipeline(ScriptBuilder):
         return super().parse_args(args)
 
     def build(self) -> "ChampollionPipeline":
-        """Parse the arguments, then check for updates once, never with --generate-config."""
+        """Parse the arguments, then check for updates once, never with --generate-config or --plan.
+
+        With --plan, --profile and --profile-mode are dropped: ScriptBuilder.main then starts no profiling.
+        """
         self.parse_args()
-        if not self.args.generate_config:
+        if self.args.plan:
+            self.args.profile = None
+            self.args.profile_mode = None  # noqa: V101 - read by ScriptBuilder.main
+        if not self.args.generate_config and not self.args.plan:
             check_for_updates()
         return self
 
@@ -695,8 +707,9 @@ class ChampollionPipeline(ScriptBuilder):
     def run(self) -> int:
         """Run the pipeline; InputChoiceError (its exit_status: 1; NeitherInput, its subclass DerivedVolumesOnly and
         LooseGraphInput 2), ArgumentConflictError, EnvFileError, RegionMasksError, MaskVersionStop,
-        GraphSelectionFilterError (2): one ERROR record. The run_status.json file, when the run opened one, ends with
-        the exit status of the process; KeyboardInterrupt and other BaseException leave it as it is."""
+        GraphSelectionFilterError, StreamingPlanError (2): one ERROR record. With --plan, standard output carries
+        only the plan: every other write goes to standard error. The run_status.json file, when the run opened one,
+        ends with the exit status of the process; KeyboardInterrupt and other BaseException leave it as it is."""
         self._run_status = RunStatusFile(sys.argv)
         try:
             exit_status = self._exit_status()
@@ -712,7 +725,8 @@ class ChampollionPipeline(ScriptBuilder):
     def _exit_status(self) -> int:
         """The exit status of _run_pipeline, its expected refusals mapped to their exit statuses."""
         try:
-            return self._run_pipeline(self.args)
+            with planning_stdout() if self.args.plan else nullcontext():
+                return self._run_pipeline(self.args)
         except InputChoiceError as error:
             logger.error(str(error))
             return error.exit_status
@@ -722,6 +736,7 @@ class ChampollionPipeline(ScriptBuilder):
             RegionMasksError,
             MaskVersionStop,
             GraphSelectionFilterError,
+            StreamingPlanError,
         ) as error:
             logger.error(str(error))
             return _USAGE_ERROR_STATUS
@@ -742,23 +757,15 @@ class ChampollionPipeline(ScriptBuilder):
         check_input_kind_value(config.dataset)
         check_graph_selection_filters(config.dataset)
         is_map_dropped = _check_given_masks(config, args)
-        _start_config_profiling(config, args)
+        if not args.plan:
+            _start_config_profiling(config, args)
         if config.mode == "streaming":
+            if args.plan:
+                raise StreamingPlanError()
             return _run_streaming_mode(config, args, run_log_path=self._run_log_path, run_status=self._run_status)
-        configless_input = not args.config and bool(config.dataset.input_path)
-        if configless_input:
-            _prepare_configless_input_run(config, args)
-        kind = _apply_input_kind(config)
-        if configless_input:
-            config = _infer_configless_paths(config, kind, args)
-        if is_map_dropped:
-            logger.info(
-                f"--masks-version {args.masks_version} given: the per-region Mask version map of the Config file "
-                f"{args.config} is dropped"
-            )
-        run_masks = _resolve_run_masks(config, args)
-        accepted = _check_run_masks(config, run_masks)
-        _apply_run_masks(config, run_masks, inferred=configless_input)
+        if args.plan:
+            return _print_plan(config, args, is_map_dropped)
+        config, _kind, accepted = _resolve_batch_config(config, args, is_map_dropped)
         choose_scans(config)
         write_replay_config(config)
         with _silence_stage4_mismatch(bool(accepted)):
@@ -772,6 +779,39 @@ def _system_exit_status(code: object) -> int:
     if code is None:
         return 0
     return code if isinstance(code, int) else 1
+
+
+def _resolve_batch_config(
+    config: PipelineConfig, args: argparse.Namespace, is_map_dropped: bool
+) -> tuple[PipelineConfig, InputKind | None, tuple[str, ...]]:
+    """The batch run configuration, its input kind and the accepted Mask version mismatch texts; writes nothing."""
+    configless_input = not args.config and bool(config.dataset.input_path)
+    if configless_input:
+        _prepare_configless_input_run(config, args)
+    kind = _apply_input_kind(config)
+    if configless_input:
+        config = _infer_configless_paths(config, kind, args)
+    if is_map_dropped:
+        logger.info(
+            f"--masks-version {args.masks_version} given: the per-region Mask version map of the Config file "
+            f"{args.config} is dropped"
+        )
+    run_masks = _resolve_run_masks(config, args)
+    accepted = _check_run_masks(config, run_masks)
+    _apply_run_masks(config, run_masks, inferred=configless_input)
+    return config, kind, accepted
+
+
+def _print_plan(config: PipelineConfig, args: argparse.Namespace, is_map_dropped: bool) -> int:
+    """--plan: resolve the batch run configuration with no prompt, print its plan as JSON on standard output, 0.
+
+    Every record and write of the resolution goes to standard error; no stage, replay file or run log is written.
+    """
+    with prompts_off(), planning_stdout() as stdout:
+        config, kind, _accepted = _resolve_batch_config(config, args, is_map_dropped)
+        plan = build_plan(config, kind, _compute_enabled_stages(config), PipelineOrchestrator.STAGE_REGISTRY)
+    write_plan(plan, stdout)
+    return 0
 
 
 def main() -> int:

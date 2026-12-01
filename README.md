@@ -44,6 +44,7 @@ repository's root; OUTPUT is the dataset root (the second positional argument, o
 | `--mode` | `{sequential,streaming}` | `sequential` | Stage by stage over all scans, or scan by scan with one worker per scan (needs `--embeddings-only`) |
 | `--dry-run` | - | off | Streaming mode: list the scans and report, without processing |
 | `--describe-options` | - | off | Print every option as one JSON object (`schema_version` 1) for a command builder and exit with status 0, without running a stage |
+| `--plan` | - | off | Sequential mode: print the input kind, paths, stages, input QC rows and subjects of this run as one JSON object (`schema_version` 1) and exit with status 0, without running a stage or writing a file; refused in streaming mode (status 2) |
 | `--n-workers` | `N` | `0` (CPU count) | Number of parallel scan workers in streaming mode |
 | `--worker-timeout` | `SECONDS` | `7200` | Streaming mode: time limit of one scan's run; a longer run ends FAILED |
 | `--stop-on-error`, `--no-stop-on-error` | - | on | Stop the run at the first failed stage |
@@ -292,6 +293,7 @@ champollion_pipeline/
 │       ├── profile_report.py        # Aggregates a --profile run dir into report.json (pixi run profile-report)
 │       ├── input_kind_choice.py     # Asks or stops on an ambiguous champollion-pipeline input (--input-kind)
 │       ├── option_description.py    # Prints every champollion-pipeline option as one JSON object (--describe-options)
+│       ├── plan_mode.py             # Prints what a sequential run would do as one JSON object, writing nothing (--plan)
 │       ├── scan_choice.py           # Asks or stops, before any stage, on several acquisitions, sessions, runs or analyses (--session, --scan-choices)
 │       ├── run_status.py            # Writes <outputs_path>/run_status.json: stage-level progress of a run, read by the batch GUI
 │       ├── utils/                   # Shared helpers (listed in its README.md), among them:

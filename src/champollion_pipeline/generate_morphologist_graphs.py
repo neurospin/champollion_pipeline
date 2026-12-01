@@ -186,25 +186,30 @@ class GenerateMorphologistGraphs(ScriptBuilder):
             return (refusal,)
         return tuple(check_nifti_input(join(self.args.input, name)))
 
-    def _run_input_qc(self, input_files):
-        """Check each input file, write input_qc.tsv, log each exclusion, and return the kept relative paths."""
+    def _compute_input_qc(self, input_files: list[str]) -> tuple[list[dict[str, object]], set[str]]:
+        """The input_qc.tsv rows of input_files (participant_id, qc an int, reason, acquisition under --bids) and the
+        kept relative paths. Writes nothing and logs nothing (check_nifti_input only reads)."""
         groups: dict[tuple[str, str], list[tuple[str, str]]] = {}
         for name in input_files:
             key = self._input_key(basename(name))
             groups.setdefault((key.participant_id, key.acquisition), []).append((name, key.refusal))
         colliding = self._find_colliding_scans(groups) if self.args.bids else set()
 
-        rows = []
+        rows: list[dict[str, object]] = []
         kept = set()
         for scan, files in sorted(groups.items()):
             reasons = self._compute_scan_reasons(files, scan in colliding)
-            row = {"participant_id": scan[0], "qc": 0 if reasons else 1, "reason": ";".join(reasons)}
+            row: dict[str, object] = {"participant_id": scan[0], "qc": 0 if reasons else 1, "reason": ";".join(reasons)}
             if self.args.bids:
                 row[ACQUISITION_COLUMN] = scan[1]
             rows.append(row)
             if not reasons:
                 kept.add(files[0][0])
+        return rows, kept
 
+    def _run_input_qc(self, input_files):
+        """Check each input file, write input_qc.tsv, log each exclusion, and return the kept relative paths."""
+        rows, kept = self._compute_input_qc(input_files)
         qc_path = join(self.args.output, DERIVATIVES_DIRNAME, MORPHOLOGIST_DERIVATIVES_FOLDER, INPUT_QC_FILENAME)
         write_qc_tsv(qc_path, rows, extra_columns=(ACQUISITION_COLUMN,) if self.args.bids else ())
         for row in rows:
@@ -213,6 +218,12 @@ class GenerateMorphologistGraphs(ScriptBuilder):
         if not kept:
             logger.fail("no input file passed the input QC, see %s", qc_path)
         return [name for name in input_files if name in kept]
+
+    def compute_input_qc_rows(self) -> list[dict[str, object]]:  # noqa: V103 - used by plan_mode
+        """The rows the input QC of run() would write to input_qc.tsv; [] when run() stops before it. Writes nothing."""
+        if not self.validate_paths([self.args.input, self.args.output]):
+            return []
+        return self._compute_input_qc(self._get_input_files())[0]
 
     def default_log_path(self) -> str:
         """Run-log path of a bare --log: <output>/derivatives/morphologist-6.0/.log/morphologist_<stamp>.log."""
