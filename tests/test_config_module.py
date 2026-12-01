@@ -24,7 +24,8 @@ line after allow_prefix_ids (TASK-MODELVER-BDRABCZUK-3B2E4833B088, user decision
 default false; REQ-MODELVER-BDRABCZUK-2D6995B41B98), and three dataset lines 'session', 'run' and 'analysis'
 after graph_label (the graph selection filters, TASK-ARGDISC-BDRABCZUK-91F0268EFCDC; written as '' when empty),
 and one dataset 'scan_choices' line after analysis (the --scan-choices file, TASK-ARGDISC-BDRABCZUK-1975F8F58041;
-written as '' when empty);
+written as '' when empty), and one dataset 'acquisition_default' line after scan_choices (the --acquisition-default
+names in priority order, TASK-ARGDISC-BDRABCZUK-D2D3B419892D; written as [] when empty);
 the serialiser must reproduce them
 byte for byte (REQ-REFACTOR-BDRABCZUK-B5835A3C130E, superseding -20D84DC86928, -B65FECA525EF, -679F9A49A534
 and -2636D42F82B1)
@@ -49,7 +50,7 @@ CONFIG_MODULE = "champollion_pipeline.config"
 CONFIG_NAMES = ("DatasetConfig", "PipelineConfig", "ConfigLoader")
 
 # Golden save_to_yaml output at cc8d67c (+ log, profile_dir, parallel, labelling_session, allow_prefix_ids,
-# input_kind, region_masks, allow_version_mismatch lines; see docstring)
+# input_kind, region_masks, allow_version_mismatch, acquisition_default lines; see docstring)
 # for PipelineConfig() with root_path="/opt/champollion".
 GOLDEN_DEFAULT_YAML = """\
 root_path: /opt/champollion
@@ -115,6 +116,7 @@ dataset:
   run: ''
   analysis: ''
   scan_choices: ''
+  acquisition_default: []
   model: ''
   regions: []
   classifier_name: svm
@@ -146,7 +148,7 @@ dataset:
 """
 
 # Golden save_to_yaml output at cc8d67c (+ log, profile_dir, parallel, labelling_session, allow_prefix_ids,
-# input_kind, region_masks, allow_version_mismatch lines)
+# input_kind, region_masks, allow_version_mismatch, acquisition_default lines)
 # for _custom_config().
 GOLDEN_CUSTOM_YAML = """\
 root_path: /opt/champollion
@@ -202,6 +204,9 @@ dataset:
   run: run-0
   analysis: ana-1
   scan_choices: /data/scan_choices.tsv
+  acquisition_default:
+  - 3TV1
+  - 3TV0
   model: v2/run2
   regions:
   - S.C.-sylv._left
@@ -288,6 +293,7 @@ _CUSTOM_DATASET_VALUES = {
     "run": "run-0",
     "analysis": "ana-1",
     "scan_choices": "/data/scan_choices.tsv",
+    "acquisition_default": ["3TV1", "3TV0"],
     "model": "v2/run2",
     "classifier_name": "logistic",
     "overwrite": True,

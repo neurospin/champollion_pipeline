@@ -61,7 +61,13 @@ MAIN = load_main_module("_champollion_main_replay_config_under_test")
 REPLAY_NAME = re.compile(r"replay_(\d{8}-\d{6})\.yaml")
 REPLAY_STAMP_FORMAT = "%Y%m%d-%H%M%S"
 # Keys the replay file leaves out: (section, key); section None is the top level.
-EXEMPT_KEYS = ((None, "root_path"), (None, "dependencies"), ("dataset", "config_path"), ("dataset", "hf_token"))
+EXEMPT_KEYS = (
+    (None, "root_path"),
+    (None, "dependencies"),
+    ("dataset", "config_path"),
+    ("dataset", "hf_token"),
+    ("dataset", "acquisition_default"),  # REQ-ARGDISC-BDRABCZUK-F2A330948392: the rule is not stored
+)
 # Path fields whose relative value the replay file makes absolute: (section, field).
 PIPELINE_PATH_FIELDS = (
     "data_path",
