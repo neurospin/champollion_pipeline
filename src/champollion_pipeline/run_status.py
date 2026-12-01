@@ -1,9 +1,10 @@
 """Run status file of a champollion-pipeline run: <outputs_path>/run_status.json, schema_version 1.
 
 The batch GUI, or any reader, follows a run's stage-level progress from this file after the GUI is closed. The file is
-rewritten atomically at run open, at each stage start and end, at run finish, and when the subject counts of a running
-stage change; there is no periodic heartbeat. While a stage runs, a ProgressPoll reads the progress.json file of its
-output folder (stage_progress.py) every PROGRESS_POLL_SECONDS and merges the counts into the stage's row.
+rewritten atomically at run open, at each stage start and end, at run finish (or the end of a run cancelled by SIGTERM
+or SIGINT, run_cancel.py), and when the subject counts of a running stage change; there is no periodic heartbeat. No
+write follows the run's end. While a stage runs, a ProgressPoll reads the progress.json file of its output folder
+(stage_progress.py) every PROGRESS_POLL_SECONDS and merges the counts into the stage's row.
 
 Inputs:
     The process: sys.argv (each secret option value written as ***), the host name and the process ID, captured
@@ -51,6 +52,7 @@ COMPLETED = "completed"
 PARTIAL = "partial"
 FAILED = "failed"
 SKIPPED = "skipped"
+CANCELLED = "cancelled"
 SECRET_NAME_PARTS = ("token", "secret", "password", "key")
 REDACTED = "***"
 PROGRESS_POLL_SECONDS = 5.0
@@ -137,6 +139,8 @@ class RunStatusFile:
         self._exit_status: int | None = None
         self._rows: list[dict] = []
         self._path: Path | None = None
+        # Set by finish or finish_cancelled: the final document is written, no method writes again.
+        self._finished = False
         # Guards the rows and the shared temp file name: the orchestrator and one ProgressPoll thread write.
         self._lock = threading.Lock()
 
@@ -162,8 +166,11 @@ class RunStatusFile:
             self._write()
 
     def stage_started(self, name: str) -> None:
-        """Mark the stage running with its start time and write the file; a name with no row: ValueError."""
+        """Mark the stage running with its start time and write the file; a name with no row: ValueError. After the
+        run's end: nothing."""
         with self._lock:
+            if self._finished:
+                return
             row = self._row(name)
             row["state"] = RUNNING
             row["started_at"] = self._clock()
@@ -174,6 +181,8 @@ class RunStatusFile:
         if state not in _TERMINAL_STATES:
             raise ValueError(f"stage {name}: {state!r} is not an end state ({', '.join(sorted(_TERMINAL_STATES))})")
         with self._lock:
+            if self._finished:
+                return
             row = self._row(name)
             row["state"] = state
             row["ended_at"] = self._clock()
@@ -182,9 +191,11 @@ class RunStatusFile:
 
     def stage_subjects(self, name: str, *, total: int, done: int, failed: int, skipped: int) -> bool:
         """Set the subjects object (subject counts and updated_at) of the stage's row and write the file; counts equal
-        to the row's current ones: nothing written, False. A name with no row: ValueError."""
+        to the row's current ones, or the run already ended: nothing written, False. A name with no row: ValueError."""
         counts = {"total": total, "done": done, "failed": failed, "skipped": skipped}
         with self._lock:
+            if self._finished:
+                return False
             row = self._row(name)
             current = row.get("subjects")
             if current is not None and {key: current[key] for key in counts} == counts:
@@ -194,15 +205,29 @@ class RunStatusFile:
         return True
 
     def finish(self, exit_status: int) -> None:
-        """Mark the pending stages skipped, set the run end time and exit status, and write the file; not opened:
+        """Mark the pending stages skipped, set the run end time and exit status, and write the file; not opened, or
+        the run already ended: nothing."""
+        self._finish(exit_status, cancelled=False)
+
+    def finish_cancelled(self, exit_status: int) -> None:
+        """End of a run cancelled by a signal (RunCancel): the running stages cancelled with their end time (exit code
+        kept), the pending stages skipped, the run end time and exit status; not opened, or the run already ended:
         nothing."""
+        self._finish(exit_status, cancelled=True)
+
+    def _finish(self, exit_status: int, *, cancelled: bool) -> None:
+        """Write the final document once; with cancelled, running rows become cancelled first."""
         with self._lock:
-            if self._path is None:
+            if self._path is None or self._finished:
                 return
+            self._finished = True
             self._ended_at = self._clock()
             for row in self._rows:
                 if row["state"] == PENDING:
                     row["state"] = SKIPPED
+                elif cancelled and row["state"] == RUNNING:
+                    row["state"] = CANCELLED
+                    row["ended_at"] = self._ended_at
             self._exit_status = exit_status
             self._write()
 

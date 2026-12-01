@@ -22,6 +22,7 @@ from pathlib import Path
 import pytest
 
 from champollion_pipeline.run_status import RunStatusFile
+from tests.run_status_file_helpers import offset_time, stage_entry
 from tests.staged_child_process import StagedChildProcess
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -158,20 +159,6 @@ def _completed_status(run: PipelineRun, plan=None) -> tuple[dict, int]:
     return run.status(), exit_status
 
 
-def _stage_entry(status: dict, stage: str) -> dict:
-    entries = [entry for entry in status.get("stages", []) if entry.get("name") == stage]
-    assert len(entries) == 1, f"{STATUS_FILE} stages key holds {len(entries)} entries named {stage}: {status}"
-    return entries[0]
-
-
-def _offset_time(value) -> datetime:
-    """The ISO 8601 date-time value; a failed assertion when it is not one or carries no UTC offset."""
-    assert isinstance(value, str), f"time value {value!r} is not a string"
-    parsed = datetime.fromisoformat(value)
-    assert parsed.tzinfo is not None and parsed.utcoffset() is not None, f"time {value!r} carries no UTC offset"
-    return parsed
-
-
 def _within(moment: datetime, start: datetime, end: datetime) -> bool:
     return start - CLOCK_SLACK <= moment <= end + CLOCK_SLACK
 
@@ -212,7 +199,7 @@ def test_run_started_at_is_iso_time_with_offset(pipeline_run):
     """REQ-RUNSTATUS-BDRABCZUK-4AFE0BF1CAEA."""
     pipeline_run.start({STAGE_A: {"block": True}})
     pipeline_run.wait_entered(STAGE_A)
-    started_at = _offset_time(pipeline_run.status().get("started_at"))
+    started_at = offset_time(pipeline_run.status().get("started_at"))
     assert _within(started_at, pipeline_run.started, datetime.now().astimezone()), (
         f"started_at {started_at} is not the start time of the run (started {pipeline_run.started})"
     )
@@ -242,8 +229,8 @@ def test_run_ended_at_set_when_run_ends(pipeline_run):
     """REQ-RUNSTATUS-BDRABCZUK-9EF5F6033D70."""
     status, _ = _completed_status(pipeline_run)
     ended = datetime.now().astimezone()
-    ended_at = _offset_time(status.get("ended_at"))
-    started_at = _offset_time(status.get("started_at"))
+    ended_at = offset_time(status.get("ended_at"))
+    started_at = offset_time(status.get("started_at"))
     assert started_at <= ended_at, f"ended_at {ended_at} is before started_at {started_at}"
     assert _within(ended_at, pipeline_run.started, ended), f"ended_at {ended_at} is not the end time of the run"
 
@@ -278,7 +265,7 @@ def test_stage_not_started_is_pending(pipeline_run):
     pipeline_run.wait_entered(STAGE_A)
     status = pipeline_run.status()
     for stage in (STAGE_B, STAGE_C):
-        assert _stage_entry(status, stage).get("state") == "pending", f"{stage} entry: {_stage_entry(status, stage)}"
+        assert stage_entry(status, stage).get("state") == "pending", f"{stage} entry: {stage_entry(status, stage)}"
 
 
 @pytest.mark.integration
@@ -286,10 +273,10 @@ def test_running_stage_state_is_running(pipeline_run):
     """REQ-RUNSTATUS-BDRABCZUK-E1419CB1D442, REQ-RUNSTATUS-BDRABCZUK-6E1BC77FFBFD."""
     pipeline_run.start({STAGE_A: {"block": True}, STAGE_B: {"block": True}})
     pipeline_run.wait_entered(STAGE_A)
-    assert _stage_entry(pipeline_run.status(), STAGE_A).get("state") == "running"
+    assert stage_entry(pipeline_run.status(), STAGE_A).get("state") == "running"
     pipeline_run.release(STAGE_A)
     pipeline_run.wait_entered(STAGE_B)
-    assert _stage_entry(pipeline_run.status(), STAGE_B).get("state") == "running"
+    assert stage_entry(pipeline_run.status(), STAGE_B).get("state") == "running"
 
 
 @pytest.mark.integration
@@ -300,7 +287,7 @@ def test_stage_started_at_set_when_stage_starts(pipeline_run):
     pipeline_run.release(STAGE_A)
     released = datetime.now().astimezone()
     pipeline_run.wait_entered(STAGE_B)
-    started_at = _offset_time(_stage_entry(pipeline_run.status(), STAGE_B).get("started_at"))
+    started_at = offset_time(stage_entry(pipeline_run.status(), STAGE_B).get("started_at"))
     assert _within(started_at, released, datetime.now().astimezone()), (
         f"{STAGE_B} started_at {started_at} is not the time {STAGE_B} started (after {released})"
     )
@@ -314,14 +301,14 @@ def test_stage_exit_0_is_completed(pipeline_run):
     """REQ-RUNSTATUS-BDRABCZUK-17F3F2D03AC7."""
     status, _ = _completed_status(pipeline_run)
     for stage in STAGES:
-        assert _stage_entry(status, stage).get("state") == "completed", f"{stage} entry: {_stage_entry(status, stage)}"
+        assert stage_entry(status, stage).get("state") == "completed", f"{stage} entry: {stage_entry(status, stage)}"
 
 
 @pytest.mark.integration
 def test_stage_exit_3_is_partial(pipeline_run):
     """REQ-RUNSTATUS-BDRABCZUK-0B3921403354."""
     status, _ = _completed_status(pipeline_run, {STAGE_B: {"outcome": "partial"}})
-    assert _stage_entry(status, STAGE_B).get("state") == "partial", f"{STAGE_B} entry: {_stage_entry(status, STAGE_B)}"
+    assert stage_entry(status, STAGE_B).get("state") == "partial", f"{STAGE_B} entry: {stage_entry(status, STAGE_B)}"
 
 
 @pytest.mark.integration
@@ -329,7 +316,7 @@ def test_stage_exit_3_is_partial(pipeline_run):
 def test_failed_stage_is_failed(pipeline_run, outcome):
     """REQ-RUNSTATUS-BDRABCZUK-6E56A7E188E3."""
     status, _ = _completed_status(pipeline_run, {STAGE_B: {"outcome": outcome}})
-    assert _stage_entry(status, STAGE_B).get("state") == "failed", f"{STAGE_B} entry: {_stage_entry(status, STAGE_B)}"
+    assert stage_entry(status, STAGE_B).get("state") == "failed", f"{STAGE_B} entry: {stage_entry(status, STAGE_B)}"
 
 
 @pytest.mark.integration
@@ -337,7 +324,7 @@ def test_failed_stage_is_failed(pipeline_run, outcome):
 def test_stage_exit_code_recorded(pipeline_run, outcome, code):
     """REQ-RUNSTATUS-BDRABCZUK-EC9AED7847B5."""
     status, _ = _completed_status(pipeline_run, {STAGE_B: {"outcome": outcome}})
-    entry = _stage_entry(status, STAGE_B)
+    entry = stage_entry(status, STAGE_B)
     assert "exit_code" in entry and type(entry["exit_code"]) is int, f"{STAGE_B} entry: {entry}"
     assert entry["exit_code"] == code, f"{STAGE_B} exit_code is {entry['exit_code']}, the stage ended with {code}"
 
@@ -350,9 +337,9 @@ def test_stage_ended_at_set_when_stage_ends(pipeline_run):
     pipeline_run.release(STAGE_A)
     released = datetime.now().astimezone()
     pipeline_run.wait_entered(STAGE_B)
-    entry = _stage_entry(pipeline_run.status(), STAGE_A)
-    ended_at = _offset_time(entry.get("ended_at"))
-    assert _offset_time(entry.get("started_at")) <= ended_at, f"{STAGE_A} entry: {entry}"
+    entry = stage_entry(pipeline_run.status(), STAGE_A)
+    ended_at = offset_time(entry.get("ended_at"))
+    assert offset_time(entry.get("started_at")) <= ended_at, f"{STAGE_A} entry: {entry}"
     assert _within(ended_at, released, datetime.now().astimezone()), (
         f"{STAGE_A} ended_at {ended_at} is not the time {STAGE_A} ended (released {released})"
     )
@@ -364,7 +351,7 @@ def test_stages_after_stop_are_skipped(pipeline_run):
     status, _ = _completed_status(pipeline_run, {STAGE_A: {"outcome": "fail"}})
     assert not (pipeline_run.signals / f"entered_{STAGE_B}").exists(), "the run started a stage after the stop"
     for stage in (STAGE_B, STAGE_C):
-        assert _stage_entry(status, stage).get("state") == "skipped", f"{stage} entry: {_stage_entry(status, stage)}"
+        assert stage_entry(status, stage).get("state") == "skipped", f"{stage} entry: {stage_entry(status, stage)}"
 
 
 # ====================== Heartbeat and atomic rewrite ======================
@@ -383,7 +370,7 @@ def test_heartbeat_at_is_time_of_write(pipeline_run):
 def _assert_heartbeat_is_write_time(run: PipelineRun) -> None:
     status = run.status()
     written = datetime.fromtimestamp(run.status_path.stat().st_mtime).astimezone()
-    heartbeat_at = _offset_time(status.get("heartbeat_at"))
+    heartbeat_at = offset_time(status.get("heartbeat_at"))
     assert abs(heartbeat_at - written) <= CLOCK_SLACK, (
         f"heartbeat_at {heartbeat_at} is not the time {STATUS_FILE} was written ({written})"
     )
@@ -399,9 +386,9 @@ def test_rewrite_replaces_file_atomically(pipeline_run):
         pipeline_run.release(STAGE_A)
         pipeline_run.wait_entered(STAGE_B)
         current = pipeline_run.status()
-        assert _stage_entry(current, STAGE_A).get("state") == "completed", f"{STAGE_A} entry: {current}"
+        assert stage_entry(current, STAGE_A).get("state") == "completed", f"{STAGE_A} entry: {current}"
         kept = json.loads(previous.read())
-    assert _stage_entry(kept, STAGE_A).get("state") == "running", (
+    assert stage_entry(kept, STAGE_A).get("state") == "running", (
         f"the file open before the rewrite changed under its reader: {kept}"
     )
 

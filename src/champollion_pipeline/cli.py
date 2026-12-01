@@ -98,6 +98,7 @@ from champollion_pipeline.pipeline_stages import _scoped_env as _scoped_env
 from champollion_pipeline.plan_mode import StreamingPlanError, add_plan_option, build_plan, planning_stdout, write_plan
 from champollion_pipeline.process_setup import init_pipeline_process
 from champollion_pipeline.replay_config import write_replay_config
+from champollion_pipeline.run_cancel import raise_if_cancelled, run_cancellable
 from champollion_pipeline.run_masks import RegionMasksError, RunMasks, parse_given_region_masks, resolve_run_masks
 from champollion_pipeline.run_status import ProgressPoll, RunStatusFile, stage_state
 from champollion_pipeline.scan_choice import choose_scans
@@ -296,6 +297,7 @@ class PipelineOrchestrator:
         partial_stages = []
 
         for stage_name in enabled_stages:
+            raise_if_cancelled()
             if stage_name not in self.stages:
                 self.logger.warning(f"Stage '{stage_name}' not registered. Skipping.")
                 continue
@@ -710,7 +712,9 @@ class ChampollionPipeline(ScriptBuilder):
         LooseGraphInput 2), ArgumentConflictError, EnvFileError, RegionMasksError, MaskVersionStop,
         GraphSelectionFilterError, StreamingPlanError (2): one ERROR record. With --plan, standard output carries
         only the plan: every other write goes to standard error. The run_status.json file, when the run opened one,
-        ends with the exit status of the process; KeyboardInterrupt and other BaseException leave it as it is."""
+        ends with the exit status of the process. A sequential run cancelled by SIGTERM or SIGINT returns 128 + the
+        signal number (run_cancel.py wrote the file's end); KeyboardInterrupt and other BaseException outside the
+        stage loop leave the file as it is."""
         self._run_status = RunStatusFile(sys.argv)
         try:
             exit_status = self._exit_status()
@@ -772,7 +776,7 @@ class ChampollionPipeline(ScriptBuilder):
         with _silence_stage4_mismatch(bool(accepted)):
             orchestrator = PipelineOrchestrator(config)
             orchestrator.run_status = self._run_status
-            return orchestrator.run()
+            return run_cancellable(orchestrator.run, self._run_status)
 
 
 def _system_exit_status(code: object) -> int:
