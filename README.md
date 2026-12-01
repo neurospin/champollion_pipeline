@@ -296,6 +296,7 @@ champollion_pipeline/
 │       ├── option_description.py    # Prints every champollion-pipeline option as one JSON object (--describe-options)
 │       ├── plan_mode.py             # Prints what a sequential run would do as one JSON object, writing nothing (--plan)
 │       ├── scan_choice.py           # Asks or stops, before any stage, on several acquisitions, sessions, runs or analyses (--session, --scan-choices)
+│       ├── run_cancel.py            # Cancel on SIGTERM or SIGINT: SIGKILL to the stage process tree, run_status.json cancelled, exit 143 or 130
 │       ├── run_status.py            # Writes <outputs_path>/run_status.json: stage-level and per-subject progress of a run, read by the batch GUI
 │       ├── stage_progress.py        # Reads and atomically writes a stage's progress.json (subject counts) in its output folder
 │       ├── utils/                   # Shared helpers (listed in its README.md), among them:

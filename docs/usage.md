@@ -130,6 +130,13 @@ Every run writes its effective configuration to a replay file in the log folder 
 | `2` | Usage error: an unknown option or a bad value, two forms of one path naming different paths, a `.env` file that is missing or holds a bad value, or an input holding neither kind (Morphologist derived volumes only included) |
 | `3` | Partial run, sequential mode only: no stage failed and at least one stage completed partially (some subjects skipped) |
 
+A sequential run cancelled by a signal received while its stages run exits with 128 plus the signal number. Every process the stages started gets SIGKILL as its first and only signal; no other process gets a signal. In `run_status.json`, the running stage is `cancelled`, the stages not started are `skipped`, and `exit_status` holds the exit status below.
+
+| Exit status | Signal | Meaning |
+|---|---|---|
+| `130` | SIGINT (Ctrl+C) | Run cancelled by SIGINT, sequential mode only |
+| `143` | SIGTERM (`kill <pid>`, a batch GUI or ssh cancel) | Run cancelled by SIGTERM, sequential mode only |
+
 Streaming mode exits with status 0 or 1 only.
 
 ## Stage 1 — Generate Morphologist Graphs
