@@ -99,7 +99,7 @@ from champollion_pipeline.plan_mode import StreamingPlanError, add_plan_option, 
 from champollion_pipeline.process_setup import init_pipeline_process
 from champollion_pipeline.replay_config import write_replay_config
 from champollion_pipeline.run_masks import RegionMasksError, RunMasks, parse_given_region_masks, resolve_run_masks
-from champollion_pipeline.run_status import RunStatusFile, stage_state
+from champollion_pipeline.run_status import ProgressPoll, RunStatusFile, stage_state
 from champollion_pipeline.scan_choice import choose_scans
 from champollion_pipeline.streaming import StreamingSettings
 from champollion_pipeline.utils.cortical_tiles_config import compute_versioned_crops_dir as compute_versioned_crops_dir
@@ -254,7 +254,8 @@ class PipelineOrchestrator:
         if self.run_status is None:
             return self._run_stage(stage_name, completed_stages, partial_stages)
         self.run_status.stage_started(stage_name)
-        succeeded = self._run_stage(stage_name, completed_stages, partial_stages)
+        with ProgressPoll(self.run_status, stage_name, self.stages[stage_name].output_dir()):
+            succeeded = self._run_stage(stage_name, completed_stages, partial_stages)
         state = stage_state(succeeded, stage_name in partial_stages)
         self.run_status.stage_ended(stage_name, state, self._stage_exit_codes.get(stage_name))
         return succeeded
