@@ -124,7 +124,7 @@ def save_crop_qc(
 ) -> str:
     """Write crop_qc.tsv when one row holds a skeleton reason or ``is_forced``; return its path, else "".
 
-    The file holds ``kept_rows`` when given (the BIDS subject folder rows), else the qc 1 ``rows``.
+    The file holds ``kept_rows`` when given (the BIDS scan rows), else the qc 1 ``rows``.
     """
     if not is_forced and not any(has_skeleton_reason(row) for row in rows):
         return ""

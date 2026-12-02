@@ -228,10 +228,19 @@ def fetch_scan_graph_sides(
     }
 
 
-def compute_folder_crop_rows(rows: list[dict[str, object]], folders: Sequence[str]) -> list[dict[str, object]]:
-    """One qc 1 crop_qc.tsv row per subject folder holding a qc 1 input_qc.tsv row, in ``folders`` order."""
-    passing = {find_subject_folder(str(row["participant_id"]), folders) for row in rows if row["qc"] == 1}
-    return [{"participant_id": folder, "qc": 1, "reason": ""} for folder in folders if folder in passing]
+def compute_scan_crop_rows(rows: list[dict[str, object]]) -> list[dict[str, object]]:
+    """The crop scan rows of ``rows``: the rows of the scans with at least one hemisphere graph, qc 0 rows included.
+
+    The same dicts, cells and order. A no_subject_folder row (whatever reason follows it) and a folder missing the
+    graph of every side give no row.
+    """
+    all_missing = {f"{REASON_MISSING_GRAPH_STEM}{side}" for side in GRAPH_SIDES}
+    crop_rows = []
+    for row in rows:
+        parts = set(str(row["reason"]).split(REASON_SEPARATOR))
+        if REASON_NO_SUBJECT_FOLDER not in parts and not all_missing <= parts:
+            crop_rows.append(row)
+    return crop_rows
 
 
 def has_scan_id_sk_qc_row(rows: list[dict[str, object]], folders: Sequence[str], sk_qc: dict[str, int] | None) -> bool:
@@ -251,16 +260,22 @@ def save_stage2_crop_qc(
     morphologist_failed.
 
     Outside BIDS mode, save_crop_qc of the rows, also written on a morphologist_failed row. In BIDS mode the file holds
-    the subject folders with a passing scan, and is also written on a morphologist_failed row or when a scan row's own
-    id is in the valid --sk_qc_path file (read again, silently).
+    the crop scan rows (one per scan with a hemisphere graph, its qc included), and is also written on a
+    morphologist_failed row, on a qc 0 crop scan row or when a scan row's own id is in the valid --sk_qc_path file
+    (read again, silently).
     """
     has_failure = any(has_morphologist_failure(row) for row in rows)
     is_partial = has_failure or any(has_skeleton_reason(row) for row in rows)
     if not is_bids:
         return CropQc(save_crop_qc(derivatives_dir, rows, None, has_failure), is_partial)
     folders = list_input_subjects(input_abs)
-    is_forced = has_failure or has_scan_id_sk_qc_row(rows, folders, _read_valid_sk_qc(sk_qc_abs))
-    return CropQc(save_crop_qc(derivatives_dir, rows, compute_folder_crop_rows(rows, folders), is_forced), is_partial)
+    scan_rows = compute_scan_crop_rows(rows)
+    is_forced = (
+        has_failure
+        or any(row["qc"] == 0 for row in scan_rows)
+        or has_scan_id_sk_qc_row(rows, folders, _read_valid_sk_qc(sk_qc_abs))
+    )
+    return CropQc(save_crop_qc(derivatives_dir, rows, scan_rows, is_forced), is_partial)
 
 
 def _read_valid_sk_qc(sk_qc_abs: str) -> dict[str, int] | None:
