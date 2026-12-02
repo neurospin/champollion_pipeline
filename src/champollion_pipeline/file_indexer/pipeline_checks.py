@@ -50,8 +50,8 @@ SUBJECT_PATTERN_WILDCARD = "*"
 _KEY_MAX_SUFFIX = "\U0010ffff"
 # Shown for the empty extension in the post-stage summary.
 NO_EXT_LABEL = "(no ext)"
-# Graph discovery: a labelled graph's own folder ends with one of these.
-_LABELLING_SET_ENDINGS = ("_auto", "_manual")
+# Graph discovery: a folder's label is the text after its last separator (default_session_auto -> auto).
+_LABEL_SEPARATOR = "_"
 # Graph discovery: hemisphere letters, as the first letter of a classic graph name.
 _SIDES = ("L", "R")
 # Graph discovery: the hemi-L / hemi-R entity of a graph name.
@@ -551,8 +551,8 @@ class FileIndexStageIndexer:  # noqa: V102 - used by main.py
 
         Each item's path is POSIX, relative to folder; its attributes are subject (name of the graph's subject folder
         from find_graph_subject_folder, folder's own name when that is folder itself), hemisphere (hemi-L/hemi-R
-        entity, else a first letter L or R, else None) and labelling_set (its own folder when named *_auto or *_manual,
-        else None). No file is opened, no index written.
+        entity, else a first letter L or R, else None) and labelling_set (its own folder when text follows the last
+        underscore of its name, else None). No file is opened, no index written.
 
         Raises:
             NotADirectoryError: folder is not a folder.
@@ -671,9 +671,22 @@ def _hemisphere(name: str) -> str | None:
 
 
 def _labelling_set(root_name: str, parts: tuple[str, ...]) -> str | None:
-    """Name of the graph's own folder when it ends with _auto or _manual, else None."""
+    """Name of the graph's own folder when text follows the last underscore of that name, else None."""
     own = parts[-1] if parts else root_name
-    return own if own.endswith(_LABELLING_SET_ENDINGS) else None
+    return own if compute_folder_label(own) is not None else None
+
+
+def compute_folder_label(name: str) -> str | None:
+    """The label of a folder name: the text after its last underscore when that text is non-empty, else None.
+
+    default_session_v2 -> v2, 0_auto -> auto, 3.1 -> None, trailing_ -> None. Pure, no I/O.
+    """
+    _head, separator, tail = name.rpartition(_LABEL_SEPARATOR)
+    result = tail if separator and tail else None
+    assert result is None or (result and _LABEL_SEPARATOR not in result), (
+        "FileIndexStageIndexer.compute_folder_label post: no separator in the label"
+    )
+    return result
 
 
 def natural_key(path: str) -> tuple[tuple[str | int, ...], str]:

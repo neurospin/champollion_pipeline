@@ -123,8 +123,7 @@ class RunCorticalTilesStage(PipelineStage):
             args.append(f"--skel-seed={self.config.dataset.skel_seed}")
         if self.config.dataset.labelling_session:
             args.append(f"--labelling_session={self.config.dataset.labelling_session}")
-        if self.config.dataset.graph_label:
-            args.append(f"--graph_label={self.config.dataset.graph_label}")
+        args.extend(f"--graph_label={label}" for label in self.config.dataset.graph_label)
         args.extend(f"--{name}={value}" for name, value in graph_selection_filters(self.config.dataset).items())
         if self.config.dataset.scan_choices:
             args.append(f"--scan-choices={self.config.dataset.scan_choices}")

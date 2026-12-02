@@ -25,7 +25,9 @@ default false; REQ-MODELVER-BDRABCZUK-2D6995B41B98), and three dataset lines 'se
 after graph_label (the graph selection filters, TASK-ARGDISC-BDRABCZUK-91F0268EFCDC; written as '' when empty),
 and one dataset 'scan_choices' line after analysis (the --scan-choices file, TASK-ARGDISC-BDRABCZUK-1975F8F58041;
 written as '' when empty), and one dataset 'acquisition_default' line after scan_choices (the --acquisition-default
-names in priority order, TASK-ARGDISC-BDRABCZUK-D2D3B419892D; written as [] when empty);
+names in priority order, TASK-ARGDISC-BDRABCZUK-D2D3B419892D; written as [] when empty), and the dataset
+'graph_label' line written as a list of labels, [] when empty (REQ-ARGDISC-BDRABCZUK-7BA3CF1847B4,
+TASK-ARGDISC-BDRABCZUK-62ACD28D4BFD);
 the serialiser must reproduce them
 byte for byte (REQ-REFACTOR-BDRABCZUK-B5835A3C130E, superseding -20D84DC86928, -B65FECA525EF, -679F9A49A534
 and -2636D42F82B1)
@@ -111,7 +113,7 @@ dataset:
   region_masks: []
   skel_seed: null
   labelling_session: ''
-  graph_label: ''
+  graph_label: []
   session: ''
   run: ''
   analysis: ''
@@ -199,7 +201,8 @@ dataset:
   - SC-sylv_right=canonical_corrected_26_1
   skel_seed: 42
   labelling_session: 0_auto
-  graph_label: custom_set
+  graph_label:
+  - custom_set
   session: ses-2
   run: run-0
   analysis: ana-1
@@ -288,7 +291,7 @@ _CUSTOM_DATASET_VALUES = {
     "region_masks": ["SC-sylv_left=canonical_25", "SC-sylv_right=canonical_corrected_26_1"],
     "skel_seed": 42,
     "labelling_session": "0_auto",
-    "graph_label": "custom_set",
+    "graph_label": ["custom_set"],
     "session": "ses-2",
     "run": "run-0",
     "analysis": "ana-1",

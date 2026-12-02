@@ -14,6 +14,7 @@ trusted.
 |------|---------------|
 | `__init__.py` | Package marker; exports `ScanId` and `SubjectEligibilityChecker`. |
 | `btree.py` | `BTree` and `BTreeNode`: a B-tree keyed by relative path strings, with prefix range queries and a JSON form that older index files still load from. |
+| `graph_plan.py` | `compute_graph_plan`: the graphs stage 2 chooses among, per scan and hemisphere, after the acquisition choice, the BIDS filters and the labelling set rule; shared by main.py's graph choice and stage 2's graph handoff. |
 | `pipeline_checks.py` | Per-scan eligibility checks over an index of a subjects directory, output reports of a stage, and `FileIndexStageIndexer`, the default indexer of the sequential stages. |
 | `scan_id.py` | `ScanId`: the identity of one scan in Morphologist's layout (subject, acquisition folder). |
 
@@ -23,6 +24,7 @@ trusted.
   required patterns of each one.
 - `pipeline_checks.FileIndexStageIndexer`: writes the pre and post index files of each sequential stage.
 - `pipeline_checks.build_output_report`: indexes a stage's output directory and counts its files by extension.
+- `graph_plan.compute_graph_plan`: lists, per scan and hemisphere, the graphs stage 2 chooses among.
 - `scan_id.ScanId`: names one scan.
 - `btree.BTree`: the index itself.
 

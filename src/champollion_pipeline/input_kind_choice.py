@@ -1,7 +1,7 @@
 """Choice of the kind main.py routes dataset.input_path as: detection, dataset.input_kind, a terminal prompt or a stop.
 
 Every stop is an InputChoiceError whose text is the one ERROR record main.py logs before it ends with the error's
-exit_status (1; 2 for NeitherInput, its subclass DerivedVolumesOnly, and LooseGraphInput).
+exit_status (1; 2 for NeitherInput, its subclass DerivedVolumesOnly, LooseGraphInput and SeveralSubjectsFolders).
 Detection, the sourcedata filter and the subjects folder search stay in champollion_pipeline.utils.input_kind; this
 module only decides and asks.
 """
@@ -53,6 +53,12 @@ class DerivedVolumesOnly(NeitherInput):
 
 class LooseGraphInput(InputChoiceError):
     """A .arg file sits directly in an input whose name does not start with sub-; the text names that file."""
+
+    exit_status = 2  # the usage-error status of cli (_USAGE_ERROR_STATUS)
+
+
+class SeveralSubjectsFolders(InputChoiceError):
+    """Several Morphologist subjects folders and no terminal to ask."""
 
     exit_status = 2  # the usage-error status of cli (_USAGE_ERROR_STATUS)
 
@@ -195,7 +201,7 @@ def _no_subjects_folder_text(input_path: str, first_t1: str | None) -> str:
 def _ask_subjects_folder(error: AmbiguousSubjectsFolders) -> str:
     """The subjects folder, among error.candidates, read at a terminal prompt."""
     if not _is_terminal():
-        raise InputChoiceError(
+        raise SeveralSubjectsFolders(
             f"{error.path} holds several Morphologist subjects folders: {', '.join(error.candidates)}; "
             "pass the one to use as --input-path or --morphologist-graphs."
         )

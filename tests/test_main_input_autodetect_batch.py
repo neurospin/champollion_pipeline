@@ -1,6 +1,7 @@
 """main.py without a terminal on an input holding neither kind, both kinds, sourcedata T1s or two Morphologist
-outputs: a stop before any stage (exit status 2 for neither kind, TASK-ARGDISC-BDRABCZUK-7F0CEB924F51; 1 otherwise)
-and a clear ERROR record.
+outputs: a stop before any stage (exit status 2 for neither kind, TASK-ARGDISC-BDRABCZUK-7F0CEB924F51, and for two
+Morphologist outputs, TASK-ARGDISC-BDRABCZUK-62ACD28D4BFD user answer 2026-12-02 Q4; 1 otherwise) and a clear ERROR
+record.
 
 Split from tests/test_main_input_autodetect_ambiguous.py (TASK-INPUTKIND-BDRABCZUK-830F5595E185);
 behaviour TASK-INPUTKIND-BDRABCZUK-5ECD06E2023D.
@@ -111,11 +112,12 @@ def test_input_inside_sourcedata_runs_stage1(main_module, monkeypatch, tmp_path)
 @pytest.mark.unit
 @BATCH_CASES
 @pytest.mark.parametrize("kind", [None, "morphologist"], ids=["kind_unset", "kind_morphologist"])
-def test_two_subjects_folders_in_batch_exit_1(main_module, monkeypatch, tmp_path, ttys, kind):
+def test_two_subjects_folders_in_batch_exit_2(main_module, monkeypatch, tmp_path, ttys, kind):
+    """Two subjects folders, no terminal: exit status 2 before any stage (REQ-INPUTKIND-BDRABCZUK-6EBC04B14A29)."""
     _streams(monkeypatch, *ttys)
     config = _stop_config(main_module, tmp_path, _two_outputs_dataset(tmp_path))
     args = (INPUT_KIND_OPTION, kind) if kind else ()
-    _assert_stopped(*_run_stages(main_module, monkeypatch, config, *args))
+    _assert_stopped(*_run_stages(main_module, monkeypatch, config, *args), expected=2)
 
 
 @pytest.mark.unit
