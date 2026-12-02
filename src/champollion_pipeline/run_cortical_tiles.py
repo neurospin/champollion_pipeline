@@ -51,6 +51,7 @@ from champollion_pipeline.run_cortical_tiles_inputs import (
     CROP_STATUS_PARTIAL,
     REASON_EXCLUDED_BY_SK_QC,
     CropQc,
+    apply_morphologist_qc,
     compute_end_status,
     fetch_input_qc_rows,
     fetch_sk_qc_ids,
@@ -346,7 +347,7 @@ class RunCorticalTiles(ScriptBuilder):
         self, input_abs: str, sk_qc_abs: str, graphs: GraphListing | None
     ) -> list[dict[str, object]]:
         """The input_qc.tsv rows of the run: the --sk_qc_path read (one ERROR record on a refused file), then the
-        rows of every subject folder. Writes nothing."""
+        rows of every subject folder, then the qc/qc.tsv reasons. Writes nothing."""
         sk_qc = None
         is_refused = False
         if sk_qc_abs:
@@ -357,7 +358,8 @@ class RunCorticalTiles(ScriptBuilder):
                 is_refused = True
         args = self.args
         options = (args.sk_qc_input_only, args.path_sk_with_hull, graphs, args.bids)  # the last four arguments
-        return fetch_input_qc_rows(input_abs, args.path_to_graph, sk_qc, is_refused, *options)
+        rows = fetch_input_qc_rows(input_abs, args.path_to_graph, sk_qc, is_refused, *options)
+        return apply_morphologist_qc(rows, input_abs, args.path_to_graph, graphs, args.bids)
 
     def compute_input_qc_rows(self) -> list[dict[str, object]]:  # noqa: V103 - used by plan_mode
         """The rows the input QC of run() would write to input_qc.tsv; [] when run() stops before it. Writes nothing:

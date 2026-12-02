@@ -2,7 +2,9 @@
 
 Each builder creates, below the folder it is given (usually a test's tmp_path), a tree of
 empty files and folders named after a layout seen on rosette, and returns that folder.
-Names only: no file holds data. Shared by the tests of epic TASK-ARGDISC-BDRABCZUK-D91B3C7ACD31;
+Names only: no file holds data, except the morphologist-cli qc/qc.tsv, which holds a synthetic
+morphologist-6.0 QC table (TASK-ARGDISC-BDRABCZUK-06695FC08E7A).
+Shared by the tests of epic TASK-ARGDISC-BDRABCZUK-D91B3C7ACD31;
 tests/test_morphologist_layout_fixtures.py pins each tree.
 """
 
@@ -21,6 +23,11 @@ SENIOR_SESSIONS = ("default_session_auto", "long_session_auto")
 SENIOR_SEGMENTATION = ("skull_stripped", "Lskeleton", "Rskeleton")
 DERIVED_SUFFIXES = ("brain", "skull_stripped", "nobias", "voronoi", "hemi-L_skeleton")
 RAW_SESSION = "ses-V1"
+# Synthetic morphologist-6.0 qc/qc.tsv: its columns, then one passing row per CLI_SUBJECTS scan (no real subject).
+CLI_QC_COLUMNS = ("participant_id", "bids", "morpho_qc")
+CLI_QC_TEXT = "".join(
+    "\t".join(row) + "\n" for row in (CLI_QC_COLUMNS, *((subject, "ses-1_run-0", "OK") for subject in CLI_SUBJECTS))
+)
 
 
 def _create(root: Path, names: list[str]) -> Path:
@@ -90,8 +97,13 @@ def build_classic_tree(root: Path) -> Path:
 
 
 def build_morphologist_cli_tree(root: Path) -> Path:
-    """morphologist-cli layout (IDEASII): qc/qc.tsv and sub-<label>/ses-1/run-0/ana-0/{folds,mesh,segmentation}."""
-    return _create(root, ["qc/qc.tsv", *(name for subject in CLI_SUBJECTS for name in _cli_names(subject))])
+    """morphologist-cli layout (IDEASII): qc/qc.tsv and sub-<label>/ses-1/run-0/ana-0/{folds,mesh,segmentation}.
+
+    qc/qc.tsv holds CLI_QC_TEXT: the morphologist-6.0 columns and an OK row per subject.
+    """
+    _create(root, ["qc/qc.tsv", *(name for subject in CLI_SUBJECTS for name in _cli_names(subject))])
+    (root / "qc" / "qc.tsv").write_text(CLI_QC_TEXT, encoding="utf-8")
+    return root
 
 
 def build_senior_tree(root: Path) -> Path:

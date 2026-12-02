@@ -21,6 +21,14 @@ from champollion_pipeline.file_indexer.pipeline_checks import T1MRI_DIR, natural
 from champollion_pipeline.file_indexer.scan_id import scan_key
 from champollion_pipeline.run_cortical_tiles_graphs import GraphListing
 from champollion_pipeline.utils.graph_item import GraphItem
+from champollion_pipeline.utils.morphologist_qc import (
+    REASON_INVALID_MORPHOLOGIST_QC,
+    REASON_MORPHOLOGIST_FAILED,
+    has_morphologist_failure,
+    is_scan_failed,
+    read_morphologist_qc,
+    warn_absent_subjects,
+)
 from champollion_pipeline.utils.qc_report import REASON_SEPARATOR, read_qc_tsv
 from champollion_pipeline.utils.skeleton_qc import compute_skeleton_reasons, has_skeleton_reason, save_crop_qc
 from champollion_pipeline.utils.subject_folders import list_morphologist_subjects
@@ -38,10 +46,10 @@ CROP_STATUS_PARTIAL = 3  # generate_sulcal_regions.py: some subjects skipped, at
 
 
 class CropQc(NamedTuple):
-    """The crop_qc.tsv of a stage 2 run and whether an input_qc.tsv row holds a skeleton reason."""
+    """The crop_qc.tsv of a stage 2 run and whether an input_qc.tsv row holds a skeleton or Morphologist reason."""
 
     path: str  # crop_qc.tsv written by this run, "" when none
-    is_partial: bool  # an input_qc.tsv row holds a skeleton reason
+    is_partial: bool  # an input_qc.tsv row holds a skeleton reason or morphologist_failed
 
 
 def find_subject_folder(row_id: str, folders: Sequence[str]) -> str | None:
@@ -239,16 +247,19 @@ def has_scan_id_sk_qc_row(rows: list[dict[str, object]], folders: Sequence[str],
 def save_stage2_crop_qc(
     derivatives_dir: str, rows: list[dict[str, object]], input_abs: str, sk_qc_abs: str, is_bids: bool
 ) -> CropQc:
-    """Write the crop_qc.tsv of the run when one is needed; return it and whether a row holds a skeleton reason.
+    """Write the crop_qc.tsv of the run when one is needed; return it and whether a row holds a skeleton reason or
+    morphologist_failed.
 
-    Outside BIDS mode, save_crop_qc of the rows. In BIDS mode the file holds the subject folders with a passing
-    scan, and is also written when a scan row's own id is in the valid --sk_qc_path file (read again, silently).
+    Outside BIDS mode, save_crop_qc of the rows, also written on a morphologist_failed row. In BIDS mode the file holds
+    the subject folders with a passing scan, and is also written on a morphologist_failed row or when a scan row's own
+    id is in the valid --sk_qc_path file (read again, silently).
     """
-    is_partial = any(has_skeleton_reason(row) for row in rows)
+    has_failure = any(has_morphologist_failure(row) for row in rows)
+    is_partial = has_failure or any(has_skeleton_reason(row) for row in rows)
     if not is_bids:
-        return CropQc(save_crop_qc(derivatives_dir, rows), is_partial)
+        return CropQc(save_crop_qc(derivatives_dir, rows, None, has_failure), is_partial)
     folders = list_input_subjects(input_abs)
-    is_forced = has_scan_id_sk_qc_row(rows, folders, _read_valid_sk_qc(sk_qc_abs))
+    is_forced = has_failure or has_scan_id_sk_qc_row(rows, folders, _read_valid_sk_qc(sk_qc_abs))
     return CropQc(save_crop_qc(derivatives_dir, rows, compute_folder_crop_rows(rows, folders), is_forced), is_partial)
 
 
@@ -263,7 +274,8 @@ def _read_valid_sk_qc(sk_qc_abs: str) -> dict[str, int] | None:
 
 
 def compute_end_status(status: int, is_partial: bool) -> int:
-    """``status``, or CROP_STATUS_PARTIAL when a skeleton reason excluded a subject from a run that would return 0."""
+    """``status``, or CROP_STATUS_PARTIAL when a skeleton reason or morphologist_failed excluded a subject from a run
+    that would return 0."""
     return CROP_STATUS_PARTIAL if is_partial and status == 0 else status
 
 
@@ -304,6 +316,83 @@ def fetch_input_qc_rows(  # noqa: PLR0913 - path_sk_with_hull and graphs optiona
             for subject in sorted(set(sk_qc) - known)
         )
     return rows
+
+
+def apply_morphologist_qc(
+    rows: list[dict[str, object]], input_abs: str, path_to_graph: str | None, graphs: GraphListing | None, is_bids: bool
+) -> list[dict[str, object]]:
+    """``rows``, edited in place, with the reason of the Morphologist QC file <input>/qc/qc.tsv appended last.
+
+    No file: rows unchanged. A file to refuse (its ERROR record is the reader's): every row qc 0 with
+    invalid_morphologist_qc_file. Else one WARNING per subject folder the file does not name, and each row but a
+    no_subject_folder row with a scan read that the file marks as failed gets qc 0 with morphologist_failed.
+    """
+    qc = read_morphologist_qc(input_abs)
+    if not qc.is_present:
+        return rows
+    if not qc.is_valid:
+        for row in rows:
+            _append_reason(row, REASON_INVALID_MORPHOLOGIST_QC)
+        return rows
+    folders = list_input_subjects(input_abs)
+    warn_absent_subjects(qc, folders)
+    for row in rows:
+        if row["reason"] == REASON_NO_SUBJECT_FOLDER:
+            continue
+        subject, scans = _list_read_scans(
+            input_abs, str(row["participant_id"]), folders, path_to_graph, graphs, is_bids
+        )
+        if any(is_scan_failed(qc, subject, scan) for scan in scans):
+            _append_reason(row, REASON_MORPHOLOGIST_FAILED)
+    return rows
+
+
+def _append_reason(row: dict[str, object], reason: str) -> None:
+    """Give ``row`` qc 0 and ``reason`` after the reasons it already holds."""
+    parts = [part for part in str(row["reason"] or "").split(REASON_SEPARATOR) if part]
+    row["qc"], row["reason"] = 0, REASON_SEPARATOR.join([*parts, reason])
+
+
+def _list_read_scans(  # noqa: PLR0913 - the row, the input and the three graph look-up options
+    input_abs: str,
+    row_id: str,
+    folders: Sequence[str],
+    path_to_graph: str | None,
+    graphs: GraphListing | None,
+    is_bids: bool,
+) -> tuple[str, list[str]]:
+    """The subject folder of the row ``row_id`` and the texts of the scans stage 2 reads for it.
+
+    BIDS mode: the row id after its subject folder name. Outside BIDS mode, with ``graphs``, the listed graph paths of
+    the folder relative to it; else per side the first sorted ``<rel>/<name>`` of the <side>*.arg files of the folders
+    path_to_graph matches (the first match cortical_tiles' glob reads). No graph, no text.
+    """
+    if is_bids:
+        subject = find_subject_folder(row_id, folders) or row_id
+        return subject, [row_id[len(subject) :]]
+    subject_dir = join(input_abs, row_id)
+    if graphs is not None:
+        paths = [
+            path
+            for key, owner in graphs.subjects.items()
+            if owner == row_id
+            for side_paths in graphs.graphs[key].values()
+            for path in side_paths
+        ]
+        return row_id, [os.path.relpath(join(input_abs, path), subject_dir) for path in paths]
+    rels = resolve_graph_paths(input_abs, path_to_graph or "", row_id)
+    return row_id, [scan for side in GRAPH_SIDES if (scan := _find_first_side_graph(subject_dir, rels, side))]
+
+
+def _find_first_side_graph(subject_dir: str, rels: list[str], side: str) -> str | None:
+    """The first, in sorted POSIX order, ``<rel>/<name>`` of the regular <side>*.arg files of the folders ``rels``."""
+    found = [
+        PurePath(rel, os.path.basename(match)).as_posix()
+        for rel in rels
+        for match in sorted(glob.glob(join(glob.escape(join(subject_dir, rel)), f"{side}*.arg")))
+        if os.path.isfile(match)
+    ]
+    return min(found) if found else None
 
 
 def _compute_row_skeleton_reasons(input_abs: str, path_sk_with_hull: str, subject: str, row_id: str) -> list[str]:
