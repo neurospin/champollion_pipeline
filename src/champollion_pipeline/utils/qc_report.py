@@ -220,8 +220,9 @@ def read_qc_tsv(path: str | os.PathLike, delimiter: str = "\t") -> list[dict[str
 
 
 def read_crop_subjects(path: str, is_bids: bool = False) -> set[str]:
-    """Non-empty Subject cells of a crop subject CSV, cut to the participant_id with ``is_bids``.
+    """Non-empty Subject cells of a crop subject CSV and, with ``is_bids``, also each cell cut to its participant_id.
 
+    A BIDS scan row (participant_id the whole cell) and a subject folder row (the cut) are both listed by a cell.
     An absent or unreadable file, or one without a Subject column, gives the empty set.
     """
     try:
@@ -229,7 +230,8 @@ def read_crop_subjects(path: str, is_bids: bool = False) -> set[str]:
             cells = [line.get(CROP_SUBJECT_COLUMN) for line in csv.DictReader(handle)]
     except (OSError, ValueError, csv.Error):
         return set()
-    return {compute_participant_id(cell, is_bids) for cell in cells if cell}
+    listed = {cell for cell in cells if cell}
+    return listed | {compute_participant_id(cell, is_bids) for cell in listed}
 
 
 def _list_crop_steps(
@@ -265,18 +267,19 @@ def fetch_crop_qc_rows(  # noqa: PLR0913 - keyword-only sides, stage 2 positiona
     or a CSV not listing it, on the hemisphere ``sides`` only. Read-only; an absent or unreadable file is a
     gap, never an exception.
     """
-    return _build_crop_qc_rows(_list_crop_steps(crops_dir, regions, kinds, is_bids, sides), subjects)
+    return _build_crop_qc_rows(_list_crop_steps(crops_dir, regions, kinds, is_bids, sides), subjects, is_bids)
 
 
 def _build_crop_qc_rows(
-    steps: Sequence[tuple[str, bool, set[str] | None]], subjects: Iterable[str] | None
+    steps: Sequence[tuple[str, bool, set[str] | None]], subjects: Iterable[str] | None, is_bids: bool = False
 ) -> list[dict[str, object]]:
     """One QC row per subject, sorted: the missing_crop reasons of ``steps`` in step order, each once.
 
-    ``subjects`` None takes the subjects the subject CSVs of ``steps`` name.
+    ``subjects`` None takes the subjects the subject CSVs of ``steps`` name, cut to the participant_id with ``is_bids``.
     """
     if subjects is None:
-        cohort = set().union(*(listed for _, _, listed in steps if listed is not None))
+        listed_ids = set().union(*(listed for _, _, listed in steps if listed is not None))
+        cohort = {compute_participant_id(name, is_bids) for name in listed_ids}
     else:
         cohort = set(subjects)
     rows = []
@@ -314,7 +317,7 @@ def fetch_grouped_crop_qc_rows(
         for crops_dir, side, regions in groups
         for step in _list_crop_steps(crops_dir, regions, kinds, is_bids, (side,))
     ]
-    result = _build_crop_qc_rows(steps, subjects)
+    result = _build_crop_qc_rows(steps, subjects, is_bids)
     assert all(row["qc"] in (0, 1) for row in result), (
         'crop_qc_groups.fetch_grouped_crop_qc_rows post: all(row["qc"] in (0, 1) for row in result)'
     )
@@ -345,12 +348,16 @@ def _is_missing_crop_of(reason: str, side: str) -> bool:
 def _index_skip_reasons(
     skips: Mapping[str, Iterable[SkipRecord]], is_bids: bool
 ) -> dict[tuple[str, str], dict[str, None]]:
-    """Distinct skip reasons by (participant_id, side), in file order: the dict keys."""
+    """Distinct skip reasons by (row id, side), in file order: the dict keys.
+
+    Each entry is indexed by its whole subject and, with ``is_bids``, also by its participant_id: a BIDS scan row gets
+    the entries of its own scan, a subject folder row those of all its scans.
+    """
     index: dict[tuple[str, str], dict[str, None]] = {}
     for side, entries in skips.items():
         for entry in entries:
-            key = (compute_participant_id(entry.subject, is_bids), side)
-            index.setdefault(key, {})[compute_skip_reason(side, entry)] = None
+            for row_id in dict.fromkeys((entry.subject, compute_participant_id(entry.subject, is_bids))):
+                index.setdefault((row_id, side), {})[compute_skip_reason(side, entry)] = None
     return index
 
 

@@ -50,12 +50,14 @@ from champollion_pipeline.run_cortical_tiles_graphs import (
 from champollion_pipeline.run_cortical_tiles_inputs import (
     CROP_STATUS_PARTIAL,
     REASON_EXCLUDED_BY_SK_QC,
+    CropQc,
     compute_end_status,
     fetch_input_qc_rows,
     fetch_sk_qc_ids,
     find_dotted_ids,
     glob_graph_items,
     list_skeleton_search_folders,
+    save_stage2_crop_qc,
 )
 from champollion_pipeline.run_cortical_tiles_whole_brain import (
     compute_fusion_failure_status,
@@ -98,7 +100,7 @@ from champollion_pipeline.utils.region_masks import (
 )
 from champollion_pipeline.utils.resource_copy import grants_no_write, replace_with_writable_copy
 from champollion_pipeline.utils.scan_choices import read_scan_choices
-from champollion_pipeline.utils.skeleton_qc import has_skeleton_reason, save_config_skel_qc, save_crop_qc
+from champollion_pipeline.utils.skeleton_qc import has_skeleton_reason, save_config_skel_qc
 from champollion_pipeline.utils.transform_qc import transform_qc_rows
 
 logger = logging.getLogger(__name__)
@@ -345,8 +347,8 @@ class RunCorticalTiles(ScriptBuilder):
 
     def _write_input_qc(
         self, input_abs: str, output_abs: str, sk_qc_abs: str, graphs: GraphListing | None
-    ) -> tuple[str, bool, str]:
-        """Write input_qc.tsv, one record per qc 0 row, and crop_qc.tsv; return path, a subject passed, crop_qc path.
+    ) -> tuple[str, bool, CropQc]:
+        """Write input_qc.tsv, one record per qc 0 row, and crop_qc.tsv; return path, a subject passed, its CropQc.
 
         ``graphs``: the graph listing of a run without --path_to_graph, which the missing_graph_<side> reasons read.
         """
@@ -357,7 +359,8 @@ class RunCorticalTiles(ScriptBuilder):
             if row["qc"] == 0:
                 log = logger.warning if row["reason"] == REASON_EXCLUDED_BY_SK_QC else logger.error
                 log(self._describe_exclusion(input_abs, row))
-        return qc_path, any(row["qc"] == 1 for row in rows), save_crop_qc(join(output_abs, DERIVATIVES_FOLDER), rows)
+        crop_qc = save_stage2_crop_qc(join(output_abs, DERIVATIVES_FOLDER), rows, input_abs, sk_qc_abs, self.args.bids)
+        return qc_path, any(row["qc"] == 1 for row in rows), crop_qc
 
     def _fetch_input_qc_rows(
         self, input_abs: str, sk_qc_abs: str, graphs: GraphListing | None
@@ -373,9 +376,8 @@ class RunCorticalTiles(ScriptBuilder):
                 logger.error(f"--sk_qc_path file {self.args.sk_qc_path} refused: {error}")
                 is_refused = True
         args = self.args
-        return fetch_input_qc_rows(
-            input_abs, args.path_to_graph, sk_qc, is_refused, args.sk_qc_input_only, args.path_sk_with_hull, graphs
-        )
+        options = (args.sk_qc_input_only, args.path_sk_with_hull, graphs, args.bids)  # the last four arguments
+        return fetch_input_qc_rows(input_abs, args.path_to_graph, sk_qc, is_refused, *options)
 
     def compute_input_qc_rows(self) -> list[dict[str, object]]:  # noqa: V103 - used by plan_mode
         """The rows the input QC of run() would write to input_qc.tsv; [] when run() stops before it. Writes nothing:
@@ -653,7 +655,7 @@ class RunCorticalTiles(ScriptBuilder):
         if stop_status is not None:
             return stop_status
 
-        qc_path, has_usable_subject, crop_qc_abs = self._write_input_qc(input_abs, output_abs, sk_qc_abs, graphs)
+        qc_path, has_usable_subject, crop_qc = self._write_input_qc(input_abs, output_abs, sk_qc_abs, graphs)
         if not has_usable_subject:
             logger.fail(f"no subject passed the input QC, see {qc_path}")
             return 1
@@ -662,9 +664,9 @@ class RunCorticalTiles(ScriptBuilder):
 
         to_crop = self._plan_crops(output_abs, config_file_path)
         if to_crop is None:
-            save_config_skel_qc(config_file_path, crop_qc_abs)
+            save_config_skel_qc(config_file_path, crop_qc.path)
             status = self._apply_output_qc(output_abs, 0, self._read_skip_lists(output_abs))
-            return compute_end_status(status, crop_qc_abs)
+            return compute_end_status(status, crop_qc.is_partial)
 
         # Copy pipeline config template into the output (derivatives) directory.
         # generate_sulcal_regions.py reads it from {path_dataset}/pipeline_loop_2mm.json,
@@ -675,7 +677,7 @@ class RunCorticalTiles(ScriptBuilder):
             source_config = abspath(join(dirname(__file__), "resources", "pipeline_loop_2mm.json"))
             replace_with_writable_copy(source_config, config_file_path)
 
-        crop_sk_qc = crop_qc_abs or sk_qc_abs
+        crop_sk_qc = crop_qc.path or sk_qc_abs
         derivatives_abs = join(output_abs, DERIVATIVES_FOLDER)
         write_crop_config(config_file_path, input_abs, derivatives_abs, self.args, crop_sk_qc)
 
@@ -700,7 +702,7 @@ class RunCorticalTiles(ScriptBuilder):
         self._generate_mask_npys(output_abs)
 
         status = self._run_whole_brain(input_abs, output_abs, result)
-        return compute_end_status(self._apply_output_qc(output_abs, status, skips, markers), crop_qc_abs)
+        return compute_end_status(self._apply_output_qc(output_abs, status, skips, markers), crop_qc.is_partial)
 
     def _run_whole_brain(self, input_abs: str, output_abs: str, crop_status: int) -> int:
         """Fuse the L+R skeletons, then strip the ventricle (run_cortical_tiles_whole_brain); return the status."""
