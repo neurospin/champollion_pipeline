@@ -9,6 +9,7 @@ from os.path import join
 
 import numpy as np
 
+from champollion_pipeline.file_indexer.pipeline_checks import compute_folder_label
 from champollion_pipeline.utils.graph_item import GraphItem
 from compare_sulcal import brainvisa
 
@@ -39,8 +40,14 @@ class CampaignGraphs:
     missing: tuple[tuple[str, str], ...]
 
 
+def _graph_label(item: GraphItem) -> str | None:
+    """The label of a discovered graph: stage 2's label of its holding folder's name, None when unlabelled."""
+    folder = item.attributes["labelling_set"]
+    return None if folder is None else compute_folder_label(folder)
+
+
 def select_campaign_graphs(items: Sequence[GraphItem], label: str, sides: Sequence[str]) -> CampaignGraphs:
-    """Choose a campaign's graphs: labelling set == label, hemisphere in sides, first per (side, subject).
+    """Choose a campaign's graphs: graph label == label, hemisphere in sides, first per (side, subject).
 
     items are discover_graphs output, in natural path order. Each kept group of one side and subject gives one
     CampaignGraph: its first item, with matches = the group size. subjects lists every discovered subject (any
@@ -51,7 +58,7 @@ def select_campaign_graphs(items: Sequence[GraphItem], label: str, sides: Sequen
     groups: dict[tuple[str, str], list[GraphItem]] = {}
     for item in items:
         side = item.attributes["hemisphere"]
-        if item.attributes["labelling_set"] == label and side is not None and side in sides:
+        if _graph_label(item) == label and side is not None and side in sides:
             groups.setdefault((side, item.attributes["subject"]), []).append(item)
     graphs = tuple(
         CampaignGraph(side=side, subject=subject, path=group[0].path, matches=len(group))
@@ -69,8 +76,8 @@ def select_campaign_graphs(items: Sequence[GraphItem], label: str, sides: Sequen
 
 
 def list_labelling_sets(items: Sequence[GraphItem]) -> list[str]:
-    """Sorted distinct labelling sets of the discovered graphs, None left out."""
-    return sorted({item.attributes["labelling_set"] for item in items} - {None})
+    """Sorted distinct labels of the discovered graphs (stage 2's folder label), unlabelled graphs left out."""
+    return sorted({_graph_label(item) for item in items} - {None})
 
 
 # --------------------------------------------------------------------------- #

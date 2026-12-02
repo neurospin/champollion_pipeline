@@ -1,7 +1,8 @@
 """Graph discovery in the compare databases subcommand (TASK-ARGDISC-BDRABCZUK-6FFA97286BC0).
 
 Without --path_to_graph_a / --path_to_graph_b, a campaign's graphs come from the graph discovery of
---labeled_subjects_dir: the graphs whose labelling set is the campaign's label (--label_a, --label_b), counted for
+--labeled_subjects_dir: the graphs whose folder name has the campaign's label (--label_a, --label_b) as the text after
+its last underscore (TASK-ARGDISC-BDRABCZUK-74FED4862803), counted for
 the subject discovery gives them, one graph per subject and hemisphere. A given sub-path keeps today's behaviour.
 
 The trees come from tests/morphologist_layout_fixtures.py (empty files, names only); a second labelling set is added
@@ -42,6 +43,10 @@ SULCUS = "S.C._left"
 CLI_SET = "sul-0_auto"
 SECOND_SET = "base_manual"
 CLASSIC_SET = "default_session_auto"
+# Campaign labels: text after the last underscore of the graph folder (TASK-ARGDISC-BDRABCZUK-74FED4862803).
+CLI_LABEL = "auto"
+SECOND_LABEL = "manual"
+CLASSIC_LABEL = "auto"
 CLASSIC_FOLDS = "t1mri/default_acquisition/default_analysis/folds/3.1"
 
 
@@ -69,12 +74,17 @@ class _FakeAims:
         return _FakeGraph()
 
 
-@pytest.fixture
-def fake_aims(monkeypatch):
-    """Install the fake reader where the compare databases mode reads graphs."""
+def _install_fake_aims(monkeypatch) -> _FakeAims:
+    """Install a fake reader where the compare databases mode reads graphs (shared with the label suffix tests)."""
     fake = _FakeAims()
     monkeypatch.setattr(compare_sulcal.brainvisa, "aims", fake)
     return fake
+
+
+@pytest.fixture
+def fake_aims(monkeypatch):
+    """Install the fake reader where the compare databases mode reads graphs."""
+    return _install_fake_aims(monkeypatch)
 
 
 def _fake_get_all_subjects_as_dictionary(src_dir_list, graph_file_list, side):
@@ -130,11 +140,19 @@ def _senior_graph(group: str, subject: str, acquisition: str, hemi: str) -> str:
     return f"{folds}/{CLASSIC_SET}/{hemi}{subject}_{CLASSIC_SET}.arg"
 
 
-def _two_set_cli_tree(root: Path) -> Path:
-    """morphologist-cli tree: sub-01 holds sul-0_auto and base_manual graphs, sub-02 only base_manual graphs."""
+def _two_set_cli_tree(root: Path, second_set: str = SECOND_SET) -> Path:
+    """morphologist-cli tree: sub-01 holds sul-0_auto and second_set graphs, sub-02 only second_set graphs."""
     build_morphologist_cli_tree(root)
-    _add_cli_labelling_set(root, CLI_SUBJECTS, SECOND_SET)
+    _add_cli_labelling_set(root, CLI_SUBJECTS, second_set)
     return root
+
+
+def _two_set_cli_reads(second_set: str = SECOND_SET) -> list[str]:
+    """Expected reads on _two_set_cli_tree: the sul-0_auto graphs of sub-01, the second_set graphs of every subject."""
+    expected = [_cli_graph(subject, hemi, CLI_SET) for subject in CLI_LABELLED_SUBJECTS for hemi in HEMISPHERES] + [
+        _cli_graph(subject, hemi, second_set) for subject in CLI_SUBJECTS for hemi in HEMISPHERES
+    ]
+    return sorted(expected)
 
 
 def _parse(script, argv):
@@ -230,25 +248,23 @@ def test_given_sub_paths_read_without_graph_discovery(tmp_path, fake_aims, monke
 
 
 def test_discovery_reads_the_labelling_sets_of_label_a_and_label_b(tmp_path, fake_aims):
-    """Campaign A reads the sul-0_auto graphs, campaign B the base_manual graphs; unlabelled graphs are not read."""
+    """Campaign A (auto) reads the sul-0_auto graphs, B (manual) the base_manual graphs; unlabelled ones not."""
     root = _two_set_cli_tree(tmp_path / "subjects")
     output = tmp_path / "db.csv"
-    script = _databases(root, output, f"--label_a={CLI_SET}", f"--label_b={SECOND_SET}")
+    script = _databases(root, output, f"--label_a={CLI_LABEL}", f"--label_b={SECOND_LABEL}")
 
     assert _status(script) == 0
-    expected = [_cli_graph(subject, hemi, CLI_SET) for subject in CLI_LABELLED_SUBJECTS for hemi in HEMISPHERES] + [
-        _cli_graph(subject, hemi, SECOND_SET) for subject in CLI_SUBJECTS for hemi in HEMISPHERES
-    ]
-    assert _relative_reads(fake_aims, root) == sorted(expected)
+    assert _relative_reads(fake_aims, root) == _two_set_cli_reads()
     row = _csv_row(output, SULCUS)
-    assert (row[f"N_{CLI_SET}"], row[f"N_{SECOND_SET}"]) == (str(len(CLI_LABELLED_SUBJECTS)), str(len(CLI_SUBJECTS)))
+    expected_counts = (str(len(CLI_LABELLED_SUBJECTS)), str(len(CLI_SUBJECTS)))
+    assert (row[f"N_{CLI_LABEL}"], row[f"N_{SECOND_LABEL}"]) == expected_counts
 
 
 @pytest.mark.usefixtures("cortical_tiles_lookup")
 def test_discovery_for_campaign_a_and_sub_path_for_campaign_b(tmp_path, fake_aims):
     """Only campaign B has a sub-path: A comes from graph discovery, B from its sub-path."""
     root = build_classic_tree(tmp_path / "subjects")
-    script = _databases(root, tmp_path / "db.csv", f"--label_a={CLASSIC_SET}", f"--path_to_graph_b={CLASSIC_FOLDS}")
+    script = _databases(root, tmp_path / "db.csv", f"--label_a={CLASSIC_LABEL}", f"--path_to_graph_b={CLASSIC_FOLDS}")
 
     assert _status(script) == 0
     assert _relative_reads(fake_aims, root) == _classic_set_and_folds_reads()
@@ -259,10 +275,10 @@ def test_compare_databases_script_reads_campaigns_from_graph_discovery(tmp_path,
     root = _two_set_cli_tree(tmp_path / "subjects")
     output = tmp_path / "db.csv"
     argv = ["--labeled_subjects_dir", str(root), "--njobs", "1", "--output", str(output)]
-    script = _parse(CompareDatabases(), [*argv, f"--label_a={CLI_SET}", f"--label_b={SECOND_SET}"])
+    script = _parse(CompareDatabases(), [*argv, f"--label_a={CLI_LABEL}", f"--label_b={SECOND_LABEL}"])
 
     assert _status(script) == 0
-    assert _csv_row(output, SULCUS)[f"N_{SECOND_SET}"] == str(len(CLI_SUBJECTS))
+    assert _csv_row(output, SULCUS)[f"N_{SECOND_LABEL}"] == str(len(CLI_SUBJECTS))
 
 
 def test_discovery_counts_a_graph_for_its_discovered_subject(tmp_path, fake_aims, caplog):
@@ -271,11 +287,11 @@ def test_discovery_counts_a_graph_for_its_discovered_subject(tmp_path, fake_aims
     root = build_senior_tree(tmp_path / "senior")
     _touch_graph(root / _senior_graph("subjects_f", "sf0001", "3TV0", "L").replace(CLASSIC_SET, SECOND_SET))
     output = tmp_path / "db.csv"
-    script = _databases(root, output, f"--label_a={CLASSIC_SET}", f"--label_b={SECOND_SET}")
+    script = _databases(root, output, f"--label_a={CLASSIC_LABEL}", f"--label_b={SECOND_LABEL}")
 
     assert _status(script) == 0
     row = _csv_row(output, SULCUS)
-    assert (row[f"N_{CLASSIC_SET}"], row[f"N_{SECOND_SET}"]) == ("2", "1")
+    assert (row[f"N_{CLASSIC_LABEL}"], row[f"N_{SECOND_LABEL}"]) == ("2", "1")
     joined = "\n".join(_messages(caplog, 25))
     assert re.search(r"Subjects in both:\s+1\b", joined), joined
 
@@ -283,7 +299,7 @@ def test_discovery_counts_a_graph_for_its_discovered_subject(tmp_path, fake_aims
 def test_discovery_reads_only_the_side_selected(tmp_path, fake_aims):
     """--side L: only the hemi-L graphs of both labelling sets are read."""
     root = _two_set_cli_tree(tmp_path / "subjects")
-    script = _databases(root, tmp_path / "db.csv", f"--label_a={CLI_SET}", f"--label_b={SECOND_SET}", "--side", "L")
+    script = _databases(root, tmp_path / "db.csv", f"--label_a={CLI_LABEL}", f"--label_b={SECOND_LABEL}", "--side", "L")
 
     assert _status(script) == 0
     expected = [_cli_graph(subject, "L", CLI_SET) for subject in CLI_LABELLED_SUBJECTS] + [
@@ -301,7 +317,7 @@ def _senior_one_side(tmp_path: Path) -> tuple[Path, Compare]:
     """SENIOR tree (four acquisitions per subject, each with a default_session_auto graph), both campaigns on it."""
     root = build_senior_tree(tmp_path / "senior")
     script = _databases(
-        root, tmp_path / "db.csv", f"--label_a={CLASSIC_SET}", f"--label_b={CLASSIC_SET}", "--side", "L"
+        root, tmp_path / "db.csv", f"--label_a={CLASSIC_LABEL}", f"--label_b={CLASSIC_LABEL}", "--side", "L"
     )
     return root, script
 
@@ -336,7 +352,7 @@ def test_several_graphs_log_a_warning_naming_subject_and_graph(tmp_path, fake_ai
 def test_label_without_discovered_graph_stops_with_status_2(tmp_path, fake_aims):
     """--label_a names no labelling set of the tree: exit status 2, no graph read."""
     root = build_morphologist_cli_tree(tmp_path / "subjects")
-    script = _databases(root, tmp_path / "db.csv", "--label_a=base2018_manual", f"--label_b={CLI_SET}")
+    script = _databases(root, tmp_path / "db.csv", "--label_a=base2018_manual", f"--label_b={CLI_LABEL}")
 
     assert _status(script) == 2
     assert fake_aims.read_paths == []
@@ -344,14 +360,15 @@ def test_label_without_discovered_graph_stops_with_status_2(tmp_path, fake_aims)
 
 
 def test_label_without_discovered_graph_logs_label_and_labelling_sets(tmp_path, fake_aims, caplog):
-    """The ERROR record names the label asked for and the labelling set found (sul-0_auto)."""
+    """The ERROR record names the label asked for and the label found (auto, from the sul-0_auto folder)."""
     caplog.set_level(logging.ERROR, logger=COMPARE_LOGGER_NAME)
     root = build_morphologist_cli_tree(tmp_path / "subjects")
-    script = _databases(root, tmp_path / "db.csv", "--label_a=base2018_manual", f"--label_b={CLI_SET}")
+    script = _databases(root, tmp_path / "db.csv", "--label_a=base2018_manual", f"--label_b={CLI_LABEL}")
 
     _status(script)
     errors = _messages(caplog, logging.ERROR)
-    assert any("base2018_manual" in message and CLI_SET in message for message in errors), errors
+    label_found = re.compile(rf"(?<![\w-]){CLI_LABEL}\b")
+    assert any("base2018_manual" in message and label_found.search(message) for message in errors), errors
 
 
 # --------------------------------------------------------------------------- #
@@ -366,7 +383,7 @@ def test_discovery_compares_without_cortical_tiles(tmp_path, fake_aims, monkeypa
     monkeypatch.setitem(sys.modules, "cortical_tiles", None)
     root = _two_set_cli_tree(tmp_path / "subjects")
     output = tmp_path / "db.csv"
-    script = _databases(root, output, f"--label_a={CLI_SET}", f"--label_b={SECOND_SET}")
+    script = _databases(root, output, f"--label_a={CLI_LABEL}", f"--label_b={SECOND_LABEL}")
 
     assert _status(script) == 0
     assert output.is_file()
