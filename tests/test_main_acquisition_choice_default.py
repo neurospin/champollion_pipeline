@@ -36,6 +36,7 @@ from tests.acquisition_choice_fixtures import (
     scan_choices_file,
     stage2_graphs_map,
 )
+from tests.graph_choice_fixtures import answer_last_named
 from tests.main_input_autodetect_harness import (
     BATCH_CASES,
     STAGE2,
@@ -101,32 +102,6 @@ def _stage2_acquisitions(status, argv, tmp_path, subjects) -> set[tuple[str, str
     return graph_folders(graphs, subjects, ACQUISITION_DEPTH)
 
 
-def _answer_last_named(monkeypatch, terminal, answers: dict[str, str]) -> tuple[list[str], list[str]]:
-    """Answer each prompt with the answer of the subject folder of ``answers`` named last in it, else end of input.
-
-    The text written since the previous read is the prompt; the question naming the subject folder asked comes last,
-    after any notice about the subject folders a NAME* answer decided. Returns (prompts, subject folders answered), both
-    in reading order.
-    """
-    prompts: list[str] = []
-    asked: list[str] = []
-
-    def readline(*_args) -> str:
-        terminal.stdin.reads += 1
-        written = terminal.written()
-        prompt = written[sum(len(text) for text in prompts) :]
-        prompts.append(prompt)
-        named = [(prompt.rfind(subject), subject) for subject in answers if subject in prompt]
-        if not named:
-            return ""
-        subject = max(named)[1]
-        asked.append(subject)
-        return f"{answers[subject]}\n"
-
-    monkeypatch.setattr(terminal.stdin, "readline", readline)
-    return prompts, asked
-
-
 def _help_entry(main_module, monkeypatch, tmp_path, option: str) -> str:
     """The options entry of ``option`` in the --help text (its first line and the indented lines after it), folded."""
     terminal = _batch(monkeypatch)
@@ -149,7 +124,7 @@ def _help_entry(main_module, monkeypatch, tmp_path, option: str) -> str:
 def test_star_answer_gives_stage2_that_acquisition_for_each_holder(main_module, monkeypatch, tmp_path):
     """aa01 answers 3TV0*: stage 2 keeps 3TV0 for aa01 and aa02; aa03 keeps its own answer 3TV2."""
     terminal = _terminal(monkeypatch)
-    _answer_last_named(monkeypatch, terminal, STAR_ANSWERS)
+    answer_last_named(monkeypatch, terminal, STAR_ANSWERS)
     subjects = classic_tree(tmp_path / "s", STAR_TREE, MAIN_GRAPH_FOLDER)
     status, argv = _run_stages(main_module, monkeypatch, _config(main_module, tmp_path, subjects))
     kept = _stage2_acquisitions(status, argv, tmp_path, subjects)
@@ -159,7 +134,7 @@ def test_star_answer_gives_stage2_that_acquisition_for_each_holder(main_module, 
 def test_cascade_star_answers_decide_each_subject(main_module, monkeypatch, tmp_path):
     """3TV0* at aa01, 3TV1* at aa03, 3TV2* at aa05: three prompts decide five subject folders."""
     terminal = _terminal(monkeypatch)
-    prompts, asked = _answer_last_named(monkeypatch, terminal, CASCADE_ANSWERS)
+    prompts, asked = answer_last_named(monkeypatch, terminal, CASCADE_ANSWERS)
     subjects = classic_tree(tmp_path / "s", CASCADE_TREE, MAIN_GRAPH_FOLDER)
     status, argv = _run_stages(main_module, monkeypatch, _config(main_module, tmp_path, subjects))
     kept = _stage2_acquisitions(status, argv, tmp_path, subjects)
@@ -170,7 +145,7 @@ def test_cascade_star_answers_decide_each_subject(main_module, monkeypatch, tmp_
 def test_star_answer_skips_prompts_of_holders(main_module, monkeypatch, tmp_path):
     """After 3TV0* at aa01's prompt, aa02 (holds 3TV0) gets no prompt; aa03 (lacks it) is asked."""
     terminal = _terminal(monkeypatch)
-    prompts, asked = _answer_last_named(monkeypatch, terminal, STAR_ANSWERS)
+    prompts, asked = answer_last_named(monkeypatch, terminal, STAR_ANSWERS)
     subjects = classic_tree(tmp_path / "s", STAR_TREE, MAIN_GRAPH_FOLDER)
     _run_stages(main_module, monkeypatch, _config(main_module, tmp_path, subjects))
     assert asked == ["aa01", "aa03"], f"subject folders asked: {asked}; prompts {prompts!r}"
@@ -179,7 +154,7 @@ def test_star_answer_skips_prompts_of_holders(main_module, monkeypatch, tmp_path
 def test_prompt_shows_star_example(main_module, monkeypatch, tmp_path):
     """The first acquisition prompt (aa01: 3TV0, 3TV1) holds an example answer 3TV0* or 3TV1*."""
     terminal = _terminal(monkeypatch)
-    prompts, _asked = _answer_last_named(monkeypatch, terminal, {"aa01": "3TV0", "aa02": "3TV0"})
+    prompts, _asked = answer_last_named(monkeypatch, terminal, {"aa01": "3TV0", "aa02": "3TV0"})
     _run_stages(main_module, monkeypatch, _config(main_module, tmp_path, classic_tree(tmp_path / "s", SAME_TREE)))
     assert prompts, "no acquisition prompt was read"
     assert re.search(r"(?<![\w*])3TV[01]\*", prompts[0]), f"no NAME* example in the prompt: {prompts[0]!r}"
@@ -210,7 +185,7 @@ def test_default_holding_none_in_batch_exit_2(main_module, monkeypatch, tmp_path
 def test_default_on_terminal_asks_only_subjects_holding_none(main_module, monkeypatch, tmp_path):
     """Terminal, --acquisition-default 3TV0: aa01 (holds it) is not asked, aa02 (holds none) is."""
     terminal = _terminal(monkeypatch)
-    prompts, asked = _answer_last_named(monkeypatch, terminal, {"aa01": "3TV1", "aa02": "3TV2"})
+    prompts, asked = answer_last_named(monkeypatch, terminal, {"aa01": "3TV1", "aa02": "3TV2"})
     subjects = classic_tree(tmp_path / "s", PARTLY_HELD_TREE, MAIN_GRAPH_FOLDER)
     status, argv = _run_stages(main_module, monkeypatch, _config(main_module, tmp_path, subjects), *_defaults("3TV0"))
     assert asked == ["aa02"], f"subject folders asked: {asked} (exit status {status}); prompts {prompts!r}"
@@ -278,7 +253,7 @@ def test_default_not_kept_by_session_in_batch_exit_2(main_module, monkeypatch, t
 def test_default_not_kept_by_session_prompts_on_terminal(main_module, monkeypatch, tmp_path):
     """Terminal, --session 3TV[12], --acquisition-default 3TV0: aa01 (holds 3TV0, not kept) is asked, as aa02 is."""
     terminal = _terminal(monkeypatch)
-    prompts, asked = _answer_last_named(monkeypatch, terminal, {"aa01": "3TV1", "aa02": "3TV2"})
+    prompts, asked = answer_last_named(monkeypatch, terminal, {"aa01": "3TV1", "aa02": "3TV2"})
     subjects = classic_tree(tmp_path / "s", NOT_KEPT_TREE, MAIN_GRAPH_FOLDER)
     args = (*NOT_KEPT_SESSION, *_defaults("3TV0"))
     status, argv = _run_stages(main_module, monkeypatch, _config(main_module, tmp_path, subjects), *args)
@@ -312,7 +287,7 @@ def test_replay_after_default_keeps_resolved_acquisitions(main_module, monkeypat
 def test_replay_after_star_answer_keeps_covered_acquisitions(main_module, monkeypatch, tmp_path):
     """A run answered 3TV0* (aa01, covers aa02) and 3TV2 (aa03): its replay keeps the same three acquisitions."""
     terminal = _terminal(monkeypatch)
-    _answer_last_named(monkeypatch, terminal, STAR_ANSWERS)
+    answer_last_named(monkeypatch, terminal, STAR_ANSWERS)
     subjects = classic_tree(tmp_path / "s", STAR_TREE, MAIN_GRAPH_FOLDER)
     status, argv = _run_stages(main_module, monkeypatch, _config(main_module, tmp_path, subjects))
     assert STAGE2 in argv, f"the answered run did not reach stage 2 (exit status {status})"

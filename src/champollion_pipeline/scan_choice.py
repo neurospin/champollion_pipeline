@@ -20,6 +20,7 @@ replay holds the answers.
 import logging
 import os
 import re
+from collections.abc import Mapping
 from datetime import datetime
 
 from champollion_pipeline.config import DatasetConfig, PipelineConfig
@@ -33,7 +34,12 @@ from champollion_pipeline.input_kind_choice import InputChoiceError, LooseGraphI
 from champollion_pipeline.pipeline_stages import _compute_morphologist_subjects_dir
 from champollion_pipeline.replay_config import logs_folder
 from champollion_pipeline.utils.graph_item import LooseGraphError
-from champollion_pipeline.utils.scan_choices import ScanChoicesFileError, read_scan_choices, write_scan_choices
+from champollion_pipeline.utils.scan_choices import (
+    ScanChoice,
+    ScanChoicesFileError,
+    read_scan_choices,
+    write_scan_choices,
+)
 from champollion_pipeline.utils.subject_folders import list_morphologist_subjects
 
 ANSWER_EVERY = "*"
@@ -97,7 +103,8 @@ def _choose_acquisitions(config: PipelineConfig, subjects_dir: str) -> None:
         raise ScanChoiceStop(_several_acquisitions_text(dataset, open_))
     answers = _ask_open(dataset, open_) if open_ else {}
     if defaulted or answers:
-        _write_answers(config, {**lines, **defaulted, **answers})
+        decided = {subject: ScanChoice(acquisition=name) for subject, name in {**defaulted, **answers}.items()}
+        write_answers(config, {**lines, **decided})
 
 
 def _log_given(label: str, given: dict[str, str]) -> None:
@@ -111,7 +118,7 @@ def _log_given(label: str, given: dict[str, str]) -> None:
 
 def _find_open_acquisitions(
     dataset: DatasetConfig, subjects_dir: str
-) -> tuple[dict[str, list[str]], dict[str, str], dict[str, str]]:
+) -> tuple[dict[str, list[str]], dict[str, ScanChoice], dict[str, str]]:
     """(open choices, --scan-choices lines, defaulted): each subject folder left with more than one acquisition folder
     --session keeps, named on no line and given no --acquisition-default name, mapped to those folders in natural order
     (kept_acquisitions order). Raises ScanChoiceStop on a --session that is no regular expression, an unreadable or a
@@ -122,7 +129,7 @@ def _find_open_acquisitions(
         raise ScanChoiceStop(f"--session {dataset.session!r}: {error}") from error
     if not kept:
         return {}, {}, {}
-    lines = _read_lines(dataset)
+    lines = read_lines(dataset)
     _check_lines(dataset, subjects_dir, kept, lines)
     undecided = {subject: names for subject, names in kept.items() if len(names) > 1 and subject not in lines}
     defaulted = _apply_defaults(undecided, dataset.acquisition_default)
@@ -147,8 +154,9 @@ def _apply_defaults(undecided: dict[str, list[str]], defaults: list[str]) -> dic
     return result
 
 
-def _read_lines(dataset: DatasetConfig) -> dict[str, str]:
-    """The --scan-choices lines (subject folder -> acquisition folder); {} without a file."""
+def read_lines(dataset: DatasetConfig) -> dict[str, ScanChoice]:
+    """The --scan-choices lines (subject folder -> its ScanChoice); {} without a file. Raises ScanChoiceStop on a file
+    that cannot be read as a choices table."""
     if not dataset.scan_choices:
         return {}
     try:
@@ -157,13 +165,20 @@ def _read_lines(dataset: DatasetConfig) -> dict[str, str]:
         raise ScanChoiceStop(f"--scan-choices {dataset.scan_choices}: {error}") from error
 
 
-def _check_lines(dataset: DatasetConfig, subjects_dir: str, kept: dict[str, list[str]], lines: dict[str, str]) -> None:
+def _check_lines(
+    dataset: DatasetConfig, subjects_dir: str, kept: dict[str, list[str]], lines: dict[str, ScanChoice]
+) -> None:
     """Stop when a line of a subject folder of the input names an acquisition folder --session does not keep there.
 
-    A line of a subject folder the input does not hold is not read further.
+    A classic subject folder's empty cell stops; a subject folder holding no t1mri folder passes with an empty cell and
+    stops on a filled one. A line of a subject folder the input does not hold is not read further.
     """
     held = set(list_morphologist_subjects(subjects_dir))
-    bad = [(s, a) for s, a in lines.items() if s in held and a not in kept.get(s, [])]
+    bad = [
+        (s, line.acquisition)
+        for s, line in lines.items()
+        if s in held and line.acquisition not in kept.get(s, []) and (s in kept or line.acquisition)
+    ]
     if not bad:
         return
     keeps = f"that --session {dataset.session!r} keeps " if dataset.session else ""
@@ -222,7 +237,7 @@ def _ask_acquisition(dataset: DatasetConfig, subject: str, names: list[str]) -> 
         stripped = answer.strip()
         if stripped.endswith(ANSWER_DEFAULT_SUFFIX) and stripped[: -len(ANSWER_DEFAULT_SUFFIX)] in names:
             return stripped[: -len(ANSWER_DEFAULT_SUFFIX)], True
-        selected = _selected(answer, names)
+        selected = selected_names(answer, names)
         if len(selected) == 1:
             return selected[0], False
         refusal = [
@@ -231,7 +246,7 @@ def _ask_acquisition(dataset: DatasetConfig, subject: str, names: list[str]) -> 
         ]
 
 
-def _selected(answer: str, names: list[str]) -> list[str]:
+def selected_names(answer: str, names: list[str]) -> list[str]:
     """The listed names a comma-separated answer selects, in listed order, each once; * alone selects every one.
 
     Items are read without the spaces around them. Raises InputChoiceError (exit 1) on the first item that is none of
@@ -245,13 +260,16 @@ def _selected(answer: str, names: list[str]) -> list[str]:
         if unlisted is not None:
             raise InputChoiceError(f"{unlisted!r} is not one of {', '.join(names)}; main.py stops.")
         result = [name for name in names if name in items]
-    assert len(result) >= 1, "scan_choice._selected post: len(result) >= 1"
-    assert all(x in names for x in result), 'scan_choice._selected post: all(x in params["names"] for x in result)'
+    assert len(result) >= 1, "scan_choice.selected_names post: len(result) >= 1"
+    assert all(x in names for x in result), 'scan_choice.selected_names post: all(x in params["names"] for x in result)'
     return result
 
 
-def _write_answers(config: PipelineConfig, choices: dict[str, str]) -> None:
-    """Write the choices to <logs>/scan_choices_<stamp>.tsv and set dataset.scan_choices to that file."""
+def write_answers(config: PipelineConfig, choices: Mapping[str, ScanChoice]) -> None:
+    """Write the choices to <logs>/scan_choices_<stamp>.tsv and set dataset.scan_choices to that file.
+
+    Raises InputChoiceError (exit 1) when the file cannot be written.
+    """
     folder = logs_folder(config)
     path = folder / f"scan_choices_{datetime.now().strftime(_STAMP_FORMAT)}.tsv"
     try:
@@ -289,4 +307,4 @@ def _choose_bids_filters(dataset: DatasetConfig, subjects_dir: str) -> None:
             f"{prefix} folders to keep (names as listed, separated by commas, or * for every one): ",
             f"No {field} was read for {subjects_dir}.",
         )
-        setattr(dataset, field, "|".join(re.escape(name) + "$" for name in _selected(answer, names)))
+        setattr(dataset, field, "|".join(re.escape(name) + "$" for name in selected_names(answer, names)))

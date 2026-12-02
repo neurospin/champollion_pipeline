@@ -144,9 +144,16 @@ _GRAPH_SELECTION_EXTRA = {
     "(<subject>/t1mri/<acquisition>)"
 }
 _SCAN_CHOICES_HELP = (
-    "Tab-separated file with a header line and the columns participant_id (subject folder name) and acquisition "
-    "(t1mri acquisition folder name): outside BIDS mode, stage 2 keeps for each subject folder named the graphs of "
-    "that acquisition folder alone; default empty: no file"
+    "Tab-separated file with a header line and the columns participant_id (subject folder name), acquisition (t1mri "
+    "acquisition folder name, left empty for a subject folder holding no t1mri folder), graph_label (a label) and "
+    "graph_folder (a graph folder relative to the subject folder, one line per folder): stage 2 keeps for each subject "
+    "folder named the graphs of that acquisition folder (outside BIDS mode), of that labelling set and of those graph "
+    "folders alone; default empty: no file"
+)
+_GRAPH_LABEL_HELP = (
+    "Label of a labelling set (the text after the last underscore of a graph folder name, for example auto for "
+    "default_session_auto), repeatable, in priority order: each subject folder holding several labelling sets takes "
+    "the first given name it holds; a scan choices file graph_label wins; default empty: none"
 )
 _ACQUISITION_DEFAULT_HELP = (
     "Acquisition folder name, repeatable, in priority order: outside BIDS mode each classic subject folder left with "
@@ -183,6 +190,8 @@ _FIELD_OPTIONS = {
         for field_name, prefix in _GRAPH_SELECTION_PREFIXES.items()
     },
     "scan_choices": {"metavar": "FILE", "help": _SCAN_CHOICES_HELP},
+    # extend: each repeat of the flag adds its labels in command-line order; default None stays "not given"
+    "graph_label": {"action": "extend", "metavar": "LABEL", "help": _GRAPH_LABEL_HELP},
     # extend: each repeat of the flag adds its names in command-line order; default None stays "not given"
     "acquisition_default": {"action": "extend", "metavar": "NAME", "help": _ACQUISITION_DEFAULT_HELP},
 }

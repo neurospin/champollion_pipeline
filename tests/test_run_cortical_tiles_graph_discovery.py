@@ -17,6 +17,13 @@ generate_sulcal_regions as a --graphs map file (cortical_tiles dev 6e01c5b: {sub
 - REQ-ARGDISC-BDRABCZUK-E26273C27C70: the input QC reads missing_graph_<side> from graph discovery.
 - REQ-ARGDISC-BDRABCZUK-70D2199E103B: the ventricle removal gets no graph folder path.
 
+TASK-ARGDISC-BDRABCZUK-62ACD28D4BFD (user answer 2026-12-02 12:25, Q1 and Q4): a label is the text after the last
+underscore of the graph folder name; --graph_label is repeatable; per subject folder stage 2 keeps its --scan-choices
+graph_label, else the first --graph_label value it holds, else its only labelling set; several left stop with status 2;
+labelling sets are counted after the acquisition and --session/--run/--analysis narrowing.
+- REQ-ARGDISC-BDRABCZUK-F71E772034B4, -7578520DD117, -E7BC8DA6AEA8, -CDBDB84C5D97: the four steps of that rule.
+- REQ-ARGDISC-BDRABCZUK-43DB4C574D72: labelling sets counted after the narrowing.
+
 Trees are names only (tests/morphologist_layout_fixtures.py); the crop subprocess is mocked, so no data is read.
 """
 
@@ -31,12 +38,12 @@ import pytest
 from champollion_pipeline.run_cortical_tiles import RunCorticalTiles
 from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER
 from champollion_pipeline.utils.qc_report import read_qc_tsv
+from tests.classic_acquisition_fixtures import _add_scan
 from tests.morphologist_layout_fixtures import (
     CLASSIC_SUBJECTS,
     CLI_SUBJECTS,
     build_classic_tree,
     build_morphologist_cli_tree,
-    build_senior_tree,
 )
 from tests.stage2_layout import (  # noqa: F401
     GRAPH_DIR,
@@ -52,8 +59,13 @@ GRAPHS_OPTION = "--graphs"
 PATH_TO_GRAPH_OPTION = "--path_to_graph"
 SIDES = ("L", "R")
 CLI_LABELLED, CLI_UNLABELLED = CLI_SUBJECTS  # sub-01 holds sul-0_auto graphs, sub-02 unlabelled graphs only
-SENIOR_SUBJECT = "sf0001"
-SENIOR_SETS = ("default_session_auto", "long_session_auto")
+GRAPH_LABEL = "--graph_label"
+SCAN_CHOICES = "--scan-choices"
+ACQUISITION, OTHER_ACQUISITION = "3TV0", "3TV1"
+LABELLED = "aa01"
+# Labels are the text after the last underscore of the graph folder name (user answer 2026-12-02 12:02):
+# default_session_auto -> auto, default_session_manual -> manual.
+TWO_SETS = {LABELLED: ("auto", "manual")}
 
 
 @dataclass
@@ -151,10 +163,35 @@ def _cli_graph(subjects: Path, subject: str, side: str, labelled: bool) -> str:
     return str((folds / f"{prefix}_hemi-{side}.arg").resolve())
 
 
-def _senior_input(tmp_path: Path) -> Path:
-    """The subjects_f folder of a SENIOR tree: sf0001, acquisitions 3TV0 to 3TV10, two labelling sets each."""
-    build_senior_tree(tmp_path / "senior")
-    return tmp_path / "senior" / "derivatives" / "subjects_f"
+def _label_folder(label: str) -> str:
+    """The graph folder, below an acquisition folder, of the graphs labelled ``label``."""
+    return f"default_analysis/folds/3.1/default_session_{label}"
+
+
+def _labelled_subjects(tmp_path: Path, labels_by_subject: dict[str, tuple[str, ...]]) -> Path:
+    """A classic subjects folder: per subject folder, one graph per side of each of its labels in acquisition 3TV0."""
+    subjects = tmp_path / "subjects"
+    for subject, labels in labels_by_subject.items():
+        for label in labels:
+            _add_scan(subjects, subject, ACQUISITION, graph_folder=_label_folder(label))
+    return subjects
+
+
+def _stage2_choices(tmp_path: Path, rows: dict[str, tuple[str, str]]) -> Path:
+    """A stage 2 --scan-choices table: subject folder -> (acquisition, graph_label); graph_folder left empty."""
+    lines = ["participant_id\tacquisition\tgraph_label\tgraph_folder"]
+    lines += [f"{subject}\t{acquisition}\t{label}\t" for subject, (acquisition, label) in rows.items()]
+    table = tmp_path / "choices.tsv"
+    table.write_text("\n".join(lines) + "\n")
+    return table
+
+
+def _assert_lists(graphs: dict, subjects: Path, subject: str, label: str, acquisition: str = ACQUISITION) -> None:
+    """The --graphs map lists, on each side of ``subject``, the one graph of its ``label`` set in ``acquisition``."""
+    folder = subjects / subject / "t1mri" / acquisition / _label_folder(label)
+    for side in SIDES:
+        expected = [str((folder / f"{side}{subject}.arg").resolve())]
+        assert graphs.get(subject, {}).get(side) == expected, f"{subject} {side}: {graphs.get(subject)}"
 
 
 def _records(pipeline_caplog, caplog, level: int) -> list[str]:
@@ -248,28 +285,81 @@ def test_first_acquisition_in_natural_order_is_listed(tmp_path: Path) -> None:
 
 
 def test_several_labelling_sets_stop_with_status_2_before_cropping(tmp_path: Path) -> None:
-    """A SENIOR subject labelled by two sets, no --graph_label: status 2 and no crop command."""
-    run = _run(_parsed(_senior_input(tmp_path), _output(tmp_path)))
+    """A subject folder labelled by two sets (auto, manual), no --graph_label: status 2 and no crop command."""
+    run = _run(_parsed(_labelled_subjects(tmp_path, TWO_SETS), _output(tmp_path)))
     assert run.status == 2
     assert run.commands == []
 
 
 def test_several_labelling_sets_error_names_the_sets(tmp_path: Path, pipeline_caplog, caplog) -> None:
-    """The stop logs an ERROR naming both labelling sets of the SENIOR subject."""
+    """The stop logs an ERROR naming both labelling sets of the subject folder."""
     caplog.set_level(logging.INFO)
-    _run(_parsed(_senior_input(tmp_path), _output(tmp_path)))
+    _run(_parsed(_labelled_subjects(tmp_path, TWO_SETS), _output(tmp_path)))
     errors = _records(pipeline_caplog, caplog, logging.ERROR)
-    assert [message for message in errors if all(name in message for name in SENIOR_SETS)], errors
+    assert [message for message in errors if all(name in message for name in TWO_SETS[LABELLED])], errors
 
 
 def test_graph_label_picks_its_labelling_set(tmp_path: Path) -> None:
-    """--graph_label long_session_auto lists that set's graph of the first acquisition, 3TV0."""
-    subjects = _senior_input(tmp_path)
-    graphs = _run(_parsed(subjects, _output(tmp_path), "--graph_label", "long_session_auto")).single_map()
-    folds = subjects / SENIOR_SUBJECT / "t1mri" / "3TV0" / "default_analysis" / "folds" / "3.1"
-    for side in SIDES:
-        expected = folds / "long_session_auto" / f"{side}{SENIOR_SUBJECT}_long_session_auto.arg"
-        assert graphs[SENIOR_SUBJECT][side] == [str(expected.resolve())]
+    """--graph_label manual lists the graphs of the manual labelling set (folder default_session_manual)."""
+    subjects = _labelled_subjects(tmp_path, TWO_SETS)
+    graphs = _run(_parsed(subjects, _output(tmp_path), GRAPH_LABEL, "manual")).single_map()
+    _assert_lists(graphs, subjects, LABELLED, "manual")
+
+
+# ====================== The per-subject-folder label rule (user answer 2026-12-02 12:25, Q1; Q4) ======================
+
+
+def test_scan_choices_graph_label_keeps_that_labelling_set(tmp_path: Path) -> None:
+    """REQ-ARGDISC-BDRABCZUK-F71E772034B4: the line aa01 3TV0 manual lists aa01's manual graphs alone."""
+    subjects = _labelled_subjects(tmp_path, TWO_SETS)
+    table = _stage2_choices(tmp_path, {LABELLED: (ACQUISITION, "manual")})
+    graphs = _run(_parsed(subjects, _output(tmp_path), SCAN_CHOICES, str(table))).single_map()
+    _assert_lists(graphs, subjects, LABELLED, "manual")
+
+
+def test_first_held_graph_label_value_is_kept(tmp_path: Path) -> None:
+    """REQ-ARGDISC-BDRABCZUK-7578520DD117: --graph_label v5 --graph_label auto: aa01 (auto, manual) keeps auto, the
+    first value it holds; aa02 (auto, v5) keeps v5."""
+    subjects = _labelled_subjects(tmp_path, {"aa01": ("auto", "manual"), "aa02": ("auto", "v5")})
+    graphs = _run(_parsed(subjects, _output(tmp_path), GRAPH_LABEL, "v5", GRAPH_LABEL, "auto")).single_map()
+    _assert_lists(graphs, subjects, "aa01", "auto")
+    _assert_lists(graphs, subjects, "aa02", "v5")
+
+
+def test_only_labelling_set_is_kept_beside_an_unheld_graph_label(tmp_path: Path) -> None:
+    """REQ-ARGDISC-BDRABCZUK-E7BC8DA6AEA8: aa01 holds the v2 labelling set alone; --graph_label auto names none of
+    its sets, and its v2 graphs are listed."""
+    subjects = _labelled_subjects(tmp_path, {LABELLED: ("v2",)})
+    graphs = _run(_parsed(subjects, _output(tmp_path), GRAPH_LABEL, "auto")).single_map()
+    _assert_lists(graphs, subjects, LABELLED, "v2")
+
+
+def test_several_labelling_sets_left_stop_with_status_2(tmp_path: Path) -> None:
+    """REQ-ARGDISC-BDRABCZUK-CDBDB84C5D97: aa01 (auto, manual), --graph_label v5 names neither: status 2, no crop."""
+    run = _run(_parsed(_labelled_subjects(tmp_path, TWO_SETS), _output(tmp_path), GRAPH_LABEL, "v5"))
+    assert run.status == 2
+    assert run.commands == []
+
+
+@pytest.mark.parametrize(
+    ("narrowing", "kept_acquisition", "kept_label"),
+    [("scan_choices", ACQUISITION, "auto"), ("session", OTHER_ACQUISITION, "manual")],
+)
+def test_labelling_sets_counted_after_the_scan_choices_acquisition(
+    tmp_path: Path, narrowing: str, kept_acquisition: str, kept_label: str
+) -> None:
+    """REQ-ARGDISC-BDRABCZUK-43DB4C574D72: aa01 holds auto in 3TV0 and manual in 3TV1. Narrowed to one acquisition
+    by a --scan-choices line (3TV0) or by --session (3TV1), aa01 holds one labelling set: no stop, that set listed."""
+    subjects = tmp_path / "subjects"
+    _add_scan(subjects, LABELLED, ACQUISITION, graph_folder=_label_folder("auto"))
+    _add_scan(subjects, LABELLED, OTHER_ACQUISITION, graph_folder=_label_folder("manual"))
+    if narrowing == "scan_choices":
+        extra = (SCAN_CHOICES, str(_stage2_choices(tmp_path, {LABELLED: (ACQUISITION, "")})))
+    else:
+        extra = ("--session", OTHER_ACQUISITION)
+    run = _run(_parsed(subjects, _output(tmp_path), *extra))
+    assert run.status == 0, f"stage 2 stopped with status {run.status}"
+    _assert_lists(run.single_map(), subjects, LABELLED, kept_label, kept_acquisition)
 
 
 def test_given_path_to_graph_reaches_the_crop_command(tmp_path: Path) -> None:

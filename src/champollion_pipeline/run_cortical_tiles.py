@@ -18,7 +18,6 @@ the correct labelled masks are used during region extraction.
 
 import argparse
 import csv
-import functools
 import glob
 import logging
 import sys
@@ -36,15 +35,16 @@ from joblib import cpu_count
 from soma import aims
 
 from champollion_pipeline.derivatives_layout import compute_run_log_path
-from champollion_pipeline.file_indexer.pipeline_checks import FileIndexStageIndexer
 from champollion_pipeline.generate_masks import _REGIONS_DEFAULT
 from champollion_pipeline.process_setup import init_pipeline_process
 from champollion_pipeline.run_cortical_tiles_graphs import (
+    GRAPH_FILTER_HELP,
+    GRAPH_LABEL_HELP,
+    SCAN_CHOICES_HELP,
+    SESSION_EXTRA,
     GraphListing,
     compute_several_sets_message,
-    graph_filters,
-    list_subject_graphs,
-    log_unlabelled,
+    list_run_graphs,
     write_graphs_file,
 )
 from champollion_pipeline.run_cortical_tiles_inputs import (
@@ -99,7 +99,6 @@ from champollion_pipeline.utils.region_masks import (
     refuse_masks_with_region_masks,
 )
 from champollion_pipeline.utils.resource_copy import grants_no_write, replace_with_writable_copy
-from champollion_pipeline.utils.scan_choices import read_scan_choices
 from champollion_pipeline.utils.skeleton_qc import has_skeleton_reason, save_config_skel_qc
 from champollion_pipeline.utils.transform_qc import transform_qc_rows
 
@@ -125,20 +124,6 @@ class _ExplicitLabellingSession(argparse.Action):
 ROOT_FORBIDDEN_SUBSTRINGS = ("ses-", "acq-", "run-", "_cropped")
 EXIT_SEVERAL_LABELLING_SETS = 2  # cortical_tiles' own status for several labelling sets
 EXIT_GRAPH_LISTING = 2  # any ValueError of the graph listing (loose graph, invalid filter) stops the run
-_GRAPH_FILTER_HELP = (
-    "Regular expression matched at the start of the {prefix} folder name (Python re.match) of a graph of a subject "
-    "folder holding no t1mri folder, read with --bids; a value equal to a folder name selects that folder alone."
-    "{extra} Default empty: no filter."
-)
-_SESSION_EXTRA = (
-    " Without --bids, it matches the t1mri acquisition folder name of a classic subject folder "
-    "(<subject>/t1mri/<acquisition>) the same way."
-)
-_SCAN_CHOICES_HELP = (
-    "Tab-separated file with a header line and the columns participant_id (subject folder name) and acquisition "
-    "(t1mri acquisition folder name). Without --bids, for each subject folder named, only the graphs of that "
-    "acquisition folder are listed. Default empty: no file."
-)
 
 
 class RunCorticalTiles(ScriptBuilder):
@@ -164,23 +149,18 @@ class RunCorticalTiles(ScriptBuilder):
                 "Without it, the graphs of each subject folder are found by graph discovery.",
                 default=None,
             )
-            .add_optional_argument(
-                "--graph_label",
-                "Labelling set (e.g. 'default_session_auto') whose graphs graph discovery lists in preference. "
-                "Without it, a subject folder holding graphs of several labelling sets stops the run (status 2).",
-                default=None,
-            )
+            .add_argument("--graph_label", action="append", default=None, metavar="LABEL", help=GRAPH_LABEL_HELP)
             .add_argument(
                 "--session",
                 default="",
                 metavar="REGEX",
-                help=_GRAPH_FILTER_HELP.format(prefix="ses-", extra=_SESSION_EXTRA),
+                help=GRAPH_FILTER_HELP.format(prefix="ses-", extra=SESSION_EXTRA),
             )
-            .add_argument("--run", default="", metavar="REGEX", help=_GRAPH_FILTER_HELP.format(prefix="run-", extra=""))
+            .add_argument("--run", default="", metavar="REGEX", help=GRAPH_FILTER_HELP.format(prefix="run-", extra=""))
             .add_argument(
-                "--analysis", default="", metavar="REGEX", help=_GRAPH_FILTER_HELP.format(prefix="ana-", extra="")
+                "--analysis", default="", metavar="REGEX", help=GRAPH_FILTER_HELP.format(prefix="ana-", extra="")
             )
-            .add_argument("--scan-choices", default="", metavar="FILE", help=_SCAN_CHOICES_HELP)
+            .add_argument("--scan-choices", default="", metavar="FILE", help=SCAN_CHOICES_HELP)
             .add_required_argument("--path_sk_with_hull", "Contains the sub-path where to get the skeleton with hull.")
             .add_optional_argument("--sk_qc_path", "The path to the QC file if it exists.", default="")
             .add_flag(
@@ -578,33 +558,14 @@ class RunCorticalTiles(ScriptBuilder):
         --scan-choices narrows a non-BIDS run (the folders --path_to_graph matches are then listed, and the rest of the
         run is a map run). None for the legacy --path_to_graph route. One WARNING per unlabelled listing found by graph
         discovery. A --scan-choices file that cannot be read raises ScanChoicesFileError, a ValueError."""
-        args = self.args
-        choices = read_scan_choices(args.scan_choices) if args.scan_choices and not args.bids else {}
-        narrows = not args.bids and bool(args.session or choices)
-        if args.path_to_graph is not None and not narrows:
-            return None
-        if args.path_to_graph is None:
-            select = FileIndexStageIndexer("").select_graphs
-        else:
-            select = functools.partial(glob_graph_items, path_to_graph=args.path_to_graph)
-        listing = list_subject_graphs(
-            input_abs,
-            args.graph_label,
-            select,
-            bids=args.bids,
-            filters=graph_filters(args.session, args.run, args.analysis),
-            choices=choices,
-        )
-        if args.path_to_graph is None:
-            log_unlabelled(listing)
-        args.path_to_graph = None
-        return listing
+        return list_run_graphs(input_abs, self.args, glob_graph_items)
 
     def _prepare_graphs(self, input_abs: str) -> tuple[GraphListing | None, int | None]:
         """The graph listing (None with --path_to_graph) and the status that stops the run before any crop command.
 
         A graph outside any subject folder, a --session, --run or --analysis value that is no valid regular
-        expression, or a subject folder with several labelling sets and no --graph_label, stops it with status 2
+        expression, a wrong --scan-choices acquisition cell, or a subject folder with several labelling sets and no held
+        --graph_label, stops it with status 2
         after one ERROR record.
         """
         try:

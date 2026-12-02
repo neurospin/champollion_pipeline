@@ -102,6 +102,7 @@ from champollion_pipeline.run_cancel import raise_if_cancelled, run_cancellable
 from champollion_pipeline.run_masks import RegionMasksError, RunMasks, parse_given_region_masks, resolve_run_masks
 from champollion_pipeline.run_status import ProgressPoll, RunStatusFile, stage_state
 from champollion_pipeline.scan_choice import choose_scans
+from champollion_pipeline.scan_choice_graphs import choose_graphs
 from champollion_pipeline.streaming import StreamingSettings
 from champollion_pipeline.utils.cortical_tiles_config import compute_versioned_crops_dir as compute_versioned_crops_dir
 from champollion_pipeline.utils.input_kind import InputKind
@@ -772,6 +773,7 @@ class ChampollionPipeline(ScriptBuilder):
             return _print_plan(config, args, is_map_dropped)
         config, _kind, accepted = _resolve_batch_config(config, args, is_map_dropped)
         choose_scans(config)
+        choose_graphs(config)
         write_replay_config(config)
         with _silence_stage4_mismatch(bool(accepted)):
             orchestrator = PipelineOrchestrator(config)

@@ -60,14 +60,15 @@ class DatasetConfig:
     region_masks: list[str] = field(default_factory=list)
     skel_seed: int | None = None  # None: the skel_seed in <derivatives>/pipeline_loop_2mm.json
     labelling_session: str = ""  # "": run_cortical_tiles picks the session per subject
-    # "": no --graph_label; else the labelling set that graph discovery lists in preference
-    graph_label: str = ""
+    # []: no --graph_label; else labels (the text after the last underscore of a graph folder name) in priority order:
+    # each subject folder of several labelling sets keeps the first one it holds
+    graph_label: list[str] = field(default_factory=list)
     # "": no filter; else a regex matched at the start of the ses-, run- or ana- folder name (select_graphs filters)
     session: str = ""
     run: str = ""
     analysis: str = ""
-    # "": no file; else a TSV (participant_id, acquisition): outside BIDS mode stage 2 keeps, per named subject folder,
-    # that acquisition alone
+    # "": no file; else a TSV (participant_id, acquisition, graph_label, graph_folder): stage 2 keeps, per named subject
+    # folder, that acquisition (outside BIDS mode), that labelling set and those graph folders alone
     scan_choices: str = ""
     # []: no default; else acquisition folder names in priority order: outside BIDS mode each undecided classic subject
     # folder takes the first one --session keeps there (--scan-choices lines first)
@@ -235,6 +236,8 @@ class ConfigLoader:
             if key in dataset_dict:
                 dataset_dict.pop(key)
                 logger.warning("Ignoring removed config key dataset.%s: %s", key, hint)
+        if isinstance(dataset_dict.get("graph_label"), str):  # an older config: one label, "" for none
+            dataset_dict["graph_label"] = [dataset_dict["graph_label"]] if dataset_dict["graph_label"] else []
         dataset_config = DatasetConfig(**dataset_dict)
 
         # Create pipeline config
