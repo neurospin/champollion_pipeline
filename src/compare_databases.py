@@ -20,12 +20,14 @@ Usage
       --output /tmp/db_comparison.csv
 
 Without --path_to_graph_a / --path_to_graph_b, each campaign's graphs come from
-graph discovery of --labeled_subjects_dir: the graphs whose labelling set is
---label_a (campaign A) or --label_b (campaign B), one per subject and side.
+graph discovery of --labeled_subjects_dir: the graphs whose folder name ends
+with _<label>, the label being the text after the last underscore, as in stage 2
+(base2018_manual -> manual), for --label_a (campaign A) or --label_b
+(campaign B), one per subject and side.
 
     pixi run compare-databases \\
       --labeled_subjects_dir /path/to/morphologist/subjects \\
-      --label_a base2018_manual --label_b deepcnn_session_auto \\
+      --label_a manual --label_b auto \\
       --output /tmp/db_comparison.csv
 """
 
@@ -68,15 +70,17 @@ class CompareDatabases(ScriptBuilder):
             .add_optional_argument(
                 "--path_to_graph_a",
                 "Relative sub-path for campaign A (e.g. t1mri/t1/default_analysis/folds/3.3/base2018_manual). "
-                "Without it, campaign A's graphs come from graph discovery of --labeled_subjects_dir, "
-                "labelling set = --label_a.",
+                "Without it, campaign A's graphs come from graph discovery of --labeled_subjects_dir: "
+                "the graphs whose folder name has --label_a as the text after its last underscore "
+                "(e.g. base2018_manual -> manual).",
                 default=None,
             )
             .add_optional_argument(
                 "--path_to_graph_b",
                 "Relative sub-path for campaign B (e.g. t1mri/t1/default_analysis/folds/3.3/base2018b_manual). "
-                "Without it, campaign B's graphs come from graph discovery of --labeled_subjects_dir, "
-                "labelling set = --label_b.",
+                "Without it, campaign B's graphs come from graph discovery of --labeled_subjects_dir: "
+                "the graphs whose folder name has --label_b as the text after its last underscore "
+                "(e.g. base2018_manual -> manual).",
                 default=None,
             )
             .add_optional_argument("--label_a", "Name for campaign A.", default="A")

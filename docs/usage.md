@@ -793,8 +793,10 @@ databases` and its wrapper `pixi run compare-databases`) find the graphs below `
 graph discovery as stage 2, whatever the folder names: the subject of a graph is found as described in
 [Subject ids and graphs](#subject-ids-and-graphs). In these tools:
 
-- A graph's labelling set is the full name of the folder holding it, when that name has text after its last underscore
-  (`base2018_manual`, `default_session_auto`). A graph in any other folder (`folds/3.1`) is unlabelled.
+- A graph's label is the text after the last underscore of the name of the folder holding it, as in stage 2
+  (`base2018_manual` -> `manual`, `default_session_auto` -> `auto`). The graphs of one label make one labelling set
+  (`sul-0_auto` and `deepcnn_session_auto` are both `auto`). A graph in a folder whose name has no underscore, or
+  nothing after its last one (`folds/3.1`), is unlabelled.
 - A graph's side is the letter of its `hemi-L` or `hemi-R` entity, else the first letter of its file name when that
   letter is `L` or `R`.
 
@@ -813,14 +815,13 @@ graph discovery as stage 2, whatever the folder names: the subject of a graph is
 `compare.py databases` and `compare_databases.py`:
 
 - `--path_to_graph_a` and `--path_to_graph_b` are optional. Without `--path_to_graph_a`, campaign A's graphs are the
-  discovered graphs whose labelling set is `--label_a`; without `--path_to_graph_b`, campaign B's graphs are those of
-  `--label_b`. The label is then the full graph folder name, for example `--label_a base2018_manual --label_b
-  deepcnn_session_auto`.
-- One graph is read per subject and side. When several graphs of the labelling set match, the first in natural path
-  order is read and a WARNING names the subject and that graph. A subject with no graph of the labelling set on a
-  side gets a WARNING.
-- A label with no discovered graph logs one ERROR naming the label, the folder and every labelling set found, and the
-  run exits with status 2 before any graph is read.
+  discovered graphs whose label is `--label_a`; without `--path_to_graph_b`, campaign B's graphs are those of
+  `--label_b`. The label is then the text after the last underscore of the graph folder name, for example `--label_a
+  manual --label_b auto`; a full folder name such as `base2018_manual` matches no graph.
+- One graph is read per subject and side. When several graphs of the label match, the first in natural path order is
+  read and a WARNING names the subject and that graph. A subject with no graph of the label on a side gets a WARNING.
+- A label with no discovered graph logs one ERROR naming the label, the folder and every label found, and the run
+  exits with status 2 before any graph is read.
 - A given sub-path keeps its previous behaviour; one campaign can use a sub-path and the other graph discovery.
 
 ### Morphologist QC file

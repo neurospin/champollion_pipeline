@@ -175,8 +175,9 @@ class Compare(ScriptBuilder):
             default=None,
             help=(
                 "Relative sub-path for campaign A (e.g. t1mri/t1/default_analysis/folds/3.3/base2018_manual). "
-                "Without it, campaign A's graphs come from graph discovery of --labeled_subjects_dir, "
-                "labelling set = --label_a."
+                "Without it, campaign A's graphs come from graph discovery of --labeled_subjects_dir: "
+                "the graphs whose folder name has --label_a as the text after its last underscore "
+                "(e.g. base2018_manual -> manual)."
             ),
         )
         db_p.add_argument(
@@ -184,7 +185,8 @@ class Compare(ScriptBuilder):
             default=None,
             help=(
                 "Relative sub-path for campaign B. Without it, campaign B's graphs come from graph discovery of "
-                "--labeled_subjects_dir, labelling set = --label_b."
+                "--labeled_subjects_dir: the graphs whose folder name has --label_b as the text after its last "
+                "underscore (e.g. base2018_manual -> manual)."
             ),
         )
         db_p.add_argument("--label_a", default="A", help="Name for campaign A.")
@@ -558,8 +560,8 @@ class Compare(ScriptBuilder):
         """Graph discovery choice of each campaign without sub-path (None for a sub-path campaign).
 
         Discovery of --labeled_subjects_dir runs once, and only when a sub-path is missing. A campaign label with no
-        discovered graph logs one ERROR naming the label, the folder and every labelling set found; any such ERROR
-        returns None, before any graph is read.
+        discovered graph logs one ERROR naming the label, the folder and every label found (stage 2's folder label);
+        any such ERROR returns None, before any graph is read.
         """
         campaigns = (
             (self.args.path_to_graph_a, self.args.label_a),
