@@ -17,6 +17,7 @@ import them; no module here runs on its own. Several modules use the standard li
 | `graph_item.py` | The item of graph discovery (a relative path plus its attributes) and the error for a graph outside any subject folder. |
 | `input_kind.py` | Reads one input path as T1 files, Morphologist outputs, neither or both, and finds the subjects folder. |
 | `lib.py` | The derivatives folder name, the Morphologist labelling sessions searched, and `find_dataset_folder`. |
+| `morphologist_qc.py` | Reads the morphologist-cli Morphologist QC file `qc/qc.tsv` of the stage 2 input: which row matches a scan, and whether it marks the scan as failed. |
 | `nifti_check.py` | Header-level QC of one raw NIfTI input file, standard library only. |
 | `pipeline_commit.py` | The commit of the running code, for the `pipeline_commit` key of `provenance.json`. |
 | `qc_report.py` | The shared QC report format: writes and reads the per-subject and per-run QC TSV files. |
