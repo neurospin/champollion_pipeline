@@ -786,6 +786,55 @@ Graph discovery keeps one graph per subject and side:
   parser.
 - Stage 2 hands cortical_tiles a `--graphs` map with the graphs found per subject, unless `--path_to_graph` is given.
 
+### Graph discovery in generate_masks and the compare tools
+
+`generate_masks.py` (`pixi run generate-masks`) and the `databases` mode of the compare tools (`python src/compare.py
+databases` and its wrapper `pixi run compare-databases`) find the graphs below `--labeled_subjects_dir` by the same
+graph discovery as stage 2, whatever the folder names: the subject of a graph is found as described in
+[Subject ids and graphs](#subject-ids-and-graphs). In these tools:
+
+- A graph's labelling set is the full name of the folder holding it, when that name has text after its last underscore
+  (`base2018_manual`, `default_session_auto`). A graph in any other folder (`folds/3.1`) is unlabelled.
+- A graph's side is the letter of its `hemi-L` or `hemi-R` entity, else the first letter of its file name when that
+  letter is `L` or `R`.
+
+`generate_masks.py`:
+
+- `--path_to_graph_supervised` is optional. Without it, each subject's graphs come from graph discovery of
+  `--labeled_subjects_dir`.
+- Unlabelled graphs are left out. A subject with no labelled graph of a side gets one WARNING and adds nothing to the
+  masks of that side.
+- Several labelled graphs of one subject and side stop the run with an error that names each of them.
+- Given, `--path_to_graph_supervised` overrides graph discovery: each subject's graph is read from
+  `<subject>/<path_to_graph_supervised>/<side><subject>*.arg`, as before.
+- Without `--path_to_graph_supervised`, the default (unbuffered) mode reads the graphs as `--buffered` does, with one
+  worker.
+
+`compare.py databases` and `compare_databases.py`:
+
+- `--path_to_graph_a` and `--path_to_graph_b` are optional. Without `--path_to_graph_a`, campaign A's graphs are the
+  discovered graphs whose labelling set is `--label_a`; without `--path_to_graph_b`, campaign B's graphs are those of
+  `--label_b`. The label is then the full graph folder name, for example `--label_a base2018_manual --label_b
+  deepcnn_session_auto`.
+- One graph is read per subject and side. When several graphs of the labelling set match, the first in natural path
+  order is read and a WARNING names the subject and that graph. A subject with no graph of the labelling set on a
+  side gets a WARNING.
+- A label with no discovered graph logs one ERROR naming the label, the folder and every labelling set found, and the
+  run exits with status 2 before any graph is read.
+- A given sub-path keeps its previous behaviour; one campaign can use a sub-path and the other graph discovery.
+
+### Morphologist QC file
+
+When the stage 2 input holds `qc/qc.tsv` (written by morphologist-cli), stage 2 reads it before any crop. The file is tab-separated and needs the columns `participant_id`, `bids` and `morpho_qc`; other columns are ignored.
+
+- A row matches a scan when its `participant_id` is the subject folder name and the `ses-`, `acq-` and `run-` entities of its `bids` cell equal those of the scan (an entity absent on both sides counts as equal; `ana-` and `sul-` are not compared).
+- When a matching row has a `sul-` entity (a labelled row), the matching rows without one are disregarded: the `sul-` row wins.
+- A matching row with `morpho_qc` equal to `Bad` (compared as written) marks the scan as failed; any other value passes it.
+- A subject folder with a failed scan stops at the input QC: it is left out of stage 2 and listed in `input_qc.tsv` with `qc` 0 and the reason `morphologist_failed`. The run reports a partial run (exit status 3).
+- A subject folder that the file does not name gets one WARNING and is kept.
+- A file that cannot be read as UTF-8 text, or that lacks a required column, logs one ERROR; every row of `input_qc.tsv` then gets qc 0 and the reason `invalid_morphologist_qc_file`.
+- With no `qc/qc.tsv`, nothing changes.
+
 ### Skeleton names
 
 Stage 2's skeleton check and the pre-check of `main.py` accept two names for the skeleton of each hemisphere `S` (`L` or `R`):

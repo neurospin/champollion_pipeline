@@ -114,6 +114,8 @@ repository's root; OUTPUT is the dataset root (the second positional argument, o
 | `--idx-region-evaluation` | `IDX_REGION_EVALUATION` | none | Config file field, read by no stage and not by champollion-train; kept so existing YAML files load |
 | `--short-name` | `SHORT_NAME` | `eval` | Config file field, read by no stage and not by champollion-train; kept so existing YAML files load |
 
+Scans and Morphologist QC (stage 2; details in the Scan choices section of docs/usage.md): every `sub`, `ses`, `run` and `ana` folder holding a graph is its own scan, and `--session`, `--run` and `--analysis` keep only some of them. When the input holds a `qc/qc.tsv` Morphologist QC file (columns `participant_id`, `bids`, `morpho_qc`), a scan whose row says `Bad` is a failed Morphologist run: its subject is left out of stage 2 and listed in `input_qc.tsv` with the reason `morphologist_failed`, and the run ends with exit status 3 (partial). A row with a `sul-` entity in its `bids` cell wins over the rows without one.
+
 </details>
 
 <details>
@@ -335,6 +337,8 @@ Installing the package provides these entry points, declared in
 | `champollion-pipeline` | `cli.py` | Pipeline — run the enabled stages in order, with one option per config field |
 
 `generate_masks.py` also ships in the package but declares no console script.
+
+Graph discovery outside the stages (details in the Graph discovery in generate_masks and the compare tools section of docs/usage.md): without `--path_to_graph_supervised`, `generate_masks.py` reads each subject's labelled graphs found by graph discovery of `--labeled_subjects_dir`, whatever the folder names, leaves unlabelled graphs out, and stops with an error naming each graph when one subject and side has several labelled graphs. Without `--path_to_graph_a` or `--path_to_graph_b`, `pixi run compare-databases` (and `src/compare.py databases`) reads the campaign's graphs from graph discovery, keeping the graphs whose folder name is `--label_a` or `--label_b`, one per subject and side.
 
 ### Training notes (`champollion-train`)
 
