@@ -65,6 +65,7 @@ from champollion_pipeline.file_indexer import ScanId, SubjectEligibilityChecker
 from champollion_pipeline.streaming import stages
 from champollion_pipeline.streaming.settings import StreamingSettings
 from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER
+from tests.streaming_fixtures import make_dataset, make_scan_settings
 
 WORKER_MODULE = "champollion_pipeline.streaming.worker"
 OUTPUT_LEVEL = 25
@@ -144,26 +145,11 @@ class _Context:
 
 
 def _settings(tmp_path: Path) -> StreamingSettings:
-    subjects = tmp_path / "subjects"
-    for scan in (CLASSIC_SCAN, BIDS_SCAN):
-        (subjects / scan.path_prefix).mkdir(parents=True)
-    return StreamingSettings(
-        subjects_dir=str(subjects),
-        output_dir=str(tmp_path / "out"),
-        log_dir=str(tmp_path / "logs"),
-        n_workers=2,
-    )
+    return make_scan_settings(tmp_path, (CLASSIC_SCAN, BIDS_SCAN))
 
 
 def _dataset(tmp_path: Path) -> DatasetConfig:
-    morphologist = tmp_path / "morphologist"
-    morphologist.mkdir()
-    return DatasetConfig(
-        name="synthetic",
-        morphologist_graphs=str(morphologist),
-        cortical_tiles_output=str(tmp_path / "derivatives"),
-        masks_version=MASKS_VERSION,
-    )
+    return make_dataset(tmp_path, masks_version=MASKS_VERSION)
 
 
 def _raw_scan(tmp_path: Path) -> str:

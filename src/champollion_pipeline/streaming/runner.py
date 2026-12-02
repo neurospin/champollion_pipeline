@@ -4,7 +4,7 @@ Scans of ``settings.subjects_dir`` (graphs layout) run through ``run_scan_worker
 dataset config is generated once, from the first OK or SKIPPED scan's crops root (a dry run generates no dataset
 config), then one ``run_consumer`` call embeds scans while the workers still run. When the workers drain,
 ``producers_done`` is set, the consumer returns, both summaries are logged and the run is combined. Any FAILED scan
-makes the exit code 1.
+makes the exit code 1; otherwise a scan SKIPPED by the Morphologist QC file makes it 3 (partial), as in batch mode.
 """
 
 from __future__ import annotations
@@ -24,12 +24,13 @@ from champollion_pipeline.derivatives_layout import compute_models_cache_dir
 from champollion_pipeline.file_indexer import ScanId, SubjectEligibilityChecker
 from champollion_pipeline.models.cache import ensure_models_cache_dir
 from champollion_pipeline.models.fetch import fetch_model_set
+from champollion_pipeline.utils.morphologist_qc import REASON_MORPHOLOGIST_FAILED
 
 from .combine import run_combine
 from .consumer import CONSUMER_LOG_NAME, ConsumerResult, ConsumerStatus, run_consumer
 from .dataset_config import ensure_dataset_config
 from .settings import StreamingSettings
-from .stages import compute_scan_tiles_dir, find_scan_crops_root
+from .stages import PARTIAL_CODE, compute_scan_tiles_dir, find_scan_crops_root
 from .worker import WORKER_LOG_NAME, WorkerResult, WorkerStatus, run_scan_worker
 
 logger = logging.getLogger(__name__)
@@ -63,6 +64,7 @@ class _ProducerState:
     results: dict[ScanId, WorkerResult] = dataclasses.field(default_factory=dict)
     crops_root: str | None = None
     failed: bool = False
+    partial: bool = False
 
     def __post_init__(self) -> None:
         self.pending = sorted(self.scans)
@@ -172,9 +174,16 @@ def _record_done(state: _ProducerState, future: Future) -> None:
     state.results[scan] = result
     if result.status is WorkerStatus.FAILED:
         state.failed = True
-    elif state.crops_root is None:
+    elif _is_morphologist_qc_skip(result):
+        state.partial = True
+    if result.status is not WorkerStatus.FAILED and state.crops_root is None:
         tiles = compute_scan_tiles_dir(state.dataset.cortical_tiles_output, scan)
         state.crops_root = find_scan_crops_root(tiles, state.dataset.masks_version)
+
+
+def _is_morphologist_qc_skip(result: WorkerResult) -> bool:
+    """True for a scan SKIPPED because the Morphologist QC file marks it as failed."""
+    return result.status is WorkerStatus.SKIPPED and result.reason == REASON_MORPHOLOGIST_FAILED
 
 
 def _expire(state: _ProducerState) -> None:
@@ -309,7 +318,14 @@ def _consume_and_combine(state: _ProducerState, pool: ProcessPoolExecutor, model
         state.failed = True
     if not _combine(settings, dataset):
         return 1
-    return 1 if state.failed else 0
+    return _compute_exit_code(state)
+
+
+def _compute_exit_code(state: _ProducerState) -> int:
+    """1 when any scan FAILED, else 3 (partial) when a scan was SKIPPED by the Morphologist QC, else 0."""
+    if state.failed:
+        return 1
+    return PARTIAL_CODE if state.partial else 0
 
 
 def _run_streaming(state: _ProducerState, models_path: str) -> int:

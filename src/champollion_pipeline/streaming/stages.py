@@ -20,6 +20,11 @@ from champollion_pipeline.generate_morphologist_graphs import GenerateMorphologi
 from champollion_pipeline.run_cortical_tiles import INPUT_QC_FILENAME, RunCorticalTiles
 from champollion_pipeline.run_cortical_tiles_inputs import CROP_STATUS_PARTIAL, REASON_EXCLUDED_BY_SK_QC
 from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER
+from champollion_pipeline.utils.morphologist_qc import (
+    MORPHOLOGIST_QC_RELPATH,
+    REASON_MORPHOLOGIST_FAILED,
+    has_morphologist_failure,
+)
 from champollion_pipeline.utils.qc_report import read_qc_tsv
 
 from .settings import StreamingSettings
@@ -32,6 +37,12 @@ PARTIAL_CODE = CROP_STATUS_PARTIAL
 
 class ScanExcludedBySkQc(RuntimeError):
     """cortical_tiles refused a scan only because its subject has qc 0 in the cohort QC file (--sk_qc_path)."""
+
+
+class ScanFailedByMorphologistQc(RuntimeError):
+    """cortical_tiles refused a scan because the Morphologist QC file qc/qc.tsv marks it as failed."""
+
+    reason = REASON_MORPHOLOGIST_FAILED  # the worker copies it into WorkerResult.reason
 
 
 class Scan(Protocol):
@@ -122,20 +133,43 @@ def _report_partial_result(p: str, skip_dir: str, code: int) -> None:
         raise ValueError(f"cortical_tiles malformed skip list for scan {p}: {'; '.join(malformed)}")
 
 
-def _is_excluded_by_sk_qc_only(tiles_dir: str) -> bool:
-    """True when the scan's input_qc.tsv has a qc 0 record and every qc 0 record's only reason is excluded_by_sk_qc."""
+def _fetch_rejected_records(tiles_dir: str) -> list[dict[str, object]]:
+    """The qc 0 records of the scan's input_qc.tsv, in file order; [] when it is absent or unreadable."""
     try:
         records = read_qc_tsv(os.path.join(tiles_dir, DERIVATIVES_FOLDER, INPUT_QC_FILENAME))
     except (OSError, ValueError):
-        return False
-    reasons = [record["reason"] for record in records if record["qc"] == 0]
-    return bool(reasons) and all(reason == REASON_EXCLUDED_BY_SK_QC for reason in reasons)
+        return []
+    return [record for record in records if record["qc"] == 0]
+
+
+def _is_failed_by_morphologist_qc(tiles_dir: str) -> bool:
+    """True when the scan's input_qc.tsv has a qc 0 record and every qc 0 record's reason holds morphologist_failed."""
+    records = _fetch_rejected_records(tiles_dir)
+    return bool(records) and all(has_morphologist_failure(record) for record in records)
+
+
+def _link_dataset_morphologist_qc(subjects_dir: str, input_dir: str) -> None:
+    """Link <subjects_dir>/qc/qc.tsv, whatever entry stands there, as <input_dir>/qc/qc.tsv; nothing when absent."""
+    source = os.path.join(subjects_dir, MORPHOLOGIST_QC_RELPATH)
+    if not os.path.lexists(source):
+        return
+    link = os.path.join(input_dir, MORPHOLOGIST_QC_RELPATH)
+    os.makedirs(os.path.dirname(link), exist_ok=True)
+    os.symlink(os.path.abspath(source), link)
+
+
+def _is_excluded_by_sk_qc_only(tiles_dir: str) -> bool:
+    """True when the scan's input_qc.tsv has a qc 0 record and every qc 0 record's only reason is excluded_by_sk_qc."""
+    records = _fetch_rejected_records(tiles_dir)
+    return bool(records) and all(record["reason"] == REASON_EXCLUDED_BY_SK_QC for record in records)
 
 
 def run_cortical_tiles_for_scan(scan: Scan, settings: StreamingSettings, dataset: DatasetConfig) -> None:
     """Run cortical_tiles on one scan; code 3 is a partial result, any other non-zero code raises RuntimeError.
 
-    A scan excluded only by the cohort QC file raises ScanExcludedBySkQc, a RuntimeError the worker turns into SKIPPED.
+    The single-scan input carries a link to the dataset's qc/qc.tsv when one exists. A scan excluded only by the cohort
+    QC file raises ScanExcludedBySkQc, a scan failed by the Morphologist QC file raises ScanFailedByMorphologistQc:
+    RuntimeErrors the worker turns into SKIPPED.
     """
     p = scan.path_prefix
     scan_input = os.path.join(settings.subjects_dir, p)
@@ -144,6 +178,7 @@ def run_cortical_tiles_for_scan(scan: Scan, settings: StreamingSettings, dataset
     out = compute_scan_tiles_dir(dataset.cortical_tiles_output, scan)
     os.makedirs(out, exist_ok=True)
     with make_single_scan_dir(settings.subjects_dir, p) as input_dir:
+        _link_dataset_morphologist_qc(settings.subjects_dir, input_dir)
         logger.trace(f"cortical_tiles: scan {p}")
         script = RunCorticalTiles()
         script.parse_args(_cortical_tiles_argv(input_dir, out, settings, dataset))
@@ -151,6 +186,11 @@ def run_cortical_tiles_for_scan(scan: Scan, settings: StreamingSettings, dataset
     if code not in (0, PARTIAL_CODE):
         if _is_excluded_by_sk_qc_only(out):
             raise ScanExcludedBySkQc(f"cortical_tiles scan {p} excluded by the cohort QC file (return code {code})")
+        if _is_failed_by_morphologist_qc(out):
+            raise ScanFailedByMorphologistQc(
+                f"cortical_tiles scan {p} failed by the Morphologist QC file: "
+                f"{REASON_MORPHOLOGIST_FAILED} (return code {code})"
+            )
         raise RuntimeError(f"cortical_tiles failed for scan {p} with return code {code}")
     crops = find_scan_crops_root(out, dataset.masks_version)
     if crops is None:
