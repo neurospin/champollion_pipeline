@@ -14,6 +14,7 @@ import tempfile
 from collections.abc import Callable
 from os.path import abspath, isdir, join
 
+from champollion_pipeline.file_indexer.scan_id import scan_key
 from champollion_pipeline.generate_labelling_qc import (
     REASON_NO_SESSION_DIR,
     discover_graph_folder,
@@ -62,6 +63,22 @@ def list_side_volumes(volumes_dir: str, filename: str, side: str = "F") -> dict[
     return volumes
 
 
+def make_scan_path_filter(volume_id: str, bids: bool) -> Callable[[str], bool] | None:
+    """Predicate keeping the graph paths of one BIDS scan, or None outside BIDS mode.
+
+    The predicate takes a graph path, POSIX, relative to the subject folder of ``volume_id`` (the path graph
+    discovery returns) and keeps it when its scan key is ``volume_id``, so each scan reads its own graphs.
+    """
+    if not bids:
+        return None
+    subject = volume_id.partition("_")[0]
+
+    def is_scan_path(rel: str) -> bool:
+        return scan_key(subject, rel, True) == volume_id
+
+    return is_scan_path
+
+
 def call_whole_brain_step(name: str, step: Callable[..., None], **kwargs: object) -> bool:
     """Call ``step``; a raise gives one ERROR record with its traceback and False, a return True."""
     try:
@@ -99,22 +116,35 @@ def fetch_labelling_qc_row(
 
     ``*`` must match exactly one folder: with BIDS names, the one folder of the subject part of
     the id whose session_key is the fused id. None or several gives qc 0 no_session_dir. Without path_to_graph
-    the graph folder is the one graph discovery finds below the subject folder.
+    the graph folder is the one graph discovery finds below the subject folder, among the graphs of the fused id's
+    own scan in BIDS mode (make_scan_path_filter).
     """
     folder = subject.partition("_")[0] if bids else subject
     if path_to_graph is None:
-        return {**fetch_subject_row(morpho_dir, folder, None, candidates, False), "participant_id": subject}
-    resolve = resolve_bids_graph_paths if bids else resolve_graph_paths
-    graph_paths = resolve(morpho_dir, path_to_graph, subject)
-    if len(graph_paths) == 1:
-        return {**fetch_subject_row(morpho_dir, folder, graph_paths[0], candidates, False), "participant_id": subject}
-    return {
-        "participant_id": subject,
-        "qc": "0",
-        "labelled_L": "False",
-        "labelled_R": "False",
-        "reason": REASON_NO_SESSION_DIR,
-    }
+        path_filter = make_scan_path_filter(subject, bids)
+        row = fetch_subject_row(morpho_dir, folder, None, candidates, False, path_filter=path_filter)
+        result = {**row, "participant_id": subject}
+    else:
+        resolve = resolve_bids_graph_paths if bids else resolve_graph_paths
+        graph_paths = resolve(morpho_dir, path_to_graph, subject)
+        if len(graph_paths) == 1:
+            row = fetch_subject_row(morpho_dir, folder, graph_paths[0], candidates, False)
+            result = {**row, "participant_id": subject}
+        else:
+            result = {
+                "participant_id": subject,
+                "qc": "0",
+                "labelled_L": "False",
+                "labelled_R": "False",
+                "reason": REASON_NO_SESSION_DIR,
+            }
+    assert result["participant_id"] == subject, (
+        'stage2_whole_brain_scans.fetch_labelling_qc_row post: result["participant_id"] == subject'
+    )
+    assert result["qc"] in ["0", "1"], (
+        'stage2_whole_brain_scans.fetch_labelling_qc_row post: result["qc"] in ["0", "1"]'
+    )
+    return result
 
 
 def exclusion_warning(excluded: dict[str, list[str]], path_to_graph: str | None, candidates: tuple[str, ...]) -> str:
@@ -161,9 +191,12 @@ def write_labelling_qc(
 
 
 def _discover_graph_paths(input_abs: str, subject: str, bids: bool) -> list[str]:
-    """The graph folder graph discovery finds below the subject folder of ``subject``, relative to it ([] when none)."""
+    """The graph folder graph discovery finds below the subject folder of ``subject``, relative to it ([] when none).
+
+    In BIDS mode only the graphs of the scan ``subject`` names count (make_scan_path_filter).
+    """
     folder = subject.partition("_")[0] if bids else subject
-    graph_dir = discover_graph_folder(join(input_abs, folder))[0]
+    graph_dir = discover_graph_folder(join(input_abs, folder), path_filter=make_scan_path_filter(subject, bids))[0]
     return [os.path.relpath(graph_dir, join(input_abs, folder))] if graph_dir else []
 
 

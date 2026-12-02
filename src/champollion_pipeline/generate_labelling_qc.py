@@ -15,6 +15,7 @@ import os
 import os.path
 import posixpath
 from collections import Counter
+from collections.abc import Callable
 from datetime import datetime
 
 from champollion_utils.script_builder import ScriptBuilder
@@ -64,17 +65,22 @@ def fetch_subject_names(subjects_dir: str) -> list:
     return list_morphologist_subjects(subjects_dir)
 
 
-def discover_graph_folder(subject_dir: str) -> tuple[str | None, dict[str, set[str]]]:
+def discover_graph_folder(
+    subject_dir: str, path_filter: Callable[[str], bool] | None = None
+) -> tuple[str | None, dict[str, set[str]]]:
     """Return the graph folder of a subject found by graph discovery, and the sides each labelling set holds there.
 
     The folder is the one holding the first labelled graph in natural path order, else the first graph; the sides
     map labelling-set name to the hemispheres ("L", "R") graphs exist for in that folder. (None, {}) when the
     subject has no graph. First graph folder only, for now: a data selector will replace it in a later version.
+    ``path_filter`` given: only the graphs whose path (relative to subject_dir) it accepts count; None keeps all.
 
     Raises:
         LooseGraphError: a graph sits directly in subject_dir and its name does not start with sub-.
     """
     items = FileIndexStageIndexer("").discover_graphs(subject_dir)
+    if path_filter is not None:
+        items = [item for item in items if path_filter(item.path)]
     if not items:
         return None, {}
 
@@ -152,17 +158,24 @@ def find_session(graph_dir: str, sessions: tuple[str, ...]) -> str | None:
     return None
 
 
-def fetch_subject_row(
-    subjects_dir: str, subject: str, path_to_graph: str | None, sessions: tuple[str, ...], is_bids: bool
+def fetch_subject_row(  # noqa: PLR0913 - path_filter keyword-only, the five positional inputs kept
+    subjects_dir: str,
+    subject: str,
+    path_to_graph: str | None,
+    sessions: tuple[str, ...],
+    is_bids: bool,
+    *,
+    path_filter: Callable[[str], bool] | None = None,
 ) -> dict:
     """Build one TSV row for a subject; all dict values are strings.
 
-    path_to_graph None: the graph folder and the labelled hemispheres come from graph discovery.
+    path_to_graph None: the graph folder and the labelled hemispheres come from graph discovery, restricted by
+    path_filter when given (ignored with a path_to_graph).
     """
     subject_dir = os.path.join(subjects_dir, subject)
     discovered_sides = None
     if path_to_graph is None:
-        graph_dir, discovered_sides = discover_graph_folder(subject_dir)
+        graph_dir, discovered_sides = discover_graph_folder(subject_dir, path_filter=path_filter)
     else:
         graph_dir = find_graph_dir(subject_dir, path_to_graph, is_bids)
 
