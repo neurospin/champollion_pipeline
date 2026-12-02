@@ -127,7 +127,8 @@ class TestInputQcReport:
         assert run.qc_path.is_file()
         assert run.qc_path.read_text().splitlines()[0].split("\t") == ["participant_id", "qc", "reason"]
 
-    def test_bids_rows_hold_the_subject_folder_name(self, temp_dir):
+    def test_bids_rows_hold_the_scan_key(self, temp_dir):
+        """BIDS rows are per scan (REQ-ARGDISC-BDRABCZUK-EF50F692D32A): sub-01/ses-1 gives sub-01_ses-1."""
         run = _run_stage(
             temp_dir,
             {"sub-01": "LR"},
@@ -135,7 +136,7 @@ class TestInputQcReport:
             layout=("*/t1mri/default_analysis/folds/3.1", "ses-1/t1mri/default_analysis/folds/3.1"),
         )
 
-        assert list(run.rows()) == ["sub-01"]
+        assert list(run.rows()) == ["sub-01_ses-1"]
 
 
 class TestGraphPresence:

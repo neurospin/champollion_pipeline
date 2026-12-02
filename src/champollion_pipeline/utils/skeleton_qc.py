@@ -87,12 +87,22 @@ def has_nonzero_voxel(path: str, read_volume: Callable[[str], object]) -> bool:
     return bool(volume.np.any())
 
 
-def compute_skeleton_reasons(subject_dir: str, folders: list[str], read_volume: Callable[[str], object]) -> list[str]:
-    """Input QC reasons of a subject's skeletons, L before R, at most one per side."""
+def compute_skeleton_reasons(
+    subject_dir: str,
+    folders: list[str],
+    read_volume: Callable[[str], object],
+    is_kept: Callable[[str], bool] | None = None,
+) -> list[str]:
+    """Input QC reasons of a subject's skeletons, L before R, at most one per side.
+
+    ``is_kept``, when given, keeps only the files (absolute paths) it accepts: a BIDS scan row reads its own skeletons.
+    """
     reasons = []
     for side in SKELETON_SIDES:
         files = list_skeleton_files(subject_dir, folders, side)
         files += [path for path in list_subject_skeleton_files(subject_dir, side) if path not in files]
+        if is_kept is not None:
+            files = [path for path in files if is_kept(path)]
         if not files:
             reasons.append(f"{REASON_MISSING_SKELETON_STEM}{side}")
         elif not any(has_nonzero_voxel(path, read_volume) for path in files):
@@ -106,12 +116,20 @@ def has_skeleton_reason(row: Mapping[str, object]) -> bool:
     return any(reason.startswith(stems) for reason in str(row["reason"]).split(REASON_SEPARATOR))
 
 
-def save_crop_qc(derivatives_dir: str, rows: list[dict[str, object]]) -> str:
-    """Write crop_qc.tsv with the qc 1 ``rows`` when one row holds a skeleton reason; return its path, else ""."""
-    if not any(has_skeleton_reason(row) for row in rows):
+def save_crop_qc(
+    derivatives_dir: str,
+    rows: list[dict[str, object]],
+    kept_rows: list[dict[str, object]] | None = None,
+    is_forced: bool = False,
+) -> str:
+    """Write crop_qc.tsv when one row holds a skeleton reason or ``is_forced``; return its path, else "".
+
+    The file holds ``kept_rows`` when given (the BIDS subject folder rows), else the qc 1 ``rows``.
+    """
+    if not is_forced and not any(has_skeleton_reason(row) for row in rows):
         return ""
     path = join(derivatives_dir, CROP_QC_FILENAME)
-    write_qc_tsv(path, [row for row in rows if row["qc"] == 1])
+    write_qc_tsv(path, kept_rows if kept_rows is not None else [row for row in rows if row["qc"] == 1])
     return path
 
 
