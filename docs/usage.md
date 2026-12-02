@@ -137,7 +137,7 @@ A sequential run cancelled by a signal received while its stages run exits with 
 | `130` | SIGINT (Ctrl+C) | Run cancelled by SIGINT, sequential mode only |
 | `143` | SIGTERM (`kill <pid>`, a batch GUI or ssh cancel) | Run cancelled by SIGTERM, sequential mode only |
 
-Streaming mode exits with status 0 or 1 only.
+Streaming mode exits with status 0, 1 or 3. It exits with status 3 when the Morphologist QC skips at least one acquisition and no scan failed; status 1 still wins when any scan failed.
 
 ## Stage 1 — Generate Morphologist Graphs
 
@@ -942,7 +942,9 @@ Resume. Rerunning the same command picks up where the last run stopped:
 - the embedding of a scan is skipped when each region's `full_embeddings.csv` already holds a row for it.
 
 Exit code. The run exits with code 1 when at least one scan ends FAILED (worker or consumer), when the inputs are
-refused, or when the combine fails; it exits with code 0 when no scan ends FAILED and the combine succeeds.
+refused, or when the combine fails. Otherwise it exits with code 3 when the Morphologist QC skips at least one
+acquisition (qc 0, reason `morphologist_failed`), and with code 0 when no scan ends FAILED or skipped and the combine
+succeeds.
 
 Models. The resident engine embeds each model of the models path, as in stage 4, and writes one output per model id (`full_embeddings.csv` in `<region>/<model id>/` for a region holding two or more models, else in `<region>/`); the combine step then writes one combined folder per model id.
 

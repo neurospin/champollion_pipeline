@@ -60,6 +60,7 @@ from champollion_pipeline.streaming import stages
 from champollion_pipeline.streaming.settings import StreamingSettings
 from champollion_pipeline.utils.lib import CORTICAL_TILES_VERSION, DERIVATIVES_FOLDER
 from champollion_pipeline.utils.qc_report import write_qc_tsv
+from tests.streaming_fixtures import make_dataset, make_settings
 
 STAGES_MODULE = "champollion_pipeline.streaming.stages"
 PATH_TO_GRAPH = "t1mri/default_acquisition/default_analysis/folds/3.3/base"
@@ -127,22 +128,13 @@ def subjects_dir(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def settings(tmp_path: Path, subjects_dir: Path) -> StreamingSettings:
-    return StreamingSettings(
-        subjects_dir=str(subjects_dir),
-        output_dir=str(tmp_path / "out"),
-        log_dir=str(tmp_path / "logs"),
-        n_workers=2,
-    )
+    return make_settings(tmp_path, subjects_dir)
 
 
 @pytest.fixture
 def dataset(tmp_path: Path) -> DatasetConfig:
-    morphologist = tmp_path / "morphologist"
-    morphologist.mkdir()
-    return DatasetConfig(
-        name="synthetic",
-        morphologist_graphs=str(morphologist),
-        cortical_tiles_output=str(tmp_path / "derivatives"),
+    return make_dataset(
+        tmp_path,
         path_to_graph=PATH_TO_GRAPH,
         path_sk_with_hull=PATH_SK_WITH_HULL,
         masks_version="synthetic_masks",
