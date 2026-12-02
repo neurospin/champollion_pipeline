@@ -6,6 +6,8 @@ file gives an ERROR and qc 0 with invalid_morphologist_qc_file on every row; a M
 and ends with status 3, like a skeleton reason.
 
 - REQ-ARGDISC-BDRABCZUK-21A99467F680: in BIDS mode a morphologist_failed reason makes crop_qc.tsv.
+- REQ-ARGDISC-BDRABCZUK-D0EB51DD87E3: the crop step drops that scan and keeps its passing sibling (scan rows of
+  TASK-ARGDISC-BDRABCZUK-2360E6CCB5C3, which supersede the subject folder rows of REQ-ARGDISC-BDRABCZUK-130C389843AF).
 - REQ-PRECHECK-BDRABCZUK-A65F4DDD9AD5: outside BIDS mode, so does a morphologist_failed reason (follows F350FB5591BD).
 - REQ-ARGDISC-BDRABCZUK-1A4E8DDF0C14: a morphologist_failed reason ends the run with status 3.
 - REQ-ARGDISC-BDRABCZUK-FB5A80EA2E1E: no qc/qc.tsv, no morphologist_failed reason.
@@ -37,6 +39,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from cortical_tiles.brainvisa.utils.crop_subjects import qc_removed_subjects
 
 from champollion_pipeline.run_cortical_tiles import RunCorticalTiles
 from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER
@@ -47,6 +50,7 @@ from tests.stage2_layout import (  # noqa: F401 - _stub_whole_brain_functions is
     add_graphs,
 )
 from tests.test_run_cortical_tiles_graph_discovery import CropRun, _output, _parsed, _run
+from tests.test_run_cortical_tiles_input_qc_scans import _cortical_tiles_key
 from tests.test_run_cortical_tiles_scans import _add_scan, _key
 
 pytestmark = pytest.mark.unit  # noqa: V107
@@ -179,15 +183,23 @@ def test_bids_morphologist_failed_scan_makes_crop_qc(tmp_path: Path) -> None:
     assert (_derivatives(script) / "crop_qc.tsv").is_file()
 
 
-def test_bids_crop_qc_keeps_the_subject_of_a_passing_sibling_scan(tmp_path: Path) -> None:
-    """REQ-ARGDISC-BDRABCZUK-21A99467F680 with REQ-ARGDISC-BDRABCZUK-130C389843AF: sub-01 keeps its passing first
-    scan, sub-02 loses its only scan, sub-03 passes."""
-    input_dir = _bids_input(tmp_path, {"sub-01": (SCAN_1, SCAN_2), "sub-02": (SCAN_1,), "sub-03": (SCAN_1,)})
+def test_bids_crop_qc_keeps_the_passing_sibling_scan(tmp_path: Path) -> None:
+    """REQ-ARGDISC-BDRABCZUK-21A99467F680 with REQ-ARGDISC-BDRABCZUK-D0EB51DD87E3: the second scan of sub-01 and the
+    only scan of sub-02 failed Morphologist; the QC filter of cortical_tiles generate_crops, given the run's
+    crop_qc.tsv, removes those two scans and keeps the passing first scan of sub-01 and the scan of sub-03."""
+    scans = {"sub-01": (SCAN_1, SCAN_2), "sub-02": (SCAN_1,), "sub-03": (SCAN_1,)}
+    input_dir = _bids_input(tmp_path, scans)
     script = _bids_script(tmp_path, input_dir)
 
     _run_with_failed_rows(script, {_key(input_dir, "sub-01", *SCAN_2), _key(input_dir, "sub-02", *SCAN_1)})
 
-    assert _crop_qc_rows(script) == [("sub-01", 1), ("sub-03", 1)]
+    keys = {
+        (subject, scan): _cortical_tiles_key(input_dir, subject, scan) for subject in scans for scan in scans[subject]
+    }
+    crop_qc = _derivatives(script) / "crop_qc.tsv"
+    assert crop_qc.is_file(), f"{crop_qc} was not written"
+    removed = qc_removed_subjects(str(crop_qc), sorted(keys.values()))
+    assert removed == {keys["sub-01", SCAN_2], keys["sub-02", SCAN_1]}, removed
 
 
 def test_bids_morphologist_failed_ends_partial(tmp_path: Path) -> None:

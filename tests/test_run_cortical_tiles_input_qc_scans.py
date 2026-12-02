@@ -16,17 +16,21 @@ row applying to that scan only and winning over the subject row (Q3).
 - REQ-ARGDISC-BDRABCZUK-97DB00061CD3: no matching row gives not_in_sk_qc_file.
 - REQ-ARGDISC-BDRABCZUK-5E3FD373EC15: a matching qc 1 lets a scan passing the other checks pass.
 - REQ-ARGDISC-BDRABCZUK-31CAAA8E05E3: a file id naming a subject folder or a scan gets no no_subject_folder row.
-- REQ-ARGDISC-BDRABCZUK-4EEAA0EAF370: the QC file the crop step gets keeps the subject folder of each passing scan
-  (cortical_tiles filters subject folder names through select_good_qc).
 - REQ-NTUI-BDRABCZUK-A115D2C2450E: a file id naming no subject folder and no scan gets a no_subject_folder row.
 
 User answer of 2026-12-02 12:00: a --sk_qc_path file holding a scan-id row makes stage 2 write its own crop_qc.tsv,
-keyed by subject (a subject is kept when one of its scans passes), and hand that file to cortical_tiles.
+and hand that file to cortical_tiles.
 
 - REQ-ARGDISC-BDRABCZUK-B5C63137420B: in BIDS mode a skeleton reason makes crop_qc.tsv.
 - REQ-ARGDISC-BDRABCZUK-34319098B888: in BIDS mode a scan-id --sk_qc_path row makes crop_qc.tsv.
 - REQ-ARGDISC-BDRABCZUK-C1A43F5C6EA5: in BIDS mode neither trigger makes no crop_qc.tsv.
-- REQ-ARGDISC-BDRABCZUK-130C389843AF: the BIDS crop_qc.tsv rows are the subject folders holding a passing scan, qc 1.
+
+User answer of 2026-12-02 15:10 (TASK-ARGDISC-BDRABCZUK-2360E6CCB5C3): crop_qc.tsv holds one row per scan, keyed by the
+cortical_tiles scan key; this supersedes the subject folder rows of REQ-ARGDISC-BDRABCZUK-4EEAA0EAF370 and
+REQ-ARGDISC-BDRABCZUK-130C389843AF.
+
+- REQ-ARGDISC-BDRABCZUK-890D30E22C3C: the BIDS crop_qc.tsv rows are the scans, the cortical_tiles scan key as
+  participant_id (more cases in test_run_cortical_tiles_crop_qc_scan_rows).
 
 Synthetic trees of names only (morphologist-bids layout); the crop subprocess is mocked and aims.read is stubbed, so no
 data is read.
@@ -37,12 +41,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from cortical_tiles.brainvisa.utils.skip_list import session_key
 
 from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER
 from champollion_pipeline.utils.qc_report import read_qc_tsv
 from tests.stage2_skeletons import SIDES, SKELETON_VOXEL, skeleton_volume
 from tests.test_run_cortical_tiles_graph_discovery import _option_value, _output, _parsed, _run
-from tests.test_run_cortical_tiles_scans import _add_scan, _key
+from tests.test_run_cortical_tiles_scans import _add_scan, _graphs_below, _key
 
 pytestmark = pytest.mark.unit  # noqa: V107
 
@@ -134,6 +139,13 @@ def _scan_keys(subjects: Path, subject: str = "sub-01") -> list[str]:
 def _reasons(row: dict) -> list[str]:
     """The reasons of an input_qc.tsv row."""
     return [reason for reason in str(row["reason"] or "").split(";") if reason]
+
+
+def _cortical_tiles_key(subjects: Path, subject: str, scan: tuple[str, str, str]) -> str:
+    """The scan key cortical_tiles gives the graphs of one scan folder of ``subject`` in BIDS mode."""
+    keys = {session_key(subject, str(graph), True) for graph in _graphs_below(subjects, subject, *scan)}
+    assert len(keys) == 1, keys
+    return keys.pop()
 
 
 def test_bids_input_qc_has_one_row_per_scan(tmp_path: Path) -> None:
@@ -341,8 +353,9 @@ def test_sk_qc_scan_ids_get_no_no_subject_folder_row(tmp_path: Path) -> None:
     assert sorted(rows) == sorted(keys), rows
 
 
-def test_crop_qc_keeps_subject_of_passing_scan(tmp_path: Path) -> None:
-    """NO_SKELETON_SUBJECT fails a skeleton check, so crop_qc.tsv is made: it still gives sub-01 qc 1."""
+def test_crop_qc_keeps_passing_scans_of_subject(tmp_path: Path) -> None:
+    """REQ-ARGDISC-BDRABCZUK-890D30E22C3C: NO_SKELETON_SUBJECT fails a skeleton check, so crop_qc.tsv is made; the QC
+    file the crop command gets gives each passing scan of sub-01, keyed by its cortical_tiles scan key, qc 1."""
     subjects = _two_scan_subject(tmp_path)
     _add_bids_scan(subjects, NO_SKELETON_SUBJECT, SCAN_1, skeletons="none")
     output_dir = _output(tmp_path)
@@ -351,7 +364,8 @@ def test_crop_qc_keeps_subject_of_passing_scan(tmp_path: Path) -> None:
     qc_file = _option_value(run.commands[0], SK_QC_OPTION)
     assert qc_file is not None, run.commands[0]
     kept = {str(row["participant_id"]): row["qc"] for row in read_qc_tsv(qc_file)}
-    assert kept.get("sub-01") == 1, kept
+    passing = [_cortical_tiles_key(subjects, "sub-01", scan) for scan in (SCAN_1, SCAN_2)]
+    assert [kept.get(key) for key in passing] == [1, 1], kept
 
 
 def _crop_qc_path(output_dir: Path) -> Path:
@@ -359,9 +373,9 @@ def _crop_qc_path(output_dir: Path) -> Path:
     return output_dir / DERIVATIVES_FOLDER / "crop_qc.tsv"
 
 
-def _crop_qc_rows(output_dir: Path) -> list[tuple[str, int]]:
-    """The (participant_id, qc) pairs of the crop_qc.tsv below ``output_dir``, sorted."""
-    return sorted((str(row["participant_id"]), row["qc"]) for row in read_qc_tsv(_crop_qc_path(output_dir)))
+def _crop_qc_ids(output_dir: Path) -> list[str]:
+    """The participant_id cells of the crop_qc.tsv below ``output_dir``, sorted."""
+    return sorted(str(row["participant_id"]) for row in read_qc_tsv(_crop_qc_path(output_dir)))
 
 
 def test_sk_qc_unknown_scan_id_gets_no_subject_folder_row(tmp_path: Path) -> None:
@@ -420,8 +434,9 @@ def test_bids_subject_keyed_sk_qc_makes_no_crop_qc(tmp_path: Path) -> None:
     assert Path(qc_file).resolve() == sk_qc.resolve()
 
 
-def test_crop_qc_rows_are_subjects_with_a_passing_scan(tmp_path: Path) -> None:
-    """sub-01 keeps one passing scan, sub-02 none, sub-03 its only one: crop_qc.tsv gives sub-01 and sub-03 qc 1."""
+def test_crop_qc_rows_are_the_scans_on_scan_id_rows(tmp_path: Path) -> None:
+    """REQ-ARGDISC-BDRABCZUK-890D30E22C3C: a --sk_qc_path file failing the second scan of sub-01 and the only scan of
+    sub-02: crop_qc.tsv holds a row per scan of sub-01, sub-02 and sub-03, failed ones included, by scan key."""
     subjects = _two_scan_subject(tmp_path)
     _add_bids_scan(subjects, "sub-02", SCAN_1)
     _add_bids_scan(subjects, "sub-03", SCAN_1)
@@ -430,17 +445,26 @@ def test_crop_qc_rows_are_subjects_with_a_passing_scan(tmp_path: Path) -> None:
     sk_qc = _sk_qc_file(tmp_path, {"sub-01": 1, second: 0, "sub-02": 1, sub_02_scan: 0, "sub-03": 1})
     output_dir = _output(tmp_path)
     _run(_parsed(subjects, output_dir, BIDS_OPTION, SK_QC_OPTION, str(sk_qc)))
+    expected = [
+        _cortical_tiles_key(subjects, subject, scan)
+        for subject, scan in (("sub-01", SCAN_1), ("sub-01", SCAN_2), ("sub-02", SCAN_1), ("sub-03", SCAN_1))
+    ]
     assert _crop_qc_path(output_dir).is_file()
-    assert _crop_qc_rows(output_dir) == [("sub-01", 1), ("sub-03", 1)]
+    assert _crop_qc_ids(output_dir) == sorted(expected)
 
 
 def test_crop_qc_rows_on_a_skeleton_exclusion(tmp_path: Path) -> None:
-    """sub-01 with one scan lacking skeletons, NO_SKELETON_SUBJECT with its only scan lacking them: sub-01 alone."""
+    """REQ-ARGDISC-BDRABCZUK-890D30E22C3C: sub-01 with one scan lacking skeletons, NO_SKELETON_SUBJECT with its only
+    scan lacking them: crop_qc.tsv holds the three scans, each by its scan key."""
     subjects = tmp_path / "subjects"
     _add_bids_scan(subjects, "sub-01", SCAN_1)
     _add_bids_scan(subjects, "sub-01", SCAN_2, skeletons="none")
     _add_bids_scan(subjects, NO_SKELETON_SUBJECT, SCAN_1, skeletons="none")
     output_dir = _output(tmp_path)
     _run(_parsed(subjects, output_dir, BIDS_OPTION))
+    expected = [
+        _cortical_tiles_key(subjects, subject, scan)
+        for subject, scan in (("sub-01", SCAN_1), ("sub-01", SCAN_2), (NO_SKELETON_SUBJECT, SCAN_1))
+    ]
     assert _crop_qc_path(output_dir).is_file()
-    assert _crop_qc_rows(output_dir) == [("sub-01", 1)]
+    assert _crop_qc_ids(output_dir) == sorted(expected)
