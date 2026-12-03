@@ -3,7 +3,13 @@
 Script to generate graphs with morphologist from the user's raw data.
 """
 
+import contextlib
 import logging
+import os
+import stat
+import threading
+import time
+from collections.abc import Iterator, Mapping, Sequence
 from datetime import datetime
 from os import getcwd
 from os.path import basename, join
@@ -19,7 +25,8 @@ from champollion_pipeline.derivatives_layout import (
 )
 from champollion_pipeline.file_indexer.scan_id import SCAN_KEY_PARTS
 from champollion_pipeline.process_setup import init_pipeline_process
-from champollion_pipeline.utils.input_kind import T1_SUFFIXES, find_t1_files
+from champollion_pipeline.stage_progress import SubjectCounts, write_progress
+from champollion_pipeline.utils.input_kind import T1_SUFFIXES, find_t1_files, stage1_subjects_dir
 from champollion_pipeline.utils.nifti_check import check_nifti_input
 from champollion_pipeline.utils.qc_report import ACQUISITION_COLUMN, write_qc_tsv
 
@@ -29,6 +36,11 @@ NO_BIDS_SUBJECT = "no_bids_subject"
 NO_BIDS_ENTITY = "no_bids_entity"
 DEFAULT_ACQUISITION = "default_acquisition"
 T1W_ENDING = "_T1w"  # input_kind's _BIDS_T1_ENDING is private
+# Seconds between two graph searches while morphologist-cli runs.
+# Read through the module global at every wait, so it is never copied at start.
+PROGRESS_SCAN_SECONDS = 5
+GRAPH_SUBFOLDERS = ("default_analysis", "folds", "3.1")  # below t1mri/<acquisition>
+GRAPH_SIDES = ("L", "R")
 
 logger = logging.getLogger(__name__)
 
@@ -111,6 +123,103 @@ def _bids_participant_id(name: str) -> str | None:
     return f"sub-{subject[1]}"
 
 
+def _compute_graph_paths(subjects_dir: str, row: Mapping[str, object], is_bids: bool) -> tuple[str, str]:
+    """Paths of the L and R graphs of one input_qc.tsv row. No I/O.
+
+    The folder is <subjects_dir>/<participant_id>/t1mri/<acquisition>/default_analysis/folds/3.1, the acquisition
+    being the row's acquisition column under --bids, default_acquisition without it.
+    """
+    participant_id = str(row["participant_id"])
+    acquisition = str(row[ACQUISITION_COLUMN]) if is_bids else DEFAULT_ACQUISITION
+    folder = join(subjects_dir, participant_id, "t1mri", acquisition, *GRAPH_SUBFOLDERS)
+    left, right = (join(folder, f"{side}{participant_id}.arg") for side in GRAPH_SIDES)
+    return left, right
+
+
+def _compute_subject_counts(rows: Sequence[Mapping[str, object]], done: int, is_finished: bool) -> SubjectCounts:
+    """Subject counts of the input_qc.tsv rows with ``done`` kept scans done. No I/O.
+
+    total = rows, skipped = rows with qc 0; failed = kept rows not done once morphologist-cli has exited, else 0.
+    """
+    skipped = sum(1 for row in rows if row["qc"] == 0)
+    kept = sum(1 for row in rows if row["qc"] == 1)
+    failed = kept - done if is_finished else 0
+    return SubjectCounts(total=len(rows), done=done, failed=failed, skipped=skipped)
+
+
+def _has_fresh_graphs(paths: tuple[str, str], run_start: float) -> bool:
+    """True when both graphs are regular files modified at or after ``run_start``. Never raises.
+
+    A graph that cannot be read (missing included) counts as missing.
+    """
+    for path in paths:
+        try:
+            info = os.stat(path)
+        except OSError:
+            return False
+        if not stat.S_ISREG(info.st_mode) or info.st_mtime < run_start:
+            return False
+    return True
+
+
+class _SubjectProgress:
+    """Stage 1 subject progress in <subjects_dir>/progress.json (Observer of the Morphologist graph folders).
+
+    Written once after the input QC, rewritten by a daemon search thread every PROGRESS_SCAN_SECONDS only when the
+    counts change (failed 0), and written once more after morphologist-cli exits (failed = kept scans not done).
+    """
+
+    def __init__(self, subjects_dir: str, rows: Sequence[Mapping[str, object]], is_bids: bool, run_start: float):
+        self._subjects_dir = subjects_dir
+        self._rows = list(rows)
+        self._run_start = run_start
+        self._kept_graphs = [_compute_graph_paths(subjects_dir, row, is_bids) for row in self._rows if row["qc"] == 1]
+        self._last_saved: SubjectCounts | None = None
+        self._stop = threading.Event()
+
+    def _save(self, counts: SubjectCounts) -> bool:
+        """Write ``counts``; keep them as the last write only when the file was replaced."""
+        saved = write_progress(self._subjects_dir, **counts.as_dict())
+        if saved:
+            self._last_saved = counts
+        return saved
+
+    def save_start(self) -> bool:
+        """Write the counts of the input QC (done and failed 0); True when the file was written."""
+        return self._save(_compute_subject_counts(self._rows, 0, False))
+
+    def _count_done(self) -> int:
+        """Number of kept scans whose two graphs were written during this run."""
+        return sum(1 for paths in self._kept_graphs if _has_fresh_graphs(paths, self._run_start))
+
+    def _save_if_changed(self) -> None:
+        """Write the running counts only when they differ from the last write (a failed write is retried)."""
+        counts = _compute_subject_counts(self._rows, self._count_done(), False)
+        if counts != self._last_saved:
+            self._save(counts)
+
+    def _search_loop(self) -> None:
+        """Search the graphs every PROGRESS_SCAN_SECONDS (read at each wait) until stopped."""
+        while not self._stop.wait(PROGRESS_SCAN_SECONDS):
+            self._save_if_changed()
+
+    @contextlib.contextmanager
+    def searching(self) -> Iterator[None]:
+        """Search the graphs from a daemon thread while the body runs, then write the final counts.
+
+        The final write runs in ``finally``, after the thread has stopped, so it also follows a KeyboardInterrupt
+        (raised once the child has exited) and only one thread ever writes at a time.
+        """
+        thread = threading.Thread(target=self._search_loop, name="morphologist-progress", daemon=True)
+        thread.start()
+        try:
+            yield
+        finally:
+            self._stop.set()
+            thread.join()
+            self._save(_compute_subject_counts(self._rows, self._count_done(), True))
+
+
 class GenerateMorphologistGraphs(ScriptBuilder):
     """Script for generating graphs with morphologist."""
 
@@ -139,6 +248,8 @@ class GenerateMorphologistGraphs(ScriptBuilder):
                 "name text between sub-<label> and _T1w (default_acquisition when none).",
             )
         )
+        # The input_qc.tsv rows of the last input QC, read by the subject progress of run().
+        self._input_qc_rows: list[dict[str, object]] = []
 
     def _get_input_files(self):
         """Return the T1 files of the input directory, as paths relative to it."""
@@ -210,6 +321,7 @@ class GenerateMorphologistGraphs(ScriptBuilder):
     def _run_input_qc(self, input_files):
         """Check each input file, write input_qc.tsv, log each exclusion, and return the kept relative paths."""
         rows, kept = self._compute_input_qc(input_files)
+        self._input_qc_rows = rows
         qc_path = join(self.args.output, DERIVATIVES_DIRNAME, MORPHOLOGIST_DERIVATIVES_FOLDER, INPUT_QC_FILENAME)
         write_qc_tsv(qc_path, rows, extra_columns=(ACQUISITION_COLUMN,) if self.args.bids else ())
         for row in rows:
@@ -235,6 +347,7 @@ class GenerateMorphologistGraphs(ScriptBuilder):
 
     def run(self):
         """Execute the morphologist script."""
+        run_start = time.time()
         logger.trace(f"Current working directory: {getcwd()}")
 
         # Validate paths
@@ -243,6 +356,10 @@ class GenerateMorphologistGraphs(ScriptBuilder):
 
         input_files = self._get_input_files()
         kept = self._run_input_qc(input_files)
+        progress = _SubjectProgress(
+            stage1_subjects_dir(self.args.output), self._input_qc_rows, self.args.bids, run_start
+        )
+        progress.save_start()
         if not kept:
             return 1
 
@@ -274,7 +391,8 @@ class GenerateMorphologistGraphs(ScriptBuilder):
         if not self.args.enable_sulcal_recognition:
             cmd.append("pipeline_steps=sulci_labelling=False, sulcal_morphometry=False")
 
-        return self.execute_command(cmd, shell=False, cwd=self.args.input)
+        with progress.searching():
+            return self.execute_command(cmd, shell=False, cwd=self.args.input)
 
 
 def main():

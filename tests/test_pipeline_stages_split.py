@@ -13,7 +13,10 @@ REQ-CLISPLIT-BDRABCZUK-2A9646866292 (cli.py and pipeline_stages.py at most 1000 
 REQ-CLISPLIT-BDRABCZUK-38095C750F40 (importing pipeline_stages adds no toolchain module),
 REQ-CLISPLIT-BDRABCZUK-7ED02864B6B7 (build_args equals the 5911c7a class's when dataset.hf_enabled is true or
   models_path is non-empty; supersedes A6FA35DCCAA2, narrowed by TASK-MODELSRC-BDRABCZUK-EFFEE1006BFE),
-REQ-CLISPLIT-BDRABCZUK-AFFE25E4DDE2 (output_dir equals the 5911c7a class's).
+REQ-CLISPLIT-BDRABCZUK-795D691CF5B9 (output_dir equals the 5911c7a class's for every stage class other than
+  GenerateMorphologistGraphsStage; supersedes AFFE25E4DDE2, user decision 2026-12-03),
+REQ-RUNSTATUS-BDRABCZUK-3874CB78D44D (stage 1 output folder is <datasets_root>/derivatives/morphologist-6.0;
+  moved here from tests/test_morphologist_subject_progress.py, TASK-GUI-BDRABCZUK-1B4ABEEE0014).
 """
 
 import copy
@@ -25,6 +28,7 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from hypothesis import HealthCheck, given, settings
@@ -32,6 +36,7 @@ from hypothesis import strategies as st
 
 from champollion_pipeline._stage_base import PipelineStage
 from champollion_pipeline.config import DatasetConfig, PipelineConfig
+from champollion_pipeline.pipeline_stages import GenerateMorphologistGraphsStage
 from tests.test_lazy_import_checkpoint_epoch import _toolchain_modules_added_by_import
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -156,9 +161,9 @@ def _explicit_models_source(config):
     return bool(config.dataset.hf_enabled or config.models_path)
 
 
-def _assert_same_as_reference(reference, method, configs=None):
+def _assert_same_as_reference(reference, method, configs=None, skip_classes=()):
     new_module = importlib.import_module(NEW_MODULE)
-    pairs = _stage_pairs(reference, new_module)
+    pairs = [pair for pair in _stage_pairs(reference, new_module) if pair[1].__name__ not in skip_classes]
 
     @settings(max_examples=150, deadline=None, suppress_health_check=[HealthCheck.too_slow])
     @given(config=configs if configs is not None else pipeline_configs())
@@ -209,5 +214,17 @@ def test_stage_build_args_equal_reference(reference_cli):
 
 
 def test_stage_output_dir_equal_reference(reference_cli):
-    """REQ-CLISPLIT-BDRABCZUK-AFFE25E4DDE2: each moved stage class reports the output folder of its 5911c7a class."""
-    _assert_same_as_reference(reference_cli, "output_dir")
+    """REQ-CLISPLIT-BDRABCZUK-795D691CF5B9: each moved stage class other than stage 1 reports its 5911c7a output folder.
+
+    GenerateMorphologistGraphsStage is left out: its output_dir follows REQ-RUNSTATUS-BDRABCZUK-3874CB78D44D.
+    """
+    _assert_same_as_reference(reference_cli, "output_dir", skip_classes=("GenerateMorphologistGraphsStage",))
+
+
+def test_stage1_output_folder_is_morphologist_subjects_folder(tmp_path):
+    """REQ-RUNSTATUS-BDRABCZUK-3874CB78D44D: ProgressPoll and the post-stage index read stage 1's output_dir()."""
+    root = tmp_path / "datasets_root"
+    config = SimpleNamespace(dataset=SimpleNamespace(datasets_root=str(root), morphologist_graphs=""))
+    stage = GenerateMorphologistGraphsStage("generate_morphologist_graphs", config, None)
+
+    assert stage.output_dir() == str(root / "derivatives" / "morphologist-6.0")
