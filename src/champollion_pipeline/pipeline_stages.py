@@ -88,6 +88,11 @@ class GenerateMorphologistGraphsStage(PipelineStage):
     def create_script(self) -> ScriptBuilder:
         return _new_script("champollion_pipeline.generate_morphologist_graphs", "GenerateMorphologistGraphs")
 
+    def output_dir(self) -> str | None:
+        """Stage 1's Morphologist subjects folder <datasets_root>/derivatives/morphologist-6.0; None without a root."""
+        root = self.config.dataset.datasets_root
+        return stage1_subjects_dir(root) if root else None
+
 
 def _compute_path_to_graph_args(dataset: DatasetConfig) -> list[str]:
     """--path_to_graph=<value> for stage 2, none without a graph folder path (stage 2 then uses graph discovery)."""
