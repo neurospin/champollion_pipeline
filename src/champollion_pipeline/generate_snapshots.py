@@ -31,9 +31,12 @@ from champollion_pipeline.snapshot_types.input_qc import (
     has_kept_subject,
     log_warning,
 )
-from champollion_pipeline.snapshot_types.output_qc import OUTPUT_QC_FILENAME, SnapshotsOutputQC
+from champollion_pipeline.snapshot_types.output_qc import (
+    OUTPUT_QC_FILENAME,
+    SnapshotFileProgress,
+    SnapshotsOutputQC,
+)
 from champollion_pipeline.snapshot_types.sulcal import (
-    choose_hemisphere_graphs,
     discover_sulcal_graphs,
     find_first_kept_subject_graphs,
     find_sulcal_graphs,
@@ -41,6 +44,7 @@ from champollion_pipeline.snapshot_types.sulcal import (
     generate_sulcal_graph_snapshot,
     graph_path,
     list_acquisitions,
+    plan_sulcal_snapshots,
 )
 from champollion_pipeline.snapshot_types.tiles import (
     ICBM_MESH_DIR_FALLBACK,
@@ -58,11 +62,7 @@ from champollion_pipeline.snapshot_types.umap import (
 )
 from champollion_pipeline.utils.graph_item import LooseGraphError
 from champollion_pipeline.utils.input_kind import AmbiguousSubjectsFolders, resolve_subjects_dir
-from champollion_pipeline.utils.lib import (
-    LABELLING_SESSION_CANDIDATES,
-    ExplicitLabellingSession,
-    labelling_session_candidates,
-)
+from champollion_pipeline.utils.lib import LABELLING_SESSION_CANDIDATES, ExplicitLabellingSession
 from champollion_pipeline.utils.qc_report import read_qc_tsv, write_run_qc_tsv
 
 logger = logging.getLogger(__name__)
@@ -179,6 +179,9 @@ class GenerateSnapshots(ScriptBuilder):
         )
         self._output_qc = SnapshotsOutputQC()
         self._sulcal_items = None
+        self._sulcal_shots = None
+        self._umap_pairs = None
+        self._progress = SnapshotFileProgress()
 
     def default_log_path(self) -> str:
         """Run-log path of a bare --log: <output_dir>/.log/snapshots_<stamp>.log."""
@@ -196,6 +199,7 @@ class GenerateSnapshots(ScriptBuilder):
             if stop_status is not None:
                 return stop_status
         excluded, input_status = self._run_input_qc(run_sulcal, run_tiles, run_umap)
+        self._start_progress(run_sulcal, run_tiles, run_umap, excluded)
 
         size = (self.args.width, self.args.height)
         all_snapshots = []
@@ -209,6 +213,7 @@ class GenerateSnapshots(ScriptBuilder):
         if run_umap:
             all_snapshots.extend(self._run_umap(size, excluded=excluded))
 
+        self._progress.finish()
         logger.output(f"Generated {len(all_snapshots)} snapshot(s)")
 
         manifest_path = osp.join(self.args.output_dir, "snapshots_manifest.json")
@@ -336,25 +341,7 @@ class GenerateSnapshots(ScriptBuilder):
             return snapshots
 
         logger.trace("Generating sulcal graph snapshots...")
-        subject = getattr(self.args, "subject", None)
-        acquisition = getattr(self.args, "acquisition", None)
-
-        by_hemi = find_first_kept_subject_graphs(
-            morphologist_dir, subject, acquisition, excluded, items=self._sulcal_items
-        )
-
-        total = sum(len(v) for v in by_hemi.values())
-        logger.trace(f"Found {total} sulcal graph(s)")
-        sessions = labelling_session_candidates(self.args)
-        explicit = bool(getattr(self.args, "labelling_session_explicit", False))
-        acq_tag = f"_{acquisition}" if acquisition else ""
-
-        for hemi, found_items in by_hemi.items():
-            chosen = choose_hemisphere_graphs(morphologist_dir, found_items, sessions, explicit)
-            if not chosen:
-                continue
-            out = osp.join(self.args.output_dir, f"sulcal_graph{acq_tag}_{hemi}.png")
-            self._output_qc.expect(out)
+        for hemi, out, chosen in self._plan_sulcal(excluded):
             first, *left_out = chosen
             for item in left_out:
                 logger.info(
@@ -377,21 +364,55 @@ class GenerateSnapshots(ScriptBuilder):
                 logger.output(f"Sulcal snapshot {out}: subject {first.attributes['subject']}, graph {first_path}")
             except Exception as e:
                 logger.exception(f"Error processing {first_path}: {e}")
-
+            self._progress.settle([out])
         return snapshots
 
-    def _expect_tiles_files(self, out, crops_dir):
-        """Register the snapshot file of each hemisphere with a completed crop region."""
-        completed = find_completed_regions(crops_dir)
-        for hemi, regions in completed.items():
-            if regions:
-                self._output_qc.expect(compute_tiles_snapshot_path(out, hemi))
+    def _plan_sulcal(self, excluded) -> list:
+        """Plan the sulcal snapshots of the first kept subject once per run and register their files."""
+        if self._sulcal_shots is not None:
+            return self._sulcal_shots
+        morphologist_dir = self._morphologist_dir()
+        if morphologist_dir is None:
+            return []
+        subject = getattr(self.args, "subject", None)
+        acquisition = getattr(self.args, "acquisition", None)
+        by_hemi = find_first_kept_subject_graphs(
+            morphologist_dir, subject, acquisition, excluded, items=self._sulcal_items
+        )
+        logger.trace(f"Found {sum(len(v) for v in by_hemi.values())} sulcal graph(s)")
+        self._sulcal_shots = plan_sulcal_snapshots(morphologist_dir, by_hemi, self.args)
+        self._output_qc.expect_each(out for _, out, _ in self._sulcal_shots)
+        return self._sulcal_shots
 
-    def _expect_umap_files(self, out, pairs, excluded):
-        """Register the plot file of each discovered pair whose embeddings CSV holds a kept subject."""
-        for csv_path, _, _, region, hemi in pairs:
-            if has_kept_subject(csv_path, excluded):
-                self._output_qc.expect(compute_umap_snapshot_path(out, region, hemi))
+    def _start_progress(self, run_sulcal, run_tiles, run_umap, excluded) -> None:
+        """Register every expected snapshot file and count the UMAP plots left out, then write the fixed total."""
+        if run_sulcal:
+            self._plan_sulcal(excluded)
+        crops_dir = self._crops_dir() if run_tiles else None
+        if crops_dir:
+            self._expect_tiles_files(osp.join(self.args.output_dir, "tiles_masks.png"), crops_dir)
+        umap_dirs = self._umap_dirs() if run_umap else None
+        skipped_plots = 0
+        if umap_dirs:
+            self._umap_pairs = discover_umap_pairs(*umap_dirs, regions=self._umap_regions())
+            self._expect_umap_files(osp.join(self.args.output_dir, "umap.png"), self._umap_pairs, excluded)
+            skipped_plots = len(list_embedding_csvs(umap_dirs[0], self._umap_regions())) - len(self._umap_pairs)
+        self._progress.start(self.args.output_dir, self._output_qc.expected_paths(), skipped_plots)
+
+    def _expect_tiles_files(self, out, crops_dir) -> list[str]:
+        """Register and return the snapshot file of each hemisphere with a completed crop region."""
+        completed = find_completed_regions(crops_dir)
+        return self._output_qc.expect_each(
+            compute_tiles_snapshot_path(out, hemi) for hemi, regions in completed.items() if regions
+        )
+
+    def _expect_umap_files(self, out, pairs, excluded) -> list[str]:
+        """Register and return the plot file of each discovered pair whose embeddings CSV holds a kept subject."""
+        return self._output_qc.expect_each(
+            compute_umap_snapshot_path(out, region, hemi)
+            for csv_path, _, _, region, hemi in pairs
+            if has_kept_subject(csv_path, excluded)
+        )
 
     def _run_tiles(self, size):
         """Generate cortical tiles snapshots."""
@@ -401,7 +422,7 @@ class GenerateSnapshots(ScriptBuilder):
         if crops_dir:
             logger.trace("Generating cortical tiles snapshots...")
             out = osp.join(self.args.output_dir, "tiles_masks.png")
-            self._expect_tiles_files(out, crops_dir)
+            paths = self._expect_tiles_files(out, crops_dir)
             try:
                 snaps = generate_tiles_snapshot(
                     crops_dir,
@@ -415,6 +436,7 @@ class GenerateSnapshots(ScriptBuilder):
                 logger.error(f"Anatomist not available for tiles snapshot: {e}")
             except Exception as e:
                 logger.exception(f"Error generating tiles snapshot: {e}")
+            self._progress.settle(paths)
         elif self.args.cortical_tiles_dir:
             logger.warning(f"Cortical tiles directory not found: {self.args.cortical_tiles_dir}")
         return snapshots
@@ -444,8 +466,11 @@ class GenerateSnapshots(ScriptBuilder):
 
         logger.trace("Generating UMAP scatter plots...")
         out = osp.join(self.args.output_dir, "umap.png")
-        pairs = discover_umap_pairs(self.args.embeddings_dir, self.args.reference_data_dir, regions=regions)
-        self._expect_umap_files(out, pairs, excluded)
+        pairs = self._umap_pairs
+        if pairs is None:
+            pairs = discover_umap_pairs(self.args.embeddings_dir, self.args.reference_data_dir, regions=regions)
+        paths = self._expect_umap_files(out, pairs, excluded)
+        self._progress.skip_plots()
         try:
             snaps = generate_umap_snapshot(
                 self.args.embeddings_dir,
@@ -455,10 +480,12 @@ class GenerateSnapshots(ScriptBuilder):
                 regions=regions,
                 exclude_ids=excluded,
                 pairs=pairs,
+                on_plot=lambda path: self._progress.settle([path]),
             )
             snapshots.extend(snaps)
         except Exception as e:
             logger.exception(f"Error generating UMAP snapshot: {e}")
+        self._progress.settle(paths)
         return snapshots
 
 

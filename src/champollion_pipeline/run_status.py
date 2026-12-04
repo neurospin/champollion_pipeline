@@ -12,13 +12,13 @@ Inputs:
     PipelineOrchestrator and ChampollionPipeline (cli.py): the outputs_path folder, the enabled stages in run order,
     each stage boundary and the exit status of the process.
     <stage output folder>/progress.json: the counts the running stage reports (stage_progress.py): subjects, or model
-    folds for generate_embeddings (STAGE_UNITS).
+    folds for generate_embeddings and snapshot files for generate_snapshots (STAGE_UNITS).
 
 Outputs:
     <outputs_path>/run_status.json: one JSON object (schema_version, argv, host, pid, started_at, ended_at,
     heartbeat_at, exit_status, state, stages [{name, state, started_at, ended_at, exit_code, <unit>?}]), <unit> being
-    subjects (folds for generate_embeddings, STAGE_UNITS) = {total, done, failed, skipped, updated_at} in the row of a
-    stage that reported counts. The run-level state
+    subjects (folds for generate_embeddings, snapshots for generate_snapshots, STAGE_UNITS) = {total, done, failed,
+    skipped, updated_at} in the row of a stage that reported counts. The run-level state
     is running until the run ends, then completed (exit status 0), partial (3), failed (any other exit status) or
     cancelled (SIGTERM or SIGINT, run_cancel.py); sequential and streaming runs alike. Times are local ISO 8601
     date-times with their UTC offset, in milliseconds. When the file cannot be written, one warning names its path and
@@ -66,9 +66,11 @@ PARTIAL_EXIT_STATUS = 3
 # Progress units: the key of a row's unit object.
 SUBJECTS = "subjects"
 FOLDS = "folds"
+SNAPSHOTS = "snapshots"
 # Named set: the stages whose progress unit is not SUBJECTS, with their unit. generate_embeddings runs one evaluate.py
-# call per model fold (TASK-GUI-BDRABCZUK-3420834C67DB).
-STAGE_UNITS: dict[str, str] = {"generate_embeddings": FOLDS}
+# call per model fold (TASK-GUI-BDRABCZUK-3420834C67DB); generate_snapshots counts snapshot files, one per plot
+# (TASK-GUI-BDRABCZUK-862560C4AE24).
+STAGE_UNITS: dict[str, str] = {"generate_embeddings": FOLDS, "generate_snapshots": SNAPSHOTS}
 
 _TERMINAL_STATES = frozenset((COMPLETED, PARTIAL, FAILED))
 
@@ -222,9 +224,9 @@ class RunStatusFile:
             self._write()
 
     def stage_counts(self, name: str, *, total: int, done: int, failed: int, skipped: int) -> bool:
-        """Set the unit object (progress_unit(name): subjects, or folds for generate_embeddings; counts and updated_at)
-        of the stage's row and write the file; counts equal to the row's current ones, or the run already ended:
-        nothing written, False. A name with no row: ValueError."""
+        """Set the unit object (progress_unit(name): subjects, folds for generate_embeddings, snapshots for
+        generate_snapshots; counts and updated_at) of the stage's row and write the file; counts equal to the row's
+        current ones, or the run already ended: nothing written, False. A name with no row: ValueError."""
         counts = {"total": total, "done": done, "failed": failed, "skipped": skipped}
         unit = progress_unit(name)
         with self._lock:

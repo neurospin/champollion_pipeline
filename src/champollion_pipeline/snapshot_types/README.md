@@ -14,10 +14,10 @@ after it. `generate_snapshots` drives the whole stage and imports every module h
 | `__init__.py` | Package marker. |
 | `brainvisa_imports.py` | Guarded BrainVISA imports (Anatomist, cortical_tiles config, PyAIMS) and `require`, the one patch point for tests. |
 | `input_qc.py` | Input QC of stage 6: per-subject checks of the snapshot inputs, written to `input_qc.tsv`, and warnings for region-level gaps. |
-| `output_qc.py` | Output QC of stage 6: the snapshot files a run expects, checked on the disk for `output_qc.tsv`. |
-| `sulcal.py` | Sulcal graph snapshots: finds the subjects, their graphs and white meshes, and renders them with Anatomist. |
+| `output_qc.py` | Output QC of stage 6: the snapshot files a run expects, checked on the disk for `output_qc.tsv`, and their live counts (total, done, failed, skipped UMAP plots) written to `progress.json` (`SnapshotFileProgress`). |
+| `sulcal.py` | Sulcal graph snapshots: finds the subjects, their graphs and white meshes, plans one snapshot file per hemisphere (`plan_sulcal_snapshots`), and renders them with Anatomist. |
 | `tiles.py` | Cortical tiles snapshots: finds the completed regions and renders their region graphs with Anatomist. |
-| `umap.py` | UMAP snapshots: finds the embedding CSV files and their UMAP references, and draws the scatter plots with matplotlib. |
+| `umap.py` | UMAP snapshots: finds the embedding CSV files and their UMAP references, and draws the scatter plots with matplotlib (an `on_plot` callback after each plot). |
 
 ## Entry points
 
@@ -26,6 +26,8 @@ after it. `generate_snapshots` drives the whole stage and imports every module h
 - `sulcal.generate_sulcal_graph_snapshot`, `tiles.generate_tiles_snapshot` and `umap.generate_umap_snapshot`:
   render one snapshot of each type.
 - `input_qc.SnapshotsInputQC` and `output_qc.SnapshotsOutputQC`: the input and output QC of a run.
+- `output_qc.SnapshotFileProgress`: the snapshot file counts of a run in `progress.json`, total fixed before the
+  first render.
 
 ## See also
 

@@ -57,13 +57,15 @@ class _NullIndexer:
         """Nothing."""
 
 
-class _EmbeddingsStage:
-    """The generate_embeddings stage as the orchestrator sees it, running the real per-model loop over fake models."""
+class _OrchestratorStage:
+    """A stage as the orchestrator sees it, with no input checks, no indexed folders and one output folder.
 
-    def __init__(self, script: GenerateEmbeddings, crops: Path, output: Path) -> None:
-        self.name = STAGE
-        self.script = script
-        self.crops = crops
+    Shared by the run status tests of stage 4 (here) and stage 6 (test_run_status_snapshots.py); each subclass
+    defines execute().
+    """
+
+    def __init__(self, name: str, output: Path) -> None:
+        self.name = name
         self.output = output
 
     def validate(self) -> bool:
@@ -80,6 +82,15 @@ class _EmbeddingsStage:
 
     def output_dir(self) -> str:
         return str(self.output)
+
+
+class _EmbeddingsStage(_OrchestratorStage):
+    """The generate_embeddings stage as the orchestrator sees it, running the real per-model loop over fake models."""
+
+    def __init__(self, script: GenerateEmbeddings, crops: Path, output: Path) -> None:
+        super().__init__(STAGE, output)
+        self.script = script
+        self.crops = crops
 
     def execute(self) -> StageResult:
         code = self.script._run_per_region("evaluate.py", str(self.crops), str(self.output))

@@ -5,6 +5,7 @@ import logging
 import os
 import os.path as osp
 import re
+from collections.abc import Callable
 
 import champollion_utils.logger  # noqa: F401 - installs Logger.trace/output/fail (LOG 22, OUTPUT 25, FAIL 45)
 import joblib
@@ -148,6 +149,7 @@ def generate_umap_snapshot(  # noqa: PLR0913 - snapshot API; keyword-only QC exc
     *,
     exclude_ids=frozenset(),
     pairs=None,
+    on_plot: Callable[[str], None] | None = None,
 ):
     """Generate UMAP scatter plots for embedding regions.
 
@@ -168,6 +170,9 @@ def generate_umap_snapshot(  # noqa: PLR0913 - snapshot API; keyword-only QC exc
             (subjects excluded by the stage input QC).
         pairs: Pairs already returned by ``discover_umap_pairs``; ``None``
             discovers them here.
+        on_plot: Called with each pair's plot path once its plot returns
+            (saved or left out for want of a kept subject); not called for a
+            pair whose plot raised.
 
     Returns:
         List of generated snapshot file paths.
@@ -183,9 +188,12 @@ def generate_umap_snapshot(  # noqa: PLR0913 - snapshot API; keyword-only QC exc
 
     for pair in pairs:
         region, hemi = pair[3], pair[4]
-        snap = _plot_umap_pair(pair, size, compute_umap_snapshot_path(output_path, region, hemi), exclude_ids)
+        plot_path = compute_umap_snapshot_path(output_path, region, hemi)
+        snap = _plot_umap_pair(pair, size, plot_path, exclude_ids)
         if snap:
             snapshots.append(snap)
+        if on_plot is not None:
+            on_plot(plot_path)
 
     return snapshots
 
