@@ -61,6 +61,7 @@ from champollion_pipeline.models.fetch import LocalPathStrategy as LocalPathStra
 from champollion_pipeline.models.fetch import ModelFetchStrategy as ModelFetchStrategy
 from champollion_pipeline.models.fetch import RemoteArchiveStrategy as RemoteArchiveStrategy
 from champollion_pipeline.models.fetch import fetch_model_set
+from champollion_pipeline.models.fold_progress import save_raised_fold_count
 from champollion_pipeline.models.model_run import ModelRun, ModelRunRefused, resolve_model_run
 from champollion_pipeline.models.region_crops import (
     compute_map_provenance,
@@ -79,6 +80,7 @@ from champollion_pipeline.models.version_options import (
     resolve_model_version_alias,
 )
 from champollion_pipeline.process_setup import init_pipeline_process
+from champollion_pipeline.stage_progress import write_progress
 from champollion_pipeline.utils.pipeline_commit import read_pipeline_commit
 from champollion_pipeline.utils.qc_report import log_qc_exclusions, read_qc_tsv, write_qc_tsv
 from champollion_pipeline.utils.region_masks import refuse_masks_with_region_masks
@@ -394,6 +396,9 @@ class GenerateEmbeddings(ScriptBuilder):
 
         n_models = len(models)
         logger.trace(f"Generating embeddings for {n_models} models → {output_base}")
+        counts = {"total": n_models, "done": 0, "failed": 0, "skipped": 0}
+        os.makedirs(output_base, exist_ok=True)
+        write_progress(output_base, **counts)
 
         failed_models: list[str] = []
         first_failure = 0
@@ -411,6 +416,7 @@ class GenerateEmbeddings(ScriptBuilder):
 
             if exists(saving_path) and not getattr(self.args, "overwrite", False):
                 logger.trace(f"[SKIP] {label} — already exists (--overwrite to recompute)")
+                counts = save_raised_fold_count(output_base, counts, "skipped")
                 continue
 
             with evaluation_model_dir(model_path, epoch) as eval_model_path:
@@ -445,6 +451,7 @@ class GenerateEmbeddings(ScriptBuilder):
                 first_failure = first_failure or code
                 if exists(saving_path):
                     os.remove(saving_path)
+            counts = save_raised_fold_count(output_base, counts, "done" if code == 0 else "failed")
 
         if failed_models:
             logger.fail(f"[FAILED] {len(failed_models)} region(s) failed: {', '.join(failed_models)}")
