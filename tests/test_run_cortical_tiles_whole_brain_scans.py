@@ -59,13 +59,16 @@ SCAN_PAIRS = {
 }
 # (--path_to_graph value, entity) cases: graph discovery for every entity; the wildcard matches the
 # acquisition folder only, so it reaches the ses and run pairs, not the ana pair.
-CASES = [
+DISCOVERY_CASES = [
     pytest.param(None, "ses", id="discovery-ses"),
     pytest.param(None, "run", id="discovery-run"),
     pytest.param(None, "ana", id="discovery-ana"),
+]
+WILDCARD_CASES = [
     pytest.param(WILDCARD, "ses", id="wildcard-ses"),
     pytest.param(WILDCARD, "run", id="wildcard-run"),
 ]
+CASES = DISCOVERY_CASES + WILDCARD_CASES
 # Outside BIDS mode: CLASSIC_SUBJECT holds two SENIOR-like t1mri acquisition folders, one scan each; the wildcard
 # matches the acquisition folder.
 CLASSIC = "classic"
@@ -255,16 +258,27 @@ class TestWholeBrainVolumePerScan:
 
         assert volumes == set(_keys(entity))
 
-    @pytest.mark.parametrize(("path_to_graph", "entity"), CASES)
+    @pytest.mark.parametrize(("path_to_graph", "entity"), WILDCARD_CASES)
     def test_scan_labelled_under_a_searched_session_gets_its_volume_beside_a_non_candidate_sibling(
         self, tmp_path, path_to_graph, entity
     ):
-        """The case of the Task title: today the sibling's graph folder decides, and no scan gets a volume."""
+        """The case of the Task title: today the sibling's graph folder decides, and no scan gets a volume. With
+        --path_to_graph the default session folders alone are searched (REQ-ARGDISC-BDRABCZUK-0E37D497381A)."""
         _, second = _keys(entity)
 
         volumes = self._run(tmp_path, path_to_graph, entity, ([NON_CANDIDATE], [DEEPCNN]))
 
         assert volumes == {second}
+
+    @pytest.mark.parametrize(("path_to_graph", "entity"), DISCOVERY_CASES)
+    def test_scan_labelled_under_a_non_candidate_session_gets_its_volume_without_path_to_graph(
+        self, tmp_path, path_to_graph, entity
+    ):
+        """User decision 2026-12-04 17:09 (TASK-SCANKEY-BDRABCZUK-35679D395CED, design Q2): without --path_to_graph
+        the 0_auto scan's kept auto set is read wherever it is held, so both scans get their volume."""
+        volumes = self._run(tmp_path, path_to_graph, entity, ([NON_CANDIDATE], [DEEPCNN]))
+
+        assert volumes == set(_keys(entity))
 
 
 class TestFusionPerScan:

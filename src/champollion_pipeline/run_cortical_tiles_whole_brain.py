@@ -14,11 +14,16 @@ import tempfile
 from collections.abc import Callable
 from os.path import abspath, isdir, join
 
+from champollion_pipeline.file_indexer.graph_plan import GraphPlan
 from champollion_pipeline.file_indexer.scan_id import scan_key
 from champollion_pipeline.generate_labelling_qc import (
     REASON_NO_SESSION_DIR,
+    compute_selected_plan,
     discover_graph_folder,
+    fetch_scan_row,
     fetch_subject_row,
+    find_kept_session,
+    make_scan_path_filter,
 )
 from champollion_pipeline.run_cortical_tiles_inputs import (
     CROP_STATUS_PARTIAL,
@@ -84,20 +89,6 @@ def find_scan_subject_folder(morpho_dir: str, volume_id: str, bids: bool) -> str
     return result
 
 
-def make_scan_path_filter(volume_id: str, folder: str, bids: bool) -> Callable[[str], bool]:
-    """Predicate keeping the graph paths of one scan: those whose scan key is the fused volume id.
-
-    The predicate takes a graph path, POSIX, relative to the subject folder ``folder`` (the file path graph
-    discovery returns) and keeps it when its scan key is ``volume_id``, so each scan reads its own graphs; in both
-    modes (outside BIDS mode a subject folder whose graphs lie in default_acquisition keeps them all).
-    """
-
-    def is_scan_path(rel: str) -> bool:
-        return scan_key(folder, rel, bids) == volume_id
-
-    return is_scan_path
-
-
 def resolve_scan_graph_paths(morpho_dir: str, path_to_graph: str, volume_id: str, bids: bool) -> list[str]:
     """Folders path_to_graph matches below the subject folder of a fused volume id that give that id.
 
@@ -140,34 +131,47 @@ def resolve_labelling_session(
     return None
 
 
-def fetch_labelling_qc_row(
-    morpho_dir: str, path_to_graph: str | None, subject: str, candidates: tuple[str, ...], bids: bool
+def fetch_labelling_qc_row(  # noqa: PLR0913 - plan and explicit keyword-only, the five positional inputs kept
+    morpho_dir: str,
+    path_to_graph: str | None,
+    subject: str,
+    candidates: tuple[str, ...],
+    bids: bool,
+    *,
+    plan: GraphPlan | None = None,
+    explicit: str | None = None,
 ) -> dict[str, str]:
     """labelling_qc.tsv row of a fused subject, at the graphs whole-brain ventricle removal reads.
 
     ``*`` must match exactly one folder of the subject folder of the id whose scan key is the fused id
-    (resolve_scan_graph_paths). None or several gives qc 0 no_session_dir. Without path_to_graph the graph folder
-    is the one graph discovery finds below the subject folder, among the graphs of the fused id's own scan
-    (make_scan_path_filter).
+    (resolve_scan_graph_paths). None or several gives qc 0 no_session_dir. Without path_to_graph the row comes from
+    the graphs the run's graph selection (``plan``) keeps for the fused id's scan (fetch_scan_row; ``explicit``: the
+    --labelling_session value, when given); an id the plan does not list gives qc 0 no_session_dir.
     """
-    folder = find_scan_subject_folder(morpho_dir, subject, bids)
+    no_row = {
+        "participant_id": subject,
+        "qc": "0",
+        "labelled_L": "False",
+        "labelled_R": "False",
+        "reason": REASON_NO_SESSION_DIR,
+    }
     if path_to_graph is None:
-        path_filter = make_scan_path_filter(subject, folder, bids)
-        row = fetch_subject_row(morpho_dir, folder, None, candidates, False, path_filter=path_filter)
-        result = {**row, "participant_id": subject}
+        assert plan is not None, "stage2_whole_brain_scans.fetch_labelling_qc_row pre: plan is not None"
+        if subject in plan.pools:
+            row = fetch_scan_row(
+                morpho_dir, plan.subjects[subject], subject, plan.pools[subject], explicit=explicit, bids=bids
+            )
+            result = {**row, "participant_id": subject}
+        else:
+            result = no_row
     else:
+        folder = find_scan_subject_folder(morpho_dir, subject, bids)
         graph_paths = resolve_scan_graph_paths(morpho_dir, path_to_graph, subject, bids)
         if len(graph_paths) == 1:
             row = fetch_subject_row(morpho_dir, folder, graph_paths[0], candidates, False)
             result = {**row, "participant_id": subject}
         else:
-            result = {
-                "participant_id": subject,
-                "qc": "0",
-                "labelled_L": "False",
-                "labelled_R": "False",
-                "reason": REASON_NO_SESSION_DIR,
-            }
+            result = no_row
     assert result["participant_id"] == subject, (
         'stage2_whole_brain_scans.fetch_labelling_qc_row post: result["participant_id"] == subject'
     )
@@ -201,14 +205,23 @@ def exclusion_warning(excluded: dict[str, list[str]], path_to_graph: str | None,
     )
 
 
-def write_labelling_qc(
-    args: argparse.Namespace, subjects: list[str], input_abs: str, output_abs: str, candidates: tuple[str, ...]
+def write_labelling_qc(  # noqa: PLR0913 - plan and explicit keyword-only, the five positional inputs kept
+    args: argparse.Namespace,
+    subjects: list[str],
+    input_abs: str,
+    output_abs: str,
+    candidates: tuple[str, ...],
+    *,
+    plan: GraphPlan | None = None,
+    explicit: str | None = None,
 ) -> tuple[str, list[str], bool]:
     """Write labelling_qc.tsv, one ERROR per failing subject; return its path, the subjects with qc 1 and
     whether no subject has a labelling session folder (every row no_session_dir: no ERROR is logged then,
     the caller warns once)."""
     rows = [
-        fetch_labelling_qc_row(input_abs, args.path_to_graph, subject, candidates, args.bids)
+        fetch_labelling_qc_row(
+            input_abs, args.path_to_graph, subject, candidates, args.bids, plan=plan, explicit=explicit
+        )
         for subject in sorted(subjects)
     ]
     qc_path = join(output_abs, DERIVATIVES_FOLDER, LABELLING_QC_FILENAME)
@@ -231,13 +244,33 @@ def _discover_graph_paths(input_abs: str, subject: str, bids: bool) -> list[str]
     return [os.path.relpath(graph_dir, join(input_abs, folder))] if graph_dir else []
 
 
-def group_whole_brain_subjects(
-    args: argparse.Namespace, subjects: list[str], input_abs: str, candidates: tuple[str, ...]
+def group_whole_brain_subjects(  # noqa: PLR0913 - plan and explicit keyword-only, the four positional inputs kept
+    args: argparse.Namespace,
+    subjects: list[str],
+    input_abs: str,
+    candidates: tuple[str, ...],
+    *,
+    plan: GraphPlan | None = None,
+    explicit: str | None = None,
 ) -> tuple[dict[tuple[str, str], list[str]], dict[str, list[str]]]:
-    """Group subjects by (labelling session, resolved graph path); sort the rest by exclusion reason."""
+    """Group subjects by (labelling session, resolved graph path); sort the rest by exclusion reason.
+
+    Without --path_to_graph and --labelling_session, the session of a scan is the folder of the labelling set the
+    run's graph selection (``plan``) keeps for it (find_kept_session).
+    """
     groups: dict[tuple[str, str], list[str]] = {}
     excluded: dict[str, list[str]] = {}
     for subject in subjects:
+        if args.path_to_graph is None and (plan is None or subject not in plan.pools):
+            excluded.setdefault(EXCLUDED_NO_GRAPH_FOLDER, []).append(subject)
+            continue
+        if args.path_to_graph is None and explicit is None:
+            kept = find_kept_session(plan.pools[subject])
+            if kept is None:
+                excluded.setdefault(EXCLUDED_NO_LABELLED_GRAPH, []).append(subject)
+            else:
+                groups.setdefault((kept, ""), []).append(subject)
+            continue
         if args.path_to_graph is None:
             graph_paths = _discover_graph_paths(input_abs, subject, args.bids)
         else:
@@ -254,6 +287,11 @@ def group_whole_brain_subjects(
         else:
             groups.setdefault((session, graph_paths[0] if args.path_to_graph is not None else ""), []).append(subject)
     return groups, excluded
+
+
+def _session_rank(session: str, candidates: tuple[str, ...]) -> int:
+    """Rank of a labelling session: its index among candidates, after them when it is none of them."""
+    return candidates.index(session) if session in candidates else len(candidates)
 
 
 def fuse_whole_brain(skeleton_src_dir: str, fuse: Callable[..., None]) -> bool:
@@ -283,6 +321,22 @@ def compute_fusion_failure_status(output_abs: str) -> int:
     return CROP_STATUS_PARTIAL if list_side_volumes(whole_brain_dir, WHOLE_BRAIN_OUT_FILENAME) else 1
 
 
+def compute_run_plan(args: argparse.Namespace, input_abs: str) -> GraphPlan | None:
+    """The graph plan of the run's graph selection (same --graph_label, --session, --run, --analysis, --scan-choices);
+    None with --path_to_graph."""
+    if args.path_to_graph is not None:
+        return None
+    return compute_selected_plan(
+        input_abs,
+        args.graph_label,
+        bids=args.bids,
+        session=args.session,
+        run=args.run,
+        analysis=args.analysis,
+        scan_choices=args.scan_choices,
+    )
+
+
 def remove_ventricle_whole_brain(
     args: argparse.Namespace, skeleton_src_dir: str, input_abs: str, output_abs: str, remove: Callable[..., None]
 ) -> bool:
@@ -299,14 +353,20 @@ def remove_ventricle_whole_brain(
     no whole_brain/F volume.
     """
     candidates = (args.labelling_session,) if args.labelling_session_explicit else LABELLING_SESSION_CANDIDATES
+    explicit = args.labelling_session if args.labelling_session_explicit else None
 
     fused = list_side_volumes(skeleton_src_dir, WHOLE_BRAIN_SRC_FILENAME)
     if not fused:
         logger.warning(f"No fused volume under {skeleton_src_dir}/F; whole-brain ventricle removal skipped.")
         return True
 
-    qc_path, passed, has_no_labels = write_labelling_qc(args, list(fused), input_abs, output_abs, candidates)
-    groups, excluded = group_whole_brain_subjects(args, list(fused), input_abs, candidates)
+    plan = compute_run_plan(args, input_abs)
+    qc_path, passed, has_no_labels = write_labelling_qc(
+        args, list(fused), input_abs, output_abs, candidates, plan=plan, explicit=explicit
+    )
+    groups, excluded = group_whole_brain_subjects(
+        args, list(fused), input_abs, candidates, plan=plan, explicit=explicit
+    )
     exclusions = exclusion_warning(excluded, args.path_to_graph, candidates) if excluded else ""
     if has_no_labels:
         no_labels = (
@@ -349,7 +409,7 @@ def remove_ventricle_whole_brain(
     if len(groups) == 1 and not excluded:
         is_done = call(skeleton_src_dir, *next(iter(groups)))
     else:
-        for session, graph_path in sorted(groups, key=lambda key: (candidates.index(key[0]), key[1])):
+        for session, graph_path in sorted(groups, key=lambda key: (_session_rank(key[0], candidates), *key)):
             with tempfile.TemporaryDirectory(prefix="whole_brain_") as staged:
                 os.makedirs(join(staged, "F"))
                 for subject in groups[(session, graph_path)]:
