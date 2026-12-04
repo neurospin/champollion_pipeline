@@ -21,7 +21,7 @@ import csv
 import glob
 import logging
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime
 from os.path import abspath, dirname, exists, isdir, join
@@ -100,6 +100,7 @@ from champollion_pipeline.utils.region_masks import (
     refuse_masks_with_region_masks,
 )
 from champollion_pipeline.utils.resource_copy import grants_no_write, replace_with_writable_copy
+from champollion_pipeline.utils.scan_choices import ScanChoice
 from champollion_pipeline.utils.skeleton_qc import has_skeleton_reason, save_config_skel_qc
 from champollion_pipeline.utils.transform_qc import transform_qc_rows
 
@@ -361,9 +362,12 @@ class RunCorticalTiles(ScriptBuilder):
         rows = fetch_input_qc_rows(input_abs, args.path_to_graph, sk_qc, is_refused, *options)
         return apply_morphologist_qc(rows, input_abs, args.path_to_graph, graphs, args.bids)
 
-    def compute_input_qc_rows(self) -> list[dict[str, object]]:  # noqa: V103 - used by plan_mode
+    def compute_input_qc_rows(  # noqa: V103 - used by plan_mode
+        self, choices: Mapping[str, ScanChoice] | None = None
+    ) -> list[dict[str, object]]:
         """The rows the input QC of run() would write to input_qc.tsv; [] when run() stops before it. Writes nothing:
-        no input_qc.tsv, crop_qc.tsv, graphs file or folder, no subprocess."""
+        no input_qc.tsv, crop_qc.tsv, graphs file or folder, no subprocess. choices, when not None, stand in for the
+        --scan-choices file (plan_mode's in-memory answers)."""
         if not self.validate_paths([self.args.input, self.args.output]):
             return []
         input_abs = abspath(self.args.input)
@@ -371,7 +375,7 @@ class RunCorticalTiles(ScriptBuilder):
         sk_qc_abs = abspath(self.args.sk_qc_path) if self.args.sk_qc_path else ""
         if not self._check_subject_ids(input_abs, output_abs):  # TEMPORARY (DEF-CORTILES-BDRABCZUK-9C7D2B9265BC)
             return []
-        graphs, stop_status = self._prepare_graphs(input_abs)
+        graphs, stop_status = self._prepare_graphs(input_abs, choices)
         if stop_status is not None:
             return []
         return self._fetch_input_qc_rows(input_abs, sk_qc_abs, graphs)
@@ -557,14 +561,16 @@ class RunCorticalTiles(ScriptBuilder):
             region_dirs = [join(crops_dir, region, CROP_MASK_FOLDER) for region in crop_pass.regions]
             exclude_empty_crops(region_dirs, dropped, [crop_pass.side])
 
-    def _list_graphs(self, input_abs: str) -> GraphListing | None:
+    def _list_graphs(self, input_abs: str, choices: Mapping[str, ScanChoice] | None = None) -> GraphListing | None:
         """The graph listing of the run: always without --path_to_graph; with it, only when --session or
         --scan-choices narrows a non-BIDS run (the folders --path_to_graph matches are then listed, and the rest of the
         run is a map run). None for the legacy --path_to_graph route. One WARNING per unlabelled listing found by graph
         discovery. A --scan-choices file that cannot be read raises ScanChoicesFileError, a ValueError."""
-        return list_run_graphs(input_abs, self.args, glob_graph_items)
+        return list_run_graphs(input_abs, self.args, glob_graph_items, choices=choices)
 
-    def _prepare_graphs(self, input_abs: str) -> tuple[GraphListing | None, int | None]:
+    def _prepare_graphs(
+        self, input_abs: str, choices: Mapping[str, ScanChoice] | None = None
+    ) -> tuple[GraphListing | None, int | None]:
         """The graph listing (None with --path_to_graph) and the status that stops the run before any crop command.
 
         A graph outside any subject folder, a --session, --run or --analysis value that is no valid regular
@@ -573,7 +579,7 @@ class RunCorticalTiles(ScriptBuilder):
         after one ERROR record.
         """
         try:
-            graphs = self._list_graphs(input_abs)
+            graphs = self._list_graphs(input_abs, choices)
         except ValueError as error:  # LooseGraphError included
             logger.error(str(error))
             return None, EXIT_GRAPH_LISTING

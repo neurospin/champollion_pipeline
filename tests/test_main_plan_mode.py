@@ -158,12 +158,13 @@ def _tree_state(root: Path) -> dict[str, tuple[bool, int, int]]:
     return state
 
 
-def _stage2_written_rows(main_module, monkeypatch, config, tmp_path: Path) -> list[dict]:
-    """The input_qc.tsv rows the real run_cortical_tiles writes on the stage 2 argv of the command without --plan."""
+def _stage2_written_rows(main_module, monkeypatch, config, tmp_path: Path, *args: str) -> list[dict]:
+    """The input_qc.tsv rows the real run_cortical_tiles writes on the stage 2 argv of the command without --plan
+    (``args`` added to its command line)."""
     argv: dict[str, list[str]] = {}
     _batch(monkeypatch)
     with patch(TILES_SCRIPT, fake_script(argv, STAGE2)):
-        status = _exit_status(main_module, monkeypatch, config, "--stages", STAGE2)
+        status = _exit_status(main_module, monkeypatch, config, "--stages", STAGE2, *args)
     assert status == 0, f"run without --plan: exit status {status}"
     output = tmp_path / "stage2_oracle"
     output.mkdir()
@@ -332,6 +333,24 @@ def test_plan_input_qc_rows_of_stage_2(main_module, monkeypatch, tmp_path):
     # Stage 2 keys its rows by scan (subject_acquisition), TASK-ARGDISC-BDRABCZUK-1E17A24EDF1F.
     assert {row["participant_id"] for row in expected} == {"aa01_3TV0", "aa02_3TV0", "aa03_3TV0"}, expected
     assert plan.get("input_qc") == expected
+
+
+def test_plan_rows_equal_real_run_rows_for_a_multi_acquisition_subject(main_module, monkeypatch, tmp_path):
+    """REQ-SCANKEY-BDRABCZUK-DA7B7092A372, REQ-GUI-BDRABCZUK-5F4973E0425D (DEF-SCANKEY-BDRABCZUK-F4232850EEA3): aa01
+    holds 3TV0 and 3TV1, --acquisition-default 3TV1 decides it: the plan's input_qc rows and subjects equal the rows
+    run_cortical_tiles writes for the same command without --plan (aa01_3TV1 and aa02_3TV0, keyed by the named
+    acquisition, user decision 2026-12-04 Q1).
+
+    No orchestrator guard: the oracle run needs the real orchestrator (stage 2 script mocked); the plan runs first.
+    """
+    root = _morphologist_root(tmp_path, {"aa01": ("3TV0", "3TV1"), "aa02": ("3TV0",)})
+    args = ("--stages", STAGE2, ACQUISITION_DEFAULT_OPTION, "3TV1")
+    plan = _plan(main_module, monkeypatch, _config(main_module, tmp_path, root), *args)
+    expected = _stage2_written_rows(main_module, monkeypatch, _config(main_module, tmp_path, root), tmp_path, *args[2:])
+    assert {row["participant_id"] for row in expected} == {"aa01_3TV1", "aa02_3TV0"}, expected
+    assert plan.get("input_qc") == expected
+    passing = list(dict.fromkeys(row["participant_id"] for row in expected if row["qc"] == 1))
+    assert plan.get("subjects") == passing, plan
 
 
 @pytest.mark.usefixtures("no_stage_run")

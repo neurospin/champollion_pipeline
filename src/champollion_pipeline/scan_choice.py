@@ -24,6 +24,7 @@ import os
 import re
 from collections.abc import Mapping
 from datetime import datetime
+from typing import NamedTuple
 
 from champollion_pipeline.config import DatasetConfig, PipelineConfig
 from champollion_pipeline.file_indexer.pipeline_checks import (
@@ -78,20 +79,50 @@ def choose_scans(config: PipelineConfig) -> None:  # noqa: V103 - used by main.p
     _choose_acquisitions(config, subjects_dir)
 
 
-def list_acquisition_choices(config: PipelineConfig) -> dict[str, list[str]]:  # noqa: V103 - used by plan_mode
-    """The open acquisition choices of a batch run, as choose_scans would ask or stop on them; no prompt, no write.
+class AcquisitionPlan(NamedTuple):
+    """The acquisition choices of a batch run for --plan.
 
-    {} when run_cortical_tiles is off, in BIDS mode, or when the stage 2 subjects folder is no folder; else each classic
-    subject folder holding more than one acquisition folder --session keeps, named on no --scan-choices line and given
-    no --acquisition-default name, mapped to those acquisition folder names in natural order. Raises ScanChoiceStop as
-    choose_scans does.
+    open_choices: each subject folder still undecided, mapped to its acquisition folder names (natural order).
+    choices: the lines choose_scans would write with no prompt answer; None when it would write no file.
+    """
+
+    open_choices: dict[str, list[str]]
+    choices: dict[str, ScanChoice] | None
+
+
+def plan_acquisitions(config: PipelineConfig) -> AcquisitionPlan:  # noqa: V103 - used by plan_mode
+    """choose_scans' acquisition steps for --plan: no prompt, no stdin read, no INFO record, no write.
+
+    AcquisitionPlan({}, None) when run_cortical_tiles is off, in BIDS mode, or when the stage 2 subjects folder is no
+    folder. Else open_choices: each classic subject folder holding more than one acquisition folder --session keeps,
+    named on no --scan-choices line and given no --acquisition-default name ({} with a non-empty --session); choices:
+    the lines choose_scans would write when --acquisition-default decides a subject folder, else None. An open choice
+    is listed, never asked and never a stop. Raises ScanChoiceStop as choose_scans does.
     """
     if not config.stages.get(CORTICAL_TILES_STAGE) or config.dataset.bids:
-        return {}
+        return AcquisitionPlan({}, None)
     subjects_dir = _compute_morphologist_subjects_dir(config.dataset)
     if not subjects_dir or not os.path.isdir(subjects_dir):
-        return {}
-    return _find_open_acquisitions(config.dataset, subjects_dir)[0]
+        return AcquisitionPlan({}, None)
+    open_, lines, defaulted = _find_open_acquisitions(config.dataset, subjects_dir)
+    choices = _decided_lines(lines, defaulted, {}) if defaulted else None
+    return AcquisitionPlan(_open_after_session(config.dataset, open_), choices)
+
+
+def _open_after_session(dataset: DatasetConfig, open_: dict[str, list[str]]) -> dict[str, list[str]]:
+    """{} when --session is non-empty (no prompt, no stop: stage 2 keeps every acquisition folder it matches)."""
+    return {} if dataset.session else open_
+
+
+def _decided_lines(
+    lines: Mapping[str, ScanChoice], defaulted: Mapping[str, str], answers: Mapping[str, tuple[str, ...]]
+) -> dict[str, ScanChoice]:
+    """The lines of the answers file: the given lines first, then the defaulted subject folders, then the answers."""
+    return {
+        **lines,
+        **{subject: ScanChoice(acquisitions=(name,)) for subject, name in defaulted.items()},
+        **{subject: ScanChoice(acquisitions=names) for subject, names in answers.items()},
+    }
 
 
 def _choose_acquisitions(config: PipelineConfig, subjects_dir: str) -> None:
@@ -101,15 +132,12 @@ def _choose_acquisitions(config: PipelineConfig, subjects_dir: str) -> None:
     dataset = config.dataset
     open_, lines, defaulted = _find_open_acquisitions(dataset, subjects_dir)
     _log_given("Acquisition default", defaulted)
-    if dataset.session:
-        open_ = {}
+    open_ = _open_after_session(dataset, open_)
     if open_ and not is_terminal():
         raise ScanChoiceStop(_several_acquisitions_text(open_))
     answers = _ask_open(dataset, open_) if open_ else {}
     if defaulted or answers:
-        decided = {subject: ScanChoice(acquisitions=(name,)) for subject, name in defaulted.items()}
-        decided.update({subject: ScanChoice(acquisitions=names) for subject, names in answers.items()})
-        write_answers(config, {**lines, **decided})
+        write_answers(config, _decided_lines(lines, defaulted, answers))
 
 
 def _log_given(label: str, given: dict[str, str]) -> None:
