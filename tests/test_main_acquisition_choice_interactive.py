@@ -6,15 +6,16 @@ decision 2026-11-30 15:08 ("One prompt per subject"): each subject folder left w
 gets its own prompt, listing that subject folder's acquisition folders; the answers reach stage 2 per subject folder
 (tests/test_main_acquisition_per_subject.py).
 
-- REQ-ARGDISC-BDRABCZUK-7EB49065C90A (supersedes 27E49717BCC2): a prompt per subject folder, naming it; the prompt
-  lists its acquisition folder names (REQ-ARGDISC-BDRABCZUK-DADA0ADF7D25).
+- REQ-ARGDISC-BDRABCZUK-C3F983249220 (supersedes 7EB49065C90A): with dataset.session empty, a prompt per subject
+  folder, naming it; the prompt lists its acquisition folder names (REQ-ARGDISC-BDRABCZUK-DADA0ADF7D25).
 - REQ-ARGDISC-BDRABCZUK-3CE33744E27D: in natural order (3TV2 before 3TV10).
 - REQ-ARGDISC-BDRABCZUK-5FAB0588BA2C (supersedes 098E04AE018F, user decision 2026-11-30 14:22 "Keep * for BIDS
   only"): in BIDS mode the session prompt answer * keeps the graphs of each listed ses- folder in stage 2. On a classic
-  tree * is refused (tests/test_main_acquisition_one_per_subject.py).
-- REQ-INPUTKIND-BDRABCZUK-C15C456341F1 (supersedes 572DCEBD7482): an unlisted answer stops with exit status 1 (any
+  tree * keeps each listed acquisition folder since TASK-ARGDISC-BDRABCZUK-1E17A24EDF1F
+  (REQ-ARGDISC-BDRABCZUK-E14D5B1203FD, tests/test_main_acquisition_several_per_subject.py).
+- REQ-INPUTKIND-BDRABCZUK-AA5D3C7E5BA1 (supersedes C15C456341F1): an unlisted answer stops with exit status 1 (any
   prompt; items are read without the spaces around them).
-- REQ-INPUTKIND-BDRABCZUK-DA9A2B6947F1: end of input at the prompt stops with exit status 1 (reused, any prompt).
+- REQ-INPUTKIND-BDRABCZUK-36999DA2A2A8: end of input at the prompt stops with exit status 1 (reused, any prompt).
 
 Harness: tests/main_input_autodetect_harness.py (fake terminal, mocked stage scripts). Trees: names only.
 """

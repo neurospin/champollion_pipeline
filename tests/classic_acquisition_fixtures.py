@@ -1,13 +1,13 @@
 """Names-only classic Morphologist scans held in acquisition folders other than default_acquisition.
 
-Shared by the stage 2 pre-check and input-QC tests of TASK-ARGDISC-BDRABCZUK-9B90729D19E2 (SENIOR-like visits such as
-3TV0 .. 3TV10). Empty files only, made-up subject ids.
+Shared by the stage 2 pre-check and input-QC tests of TASK-ARGDISC-BDRABCZUK-9B90729D19E2 (SENIOR-like acquisition
+folders such as 3TV0 .. 3TV10). Empty files only, made-up subject ids.
 """
 
 from pathlib import Path
 
 SUBJECTS = ("aa01", "aa02")
-VISITS = ("3TV0", "3TV1")
+NAMED_ACQUISITIONS = ("3TV0", "3TV1")
 SIDES = "LR"
 ANALYSIS = "default_analysis"
 SEGMENTATION = f"{ANALYSIS}/segmentation"

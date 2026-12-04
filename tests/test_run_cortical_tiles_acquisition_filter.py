@@ -9,15 +9,20 @@ and right graphs of one subject may come from different acquisitions. One chosen
   acquisition folder name differs from --session when an acquisition folder name equals it, or starts with no match of
   it otherwise.
 
+TASK-ARGDISC-BDRABCZUK-1E17A24EDF1F (user decision 2026-12-03 10:45): the classic graphs map is keyed by scan key,
+<subject>_<acquisition> for a graph in a named acquisition folder, else the subject folder. The expected keys are
+cortical_tiles' skip_list.session_key of the checkout, never restated here.
+
 Trees: names only (tests/classic_acquisition_fixtures.py), made-up subject ids; the crop subprocess is mocked.
 """
 
 from pathlib import Path
 
 import pytest
+from cortical_tiles.brainvisa.utils.skip_list import session_key
 
 from tests.acquisition_choice_fixtures import SESSION_OPTION
-from tests.classic_acquisition_fixtures import _add_scan
+from tests.classic_acquisition_fixtures import DISCOVERY_GRAPH_FOLDER, _add_scan
 from tests.stage2_layout import _stub_whole_brain_functions  # noqa: F401, V103 - autouse fixture
 from tests.test_run_cortical_tiles_graph_discovery import _output, _parsed, _run
 
@@ -29,6 +34,12 @@ SIDES = ("L", "R")
 def _non_bids_map(subjects: Path, tmp_path: Path, *extra_args: str) -> dict:
     """The --graphs map of a non-BIDS run of stage 2 on ``subjects``, without --path_to_graph."""
     return _run(_parsed(subjects, _output(tmp_path), *extra_args)).single_map()
+
+
+def _scan_key(subjects: Path, subject: str, acquisition: str) -> str:
+    """cortical_tiles' session key of the L graph of the classic scan <subject>/t1mri/<acquisition>."""
+    graph = subjects / subject / "t1mri" / acquisition / DISCOVERY_GRAPH_FOLDER / f"{SIDES[0]}{subject}.arg"
+    return session_key(subject, str(graph), False)
 
 
 def _acquisition_of(graph: str) -> str:
@@ -45,8 +56,9 @@ def test_session_filter_takes_both_hemispheres_from_matching_acquisition(tmp_pat
 
     graphs = _non_bids_map(subjects, tmp_path, SESSION_OPTION, "3TV1")
 
+    entry = graphs[_scan_key(subjects, "aa01", "3TV1")]
     for side in SIDES:
-        assert [_acquisition_of(graph) for graph in graphs["aa01"][side]] == ["3TV1"], graphs
+        assert [_acquisition_of(graph) for graph in entry[side]] == ["3TV1"], graphs
 
 
 def test_session_filter_leaves_out_other_acquisitions(tmp_path):
@@ -70,16 +82,17 @@ def test_session_equal_to_acquisition_leaves_out_longer_names(tmp_path):
 
     graphs = _non_bids_map(subjects, tmp_path, SESSION_OPTION, "3TV1")
 
+    entry = graphs[_scan_key(subjects, "aa01", "3TV1")]
     for side in SIDES:
-        assert [_acquisition_of(graph) for graph in graphs["aa01"][side]] == ["3TV1"], graphs
+        assert [_acquisition_of(graph) for graph in entry[side]] == ["3TV1"], graphs
 
 
 def test_session_equal_name_applies_across_subjects(tmp_path):
-    """aa01 holds 3TV1, aa02 only 3TV10: --session 3TV1 selects 3TV1 alone, so aa02 is not in the map."""
+    """aa01 holds 3TV1, aa02 only 3TV10: --session 3TV1 selects 3TV1 alone, so aa02 has no scan in the map."""
     subjects = tmp_path / "subjects"
     _add_scan(subjects, "aa01", "3TV1")
     _add_scan(subjects, "aa02", "3TV10")
 
     graphs = _non_bids_map(subjects, tmp_path, SESSION_OPTION, "3TV1")
 
-    assert sorted(graphs) == ["aa01"], graphs
+    assert sorted(graphs) == [_scan_key(subjects, "aa01", "3TV1")], graphs

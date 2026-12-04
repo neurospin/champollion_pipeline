@@ -141,14 +141,14 @@ _GRAPH_SELECTION_PREFIXES = {"session": "ses-", "run": "run-", "analysis": "ana-
 # --help entry of an option runs up to the next " --".
 _GRAPH_SELECTION_EXTRA = {
     "session": ", or outside BIDS mode the t1mri acquisition folder name of a classic subject folder "
-    "(<subject>/t1mri/<acquisition>)"
+    "(<subject>/t1mri/<acquisition>; every acquisition folder it matches is kept)"
 }
 _SCAN_CHOICES_HELP = (
     "Tab-separated file with a header line and the columns participant_id (subject folder name), acquisition (t1mri "
     "acquisition folder name, left empty for a subject folder holding no t1mri folder), graph_label (a label) and "
     "graph_folder (a graph folder relative to the subject folder, one line per folder): stage 2 keeps for each subject "
-    "folder named the graphs of that acquisition folder (outside BIDS mode), of that labelling set and of those graph "
-    "folders alone; default empty: no file"
+    "folder named the graphs of the acquisition folders on its lines (outside BIDS mode, one line per acquisition "
+    "folder), of that labelling set and of those graph folders alone; default empty: no file"
 )
 _GRAPH_LABEL_HELP = (
     "Label of a labelling set (the text after the last underscore of a graph folder name, for example auto for "

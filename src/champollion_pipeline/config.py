@@ -68,7 +68,7 @@ class DatasetConfig:
     run: str = ""
     analysis: str = ""
     # "": no file; else a TSV (participant_id, acquisition, graph_label, graph_folder): stage 2 keeps, per named subject
-    # folder, that acquisition (outside BIDS mode), that labelling set and those graph folders alone
+    # folder, the acquisitions on its lines (outside BIDS mode), that labelling set and those graph folders alone
     scan_choices: str = ""
     # []: no default; else acquisition folder names in priority order: outside BIDS mode each undecided classic subject
     # folder takes the first one --session keeps there (--scan-choices lines first)

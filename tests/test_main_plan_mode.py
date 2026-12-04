@@ -329,7 +329,8 @@ def test_plan_input_qc_rows_of_stage_2(main_module, monkeypatch, tmp_path):
         graph.unlink()
     plan = _plan(main_module, monkeypatch, _config(main_module, tmp_path, root), "--stages", STAGE2)
     expected = _stage2_written_rows(main_module, monkeypatch, _config(main_module, tmp_path, root), tmp_path)
-    assert {row["participant_id"] for row in expected} == {"aa01", "aa02", "aa03"}, expected
+    # Stage 2 keys its rows by scan (subject_acquisition), TASK-ARGDISC-BDRABCZUK-1E17A24EDF1F.
+    assert {row["participant_id"] for row in expected} == {"aa01_3TV0", "aa02_3TV0", "aa03_3TV0"}, expected
     assert plan.get("input_qc") == expected
 
 

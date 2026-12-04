@@ -2,15 +2,18 @@
 
 TASK-ARGDISC-BDRABCZUK-1975F8F58041, user decision 2026-11-30 15:08 (Q1 "One prompt per subject"): each classic subject
 folder with two or more matching acquisition folders gets its own prompt, listing that subject folder's matches, and
-different subject folders may pick different acquisitions in one run (aa01 -> 3TV11, aa02 -> 3TV10). --session filters
-first. A replayed run makes the same choice.
+different subject folders may pick different acquisitions in one run (aa01 -> 3TV11, aa02 -> 3TV10). A replayed run
+makes the same choice. The prompt comes only when dataset.session is empty: a non-empty --session keeps every
+acquisition folder it matches, with no prompt (TASK-ARGDISC-BDRABCZUK-1E17A24EDF1F, user decision 2026-12-03 09:20;
+tests/test_main_acquisition_several_per_subject.py).
 
 - REQ-ARGDISC-BDRABCZUK-90F8C788505F (stakeholder): a different acquisition folder per subject folder in one run.
-- REQ-ARGDISC-BDRABCZUK-7EB49065C90A (supersedes 27E49717BCC2, CE10FFFC565A): one acquisition prompt per subject folder
-  left with more than one acquisition folder, naming that subject folder.
-- REQ-ARGDISC-BDRABCZUK-DADA0ADF7D25: that prompt lists exactly the acquisition folders --session keeps in that folder.
-- REQ-ARGDISC-BDRABCZUK-CBA25598CBE9 (supersedes 807519FDE4EC, E2D5C6128283): the answer of a subject folder gives
-  stage 2 that acquisition folder alone for that subject folder.
+- REQ-ARGDISC-BDRABCZUK-C3F983249220 (supersedes 7EB49065C90A): with dataset.session empty, one acquisition prompt per
+  subject folder left with more than one acquisition folder, naming that subject folder.
+- REQ-ARGDISC-BDRABCZUK-DADA0ADF7D25: that prompt lists exactly the acquisition folders of that subject folder (an empty
+  dataset.session keeps each of them).
+- REQ-ARGDISC-BDRABCZUK-61B881BD65AD (supersedes CBA25598CBE9): an answer naming one acquisition folder of a subject
+  folder gives stage 2 that acquisition folder alone for that subject folder.
 - REQ-ARGDISC-BDRABCZUK-0A10F0BD69AC: the replay config gives a replayed run's stage 2 the answered acquisitions.
 
 Stage 2 is read through the real run_cortical_tiles on the argv main.py built (tests/acquisition_choice_fixtures.py).
@@ -22,7 +25,6 @@ import pytest
 
 from tests.acquisition_choice_fixtures import (
     MAIN_GRAPH_FOLDER,
-    SESSION_OPTION,
     answer_by_subject,
     classic_tree,
     graph_folders,
@@ -41,12 +43,11 @@ from tests.stage2_layout import _stub_whole_brain_functions  # noqa: F401, V103 
 
 pytestmark = pytest.mark.unit  # noqa: V107
 
-# Both subject folders hold the same two visits: one --session value cannot pick 3TV11 for aa01 and 3TV10 for aa02.
-SAME_VISITS = {"aa01": ("3TV10", "3TV11"), "aa02": ("3TV10", "3TV11")}
+# Both subject folders hold the same two acquisition folders: one --session value cannot pick 3TV11 for aa01 and 3TV10
+# for aa02.
+SAME_ACQUISITIONS = {"aa01": ("3TV10", "3TV11"), "aa02": ("3TV10", "3TV11")}
 DIFFERENT_PICKS = {"aa01": "3TV11", "aa02": "3TV10"}
-SEPARATE_VISITS = {"aa01": ("3TV0", "3TV1"), "aa02": ("3TV2", "3TV3")}
-# --session 3TV1 equals no folder name: it keeps 3TV10 and 3TV11 of aa01 and leaves 3TV2 out.
-WITH_LEFT_OUT = {"aa01": ("3TV10", "3TV11", "3TV2"), "aa02": ("3TV10", "3TV2")}
+SEPARATE_ACQUISITIONS = {"aa01": ("3TV0", "3TV1"), "aa02": ("3TV2", "3TV3")}
 ACQUISITION_DEPTH = 2  # <subject>/t1mri/<acquisition>
 
 
@@ -73,33 +74,24 @@ def test_one_prompt_per_subject_folder(main_module, monkeypatch, tmp_path):
     """aa01 and aa02 each hold two acquisition folders: two answers read, each after a prompt naming one subject."""
     terminal = _terminal(monkeypatch)
     prompts = answer_by_subject(monkeypatch, terminal, DIFFERENT_PICKS)
-    config = _config(main_module, tmp_path, classic_tree(tmp_path / "s", SAME_VISITS))
+    config = _config(main_module, tmp_path, classic_tree(tmp_path / "s", SAME_ACQUISITIONS))
     _run_stages(main_module, monkeypatch, config)
     assert terminal.stdin.reads == 2, f"{terminal.stdin.reads} answers read for two subject folders: {prompts!r}"
     for subject in DIFFERENT_PICKS:
         _prompt_naming(prompts, subject)
 
 
-@pytest.mark.parametrize(
-    ("tree", "session_args", "expected"),
-    [
-        (SEPARATE_VISITS, (), {"aa01": {"3TV0", "3TV1"}, "aa02": {"3TV2", "3TV3"}}),
-        (WITH_LEFT_OUT, (SESSION_OPTION, "3TV1"), {"aa01": {"3TV10", "3TV11"}}),
-    ],
-    ids=["no_session", "session_3TV1"],
-)
-def test_prompt_lists_that_subject_folders_kept_acquisitions(  # noqa: PLR0913 - pytest fixtures and parameters
-    main_module, monkeypatch, tmp_path, tree, session_args, expected
-):
-    """The prompt of a subject folder names its kept acquisition folders and no other acquisition folder name."""
+def test_prompt_lists_that_subject_folders_kept_acquisitions(main_module, monkeypatch, tmp_path):
+    """The prompt of a subject folder names its own acquisition folders and no other acquisition folder name."""
     terminal = _terminal(monkeypatch)
-    answers = {subject: sorted(names)[0] for subject, names in expected.items()}
+    answers = {subject: names[0] for subject, names in SEPARATE_ACQUISITIONS.items()}
     prompts = answer_by_subject(monkeypatch, terminal, answers)
     _run_stages(
-        main_module, monkeypatch, _config(main_module, tmp_path, classic_tree(tmp_path / "s", tree)), *session_args
+        main_module, monkeypatch, _config(main_module, tmp_path, classic_tree(tmp_path / "s", SEPARATE_ACQUISITIONS))
     )
-    every_name = {name for names in tree.values() for name in names}
-    for subject, kept in expected.items():
+    every_name = {name for names in SEPARATE_ACQUISITIONS.values() for name in names}
+    for subject, names in SEPARATE_ACQUISITIONS.items():
+        kept = set(names)
         prompt = _prompt_naming(prompts, subject)
         listed = {name for name in every_name if _names_folder(prompt, name)}
         assert listed == kept, f"the prompt of {subject} lists {sorted(listed)}, expected {sorted(kept)}: {prompt!r}"
@@ -114,7 +106,7 @@ def test_different_answers_per_subject_feed_stage2(main_module, monkeypatch, tmp
     """aa01 answers 3TV11 and aa02 answers 3TV10 in one run: stage 2 keeps exactly those two acquisition folders."""
     terminal = _terminal(monkeypatch)
     answer_by_subject(monkeypatch, terminal, DIFFERENT_PICKS)
-    subjects = classic_tree(tmp_path / "s", SAME_VISITS, MAIN_GRAPH_FOLDER)
+    subjects = classic_tree(tmp_path / "s", SAME_ACQUISITIONS, MAIN_GRAPH_FOLDER)
     status, argv = _run_stages(main_module, monkeypatch, _config(main_module, tmp_path, subjects))
     kept = _stage2_acquisitions(status, argv, tmp_path, subjects)
     assert kept == set(DIFFERENT_PICKS.items()), f"stage 2 keeps {sorted(kept)}"
@@ -124,7 +116,7 @@ def test_replay_gives_stage2_the_answered_acquisitions(main_module, monkeypatch,
     """The replay config of the answered run, run again without a terminal: stage 2 keeps the same two folders."""
     terminal = _terminal(monkeypatch)
     answer_by_subject(monkeypatch, terminal, DIFFERENT_PICKS)
-    subjects = classic_tree(tmp_path / "s", SAME_VISITS, MAIN_GRAPH_FOLDER)
+    subjects = classic_tree(tmp_path / "s", SAME_ACQUISITIONS, MAIN_GRAPH_FOLDER)
     config = _config(main_module, tmp_path, subjects)
     status, argv = _run_stages(main_module, monkeypatch, config)
     assert STAGE2 in argv, f"the answered run did not reach stage 2 (exit status {status})"

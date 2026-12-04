@@ -71,7 +71,8 @@ def compute_graph_plan(  # noqa: PLR0913 - keyword-only run options beside the t
     labels: the --graph_label values in priority order; choices: subject folder name -> its --scan-choices line.
     Steps: acquisition cells checked; in BIDS mode with filters, a subject folder holding no t1mri folder keeps the
     graphs ``select(input_abs, filters)`` returns; outside BIDS mode, with --session or a line naming an acquisition,
-    a classic subject folder keeps the graphs of the acquisition folders kept_acquisitions keeps (its line's alone);
+    a classic subject folder keeps the graphs of the acquisition folders kept_acquisitions keeps (the acquisition
+    folders on its lines alone, when it has lines naming some);
     labels counted; kept label chosen; graph_folder lines narrow; graphs grouped by scan_key and side.
 
     Raises:
@@ -232,7 +233,7 @@ def _acquisition_narrowed(
 ) -> dict[str, Sided]:
     """``groups`` with each classic subject folder narrowed to its kept acquisition folders, when --session or a line
     naming an acquisition narrows; else unchanged."""
-    if not session and not any(choice.acquisition for choice in choices.values()):
+    if not session and not any(choice.acquisitions for choice in choices.values()):
         return groups
     names = kept_acquisitions(input_abs, session)
     return {s: _in_acquisitions(input_abs, s, sided, names, choices) for s, sided in groups.items()}
@@ -245,12 +246,12 @@ def _in_acquisitions(
     names: Mapping[str, list[str]],
     choices: Mapping[str, ScanChoice],
 ) -> Sided:
-    """The paths of a classic subject folder whose acquisition folder ``names`` keeps (its line's acquisition alone
-    when the line names one); a subject folder absent from ``names`` is not narrowed."""
+    """The paths of a classic subject folder whose acquisition folder ``names`` keeps (the acquisition folders on its
+    lines alone when its lines name some); a subject folder absent from ``names`` is not narrowed."""
     if subject not in names:
         return sided
-    line = choices.get(subject, _NO_CHOICE).acquisition
-    kept = {name for name in names[subject] if not line or name == line}
+    lined = choices.get(subject, _NO_CHOICE).acquisitions
+    kept = {name for name in names[subject] if not lined or name in lined}
     subject_dir = os.path.join(input_abs, subject)
     return [(side, path) for side, path in sided if _acquisition_of(subject_dir, path) in kept]
 

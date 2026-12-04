@@ -24,6 +24,10 @@ labelling sets are counted after the acquisition and --session/--run/--analysis 
 - REQ-ARGDISC-BDRABCZUK-F71E772034B4, -7578520DD117, -E7BC8DA6AEA8, -CDBDB84C5D97: the four steps of that rule.
 - REQ-ARGDISC-BDRABCZUK-43DB4C574D72: labelling sets counted after the narrowing.
 
+TASK-ARGDISC-BDRABCZUK-1E17A24EDF1F (user decision 2026-11-30 14:08): the --graphs map keys a classic scan by its scan
+key, cortical_tiles' session key of the checkout, so two acquisition folders of one subject folder are two entries; the
+natural path order rule holds among the graphs of one scan.
+
 Trees are names only (tests/morphologist_layout_fixtures.py); the crop subprocess is mocked, so no data is read.
 """
 
@@ -34,6 +38,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from cortical_tiles.brainvisa.utils.skip_list import session_key
 
 from champollion_pipeline.run_cortical_tiles import RunCorticalTiles
 from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER
@@ -187,11 +192,13 @@ def _stage2_choices(tmp_path: Path, rows: dict[str, tuple[str, str]]) -> Path:
 
 
 def _assert_lists(graphs: dict, subjects: Path, subject: str, label: str, acquisition: str = ACQUISITION) -> None:
-    """The --graphs map lists, on each side of ``subject``, the one graph of its ``label`` set in ``acquisition``."""
+    """The --graphs map lists, on each side of the scan of ``subject`` in ``acquisition`` (keyed by its scan key),
+    the one graph of its ``label`` set."""
     folder = subjects / subject / "t1mri" / acquisition / _label_folder(label)
+    key = session_key(subject, str(folder / f"{SIDES[0]}{subject}.arg"), False)
     for side in SIDES:
         expected = [str((folder / f"{side}{subject}.arg").resolve())]
-        assert graphs.get(subject, {}).get(side) == expected, f"{subject} {side}: {graphs.get(subject)}"
+        assert graphs.get(key, {}).get(side) == expected, f"{key} {side}: {graphs.get(key)}"
 
 
 def _records(pipeline_caplog, caplog, level: int) -> list[str]:
@@ -268,20 +275,23 @@ def test_unlabelled_listed_graph_logs_a_warning(tmp_path: Path, pipeline_caplog,
 
 
 def test_first_acquisition_in_natural_order_is_listed(tmp_path: Path) -> None:
-    """Graphs of one labelling set under acquisitions 3TV2 and 3TV10: 3TV2 comes first in natural order, alone."""
+    """Graphs of one labelling set in folds versions 3.2 and 3.10 of acquisition 3TV0 (one scan): 3.2 comes first in
+    natural order, alone. Two acquisition folders are two scans since TASK-ARGDISC-BDRABCZUK-1E17A24EDF1F, so the two
+    graphs now differ below the acquisition folder."""
     subjects, subject, session = tmp_path / "subjects", "s001", "default_session_auto"
     expected = {}
-    for acquisition in ("3TV10", "3TV2"):
-        folder = subjects / subject / "t1mri" / acquisition / "default_analysis" / "folds" / "3.1" / session
+    for version in ("3.10", "3.2"):
+        folder = subjects / subject / "t1mri" / ACQUISITION / "default_analysis" / "folds" / version / session
         folder.mkdir(parents=True)
         for side in SIDES:
             graph = folder / f"{side}{subject}_{session}.arg"
             graph.touch()
-            if acquisition == "3TV2":
+            if version == "3.2":
                 expected[side] = [str(graph.resolve())]
+    key = session_key(subject, expected[SIDES[0]][0], False)
     graphs = _run(_parsed(subjects, _output(tmp_path))).single_map()
     for side in SIDES:
-        assert graphs[subject][side] == expected[side]
+        assert graphs.get(key, {}).get(side) == expected[side], f"{key} {side}: {graphs}"
 
 
 def test_several_labelling_sets_stop_with_status_2_before_cropping(tmp_path: Path) -> None:

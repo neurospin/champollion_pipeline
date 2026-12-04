@@ -2,21 +2,23 @@
 
 TASK-ARGDISC-BDRABCZUK-200E7A0D7B32. USER ANSWER 2026-11-27 (2): every sub/ses/run/ana folder is its own scan, with
 its own crops and embedding row, so two analyses of one session need two scan ids. The pipeline scan key must equal
-the cortical_tiles session key (crop keys and embedding row ids match): the expected keys below were computed with
-cortical_tiles dev 1d84766 skip_list.session_key (ScanKey), not read from the submodule, whose gitlink a later Task
-bumps.
+the cortical_tiles session key (crop keys and embedding row ids match): the expected BIDS-mode keys below were
+computed with cortical_tiles dev 1d84766 skip_list.session_key (ScanKey), not read from the submodule. Outside BIDS
+mode the expected key is read from the submodule's skip_list.session_key: TASK-ARGDISC-BDRABCZUK-1E17A24EDF1F bumps
+the gitlink to the classic acquisition key and never restates its spelling.
 
 Covers REQ-ARGDISC-BDRABCZUK-52734479E227 (user rule), REQ-ARGDISC-BDRABCZUK-47337DF19EEE (BIDS-mode key),
-REQ-ARGDISC-BDRABCZUK-EC3426D64FE6 (ana- only as an entity), REQ-ARGDISC-BDRABCZUK-EBEAF6C0CBD0 (outside BIDS mode),
-REQ-ARGDISC-BDRABCZUK-51C05987B60A (equals the cortical_tiles session key), REQ-ARGDISC-BDRABCZUK-0CD91EC76B28 (named
-set), REQ-STREAMING-BDRABCZUK-4119514ED003 (ScanId string), REQ-INPUTKIND-BDRABCZUK-D48C09798B28 (stage 1 duplicates)
-and REQ-INPUTKIND-BDRABCZUK-26C15D7B6599 (prune crop id).
+REQ-ARGDISC-BDRABCZUK-EC3426D64FE6 (ana- only as an entity), REQ-ARGDISC-BDRABCZUK-8118E158F327 (outside BIDS mode,
+supersedes 93856510BA9F), REQ-ARGDISC-BDRABCZUK-51C05987B60A (equals the cortical_tiles session key),
+REQ-ARGDISC-BDRABCZUK-0CD91EC76B28 (named set), REQ-STREAMING-BDRABCZUK-4119514ED003 (ScanId string),
+REQ-INPUTKIND-BDRABCZUK-D48C09798B28 (stage 1 duplicates) and REQ-INPUTKIND-BDRABCZUK-26C15D7B6599 (prune crop id).
 """
 
 import re
 
 import pandas as pd
 import pytest
+from cortical_tiles.brainvisa.utils.skip_list import session_key
 from hypothesis import assume, given
 from hypothesis import strategies as st
 
@@ -44,6 +46,9 @@ _CORTICAL_TILES_KEYS = [
     ("sub-01", "sub-01/ses-1/acq-mp/run-2/ana-1", "sub-01_ses-1_acq-mp_run-2_ana-1"),
 ]
 _CASE_IDS = [path for _, path, _ in _CORTICAL_TILES_KEYS]
+# A classic graph in a t1mri acquisition folder: the cortical_tiles checkout keys it by more than the subject once the
+# gitlink is bumped to the classic acquisition key.
+_CLASSIC_ACQUISITION_GRAPH = "sub-01/t1mri/3TV0/default_analysis/folds/3.1/Lsub-01.arg"
 _PATHS = st.text(alphabet="sesacqrun-_/V1ab", max_size=40)
 # The ses/acq/run rule ScanId kept before ana: unanchored, first match each, in this order. Test oracle only.
 _SES_ACQ_RUN = tuple(re.compile(rf"{part}-[^_/]+") for part in ("ses", "acq", "run"))
@@ -127,11 +132,22 @@ def test_ana_at_path_start_is_an_entity(path, expected):
 
 
 @pytest.mark.parametrize(
-    "path", ["sub-01/ses-1/run-1/ana-2", "sub-01/t1mri/ses-1_run-1", "sub-01/t1mri/default_acquisition"]
+    "path",
+    [
+        "sub-01/ses-1/run-1/ana-2",
+        "sub-01/t1mri/ses-1_run-1",
+        "sub-01/t1mri/default_acquisition",
+        _CLASSIC_ACQUISITION_GRAPH,
+    ],
 )
-def test_scan_key_outside_bids_mode_is_the_subject(path):
-    """REQ-ARGDISC-BDRABCZUK-EBEAF6C0CBD0: without BIDS mode, the subject alone."""
-    assert scan_key("sub-01", path, False) == "sub-01"
+def test_scan_key_outside_bids_mode_equals_cortical_tiles_session_key(path):
+    """REQ-ARGDISC-BDRABCZUK-8118E158F327: without BIDS mode, the session key of the cortical_tiles checkout."""
+    assert session_key("sub-01", _CLASSIC_ACQUISITION_GRAPH, False) != "sub-01", (
+        "the cortical_tiles checkout keys a classic acquisition graph by the subject alone: external/cortical_tiles "
+        "is not bumped to the classic acquisition key (cortical_tiles TASK-ARGDISC-BDRABCZUK-603F3B14D076)"
+    )
+    expected = session_key("sub-01", path, False)
+    assert scan_key("sub-01", path, False) == expected, f"scan key of {path}, cortical_tiles session key {expected!r}"
 
 
 @pytest.mark.parametrize(("subject", "path", "expected"), _CORTICAL_TILES_KEYS, ids=_CASE_IDS)

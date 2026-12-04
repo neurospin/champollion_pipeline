@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from cortical_tiles.brainvisa.utils.skip_list import session_key
 
 from champollion_pipeline.run_cortical_tiles import RunCorticalTiles
 from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER
@@ -160,14 +161,15 @@ class TestGraphPresence:
 
     @pytest.mark.parametrize("extra_args", [[], ["--bids"]], ids=["plain", "bids"])
     def test_wildcard_path_to_graph(self, temp_dir, extra_args):
+        """The row of the scan the wildcard reaches passes; its id is the scan key (TASK-ARGDISC-BDRABCZUK-1E17A24EDF1F,
+        user decision 2026-12-03 10:45: outside BIDS mode too), cortical_tiles' session key of the checkout."""
+        graph_dir = "t1mri/acq1/default_analysis/folds/3.1"
         rows = _run_stage(
-            temp_dir,
-            {"sub-01": "LR"},
-            extra_args,
-            layout=("t1mri/*/default_analysis/folds/3.1", "t1mri/acq1/default_analysis/folds/3.1"),
+            temp_dir, {"sub-01": "LR"}, extra_args, layout=("t1mri/*/default_analysis/folds/3.1", graph_dir)
         ).rows()
 
-        assert rows["sub-01"]["qc"] == 1
+        row_id = session_key("sub-01", f"sub-01/{graph_dir}/Lsub-01.arg", "--bids" in extra_args)
+        assert rows[row_id]["qc"] == 1, rows
 
 
 class TestSkQcIds:

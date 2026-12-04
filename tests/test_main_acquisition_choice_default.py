@@ -13,7 +13,10 @@ User decisions 2026-12-01 (stakeholder REQ recorded by red of this Task):
    store acquisition_default.
 
 An undecided subject folder: a classic subject folder in which --session keeps more than one acquisition folder, named
-on no --scan-choices line and given no acquisition folder yet.
+on no --scan-choices line and given no acquisition folder yet. The stop and the prompt of point 3 apply when
+dataset.session is empty; a non-empty --session keeps every acquisition folder it matches in an undecided subject
+folder, with no prompt (TASK-ARGDISC-BDRABCZUK-1E17A24EDF1F, user decision 2026-12-03 09:20,
+REQ-ARGDISC-BDRABCZUK-8208E6802FF5).
 
 Stage 2 is read through the real run_cortical_tiles on the argv main.py built (tests/acquisition_choice_fixtures.py).
 Harness: tests/main_input_autodetect_harness.py (fake terminal, mocked stage scripts). Trees: names only; subject ids
@@ -22,6 +25,7 @@ are made up.
 
 import dataclasses
 import re
+from pathlib import Path
 
 import pytest
 import yaml
@@ -83,6 +87,13 @@ SAME_TREE = {"aa01": ("3TV0", "3TV1"), "aa02": ("3TV0", "3TV1")}
 # (user answer 2026-12-01 14:42: a default name counts only among the acquisition folders --session keeps).
 NOT_KEPT_TREE = {"aa01": ("3TV0", "3TV1", "3TV2"), "aa02": ("3TV1", "3TV2")}
 NOT_KEPT_SESSION = (SESSION_OPTION, "3TV[12]")
+# A non-empty --session keeps every acquisition folder it matches in an undecided subject folder (user decision
+# 2026-12-03 09:20, TASK-ARGDISC-BDRABCZUK-1E17A24EDF1F).
+NOT_KEPT_SESSION_MATCHES = {("aa01", "3TV1"), ("aa01", "3TV2"), ("aa02", "3TV1"), ("aa02", "3TV2")}
+# Two --scan-choices lines of aa01 (3TV1, 3TV2) and --acquisition-default 3TV0, a third acquisition folder aa01 holds
+# (REQ-ARGDISC-BDRABCZUK-4FBA6CC3F436; several lines of one subject folder: user decision 2026-12-03 10:45 Q1).
+TWO_LINES_TREE = {"aa01": ("3TV0", "3TV1", "3TV2"), "aa02": ("3TV0", "3TV1")}
+TWO_LINES = (("aa01", "3TV1"), ("aa01", "3TV2"))
 
 
 @pytest.fixture
@@ -93,6 +104,13 @@ def main_module(monkeypatch, tmp_path):
 def _defaults(*names: str) -> list[str]:
     """--acquisition-default repeated once per name, in the given order."""
     return [arg for name in names for arg in (DEFAULT_OPTION, name)]
+
+
+def _lines_file(path: Path, lines: tuple[tuple[str, str], ...]) -> Path:
+    """Write a --scan-choices table at ``path``, one (participant_id, acquisition) line per item; return ``path``."""
+    rows = (("participant_id", "acquisition"), *lines)
+    path.write_text("".join(f"{subject}\t{acquisition}\n" for subject, acquisition in rows))
+    return path
 
 
 def _stage2_acquisitions(status, argv, tmp_path, subjects) -> set[tuple[str, str]]:
@@ -214,6 +232,18 @@ def test_scan_choices_line_wins_over_default(main_module, monkeypatch, tmp_path)
     assert kept == {("aa01", "3TV1"), ("aa02", "3TV0")}, f"stage 2 keeps {sorted(kept)}"
 
 
+def test_two_scan_choices_lines_win_over_default(main_module, monkeypatch, tmp_path):
+    """No terminal, lines aa01 -> 3TV1 and aa01 -> 3TV2, --acquisition-default 3TV0 (held by aa01): aa01 keeps 3TV1
+    and 3TV2, not 3TV0; aa02 takes 3TV0."""
+    _batch(monkeypatch)
+    subjects = classic_tree(tmp_path / "s", TWO_LINES_TREE, MAIN_GRAPH_FOLDER)
+    choices = _lines_file(tmp_path / "choices.tsv", TWO_LINES)
+    args = (SCAN_CHOICES_OPTION, str(choices), *_defaults("3TV0"))
+    status, argv = _run_stages(main_module, monkeypatch, _config(main_module, tmp_path, subjects), *args)
+    kept = _stage2_acquisitions(status, argv, tmp_path, subjects)
+    assert kept == {*TWO_LINES, ("aa02", "3TV0")}, f"stage 2 keeps {sorted(kept)}"
+
+
 def test_yaml_acquisition_default_feeds_stage2(main_module, monkeypatch, tmp_path):
     """A --config YAML whose dataset.acquisition_default is [3TV1, 3TV0], no terminal: the names apply in that order."""
     _batch(monkeypatch)
@@ -240,26 +270,19 @@ def test_default_not_kept_by_session_takes_next_name(main_module, monkeypatch, t
     assert kept == {("aa01", "3TV2"), ("aa02", "3TV2")}, f"stage 2 keeps {sorted(kept)}"
 
 
-@BATCH_CASES
-def test_default_not_kept_by_session_in_batch_exit_2(main_module, monkeypatch, tmp_path, pipeline_caplog, ttys):
-    """No terminal, --session 3TV[12], --acquisition-default 3TV0: aa01 stays undecided, exit 2, today's stop text."""
-    _streams(monkeypatch, *ttys)
-    config = _stop_config(main_module, tmp_path, classic_tree(tmp_path / "s", NOT_KEPT_TREE))
-    args = (*NOT_KEPT_SESSION, *_defaults("3TV0"))
-    _assert_stopped(*_run_stages(main_module, monkeypatch, config, *args), expected=2)
-    _assert_error_contains(pipeline_caplog, "aa01", "3TV1", "3TV2", SESSION_OPTION)
-
-
-def test_default_not_kept_by_session_prompts_on_terminal(main_module, monkeypatch, tmp_path):
-    """Terminal, --session 3TV[12], --acquisition-default 3TV0: aa01 (holds 3TV0, not kept) is asked, as aa02 is."""
-    terminal = _terminal(monkeypatch)
-    prompts, asked = answer_last_named(monkeypatch, terminal, {"aa01": "3TV1", "aa02": "3TV2"})
+@pytest.mark.parametrize(
+    "ttys", [(False, True), (True, False), (True, True)], ids=["stdin_not_tty", "stdout_not_tty", "terminal"]
+)
+def test_default_not_kept_by_session_keeps_each_session_match(main_module, monkeypatch, tmp_path, ttys):
+    """--session 3TV[12], --acquisition-default 3TV0 (not kept in aa01, not held by aa02): no answer read, stage 2
+    keeps 3TV1 and 3TV2 of both subject folders, with or without a terminal."""
+    terminal = _streams(monkeypatch, *ttys)
     subjects = classic_tree(tmp_path / "s", NOT_KEPT_TREE, MAIN_GRAPH_FOLDER)
     args = (*NOT_KEPT_SESSION, *_defaults("3TV0"))
     status, argv = _run_stages(main_module, monkeypatch, _config(main_module, tmp_path, subjects), *args)
-    assert asked == ["aa01", "aa02"], f"subject folders asked: {asked} (exit status {status}); prompts {prompts!r}"
+    assert terminal.stdin.reads == 0, f"{terminal.stdin.reads} answers read although --session was given"
     kept = _stage2_acquisitions(status, argv, tmp_path, subjects)
-    assert kept == {("aa01", "3TV1"), ("aa02", "3TV2")}, f"stage 2 keeps {sorted(kept)}"
+    assert kept == NOT_KEPT_SESSION_MATCHES, f"stage 2 keeps {sorted(kept)}"
 
 
 # ====================== Replay ======================

@@ -3,19 +3,22 @@
 TASK-ARGDISC-BDRABCZUK-1975F8F58041, user decision 2026-11-30 15:08 (Q1 "One prompt per subject"): one --session value
 cannot carry aa01 -> 3TV11 and aa02 -> 3TV10, so a per-subject channel is needed: a main.py option (named
 --scan-choices by red), its DatasetConfig field (dataset.scan_choices) and replay config, and a stage 2 option.
-Headless mode can pass the file; a subject folder left with two or more acquisition folders and no line stops with exit
-status 2. --session still filters first, and the file then resolves the subject folders left with two or more.
+Headless mode can pass the file; with dataset.session empty, a subject folder left with two or more acquisition folders
+and no line stops with exit status 2. --session still filters first, and the file then resolves the subject folders
+left with two or more; a non-empty --session keeps every match of a subject folder named on no line
+(TASK-ARGDISC-BDRABCZUK-1E17A24EDF1F, user decision 2026-12-03 09:20).
 
 - REQ-ARGDISC-BDRABCZUK-90F8C788505F (stakeholder): a different acquisition folder per subject folder in one run.
 - REQ-ARGDISC-BDRABCZUK-B2983345405B: a line gives stage 2 that acquisition folder alone for its subject folder.
 - REQ-ARGDISC-BDRABCZUK-22CACD23FDB3: tab-separated, header line, columns participant_id and acquisition by name.
 - REQ-ARGDISC-BDRABCZUK-C7B123A3943C: config field dataset.scan_choices is the --scan-choices file.
-- REQ-ARGDISC-BDRABCZUK-BB6BED33018F (supersedes 49C893DAAC81, F6CD093D3186): without a terminal, a subject folder left
-  with more than one acquisition folder and named on no line stops with exit status 2.
+- REQ-ARGDISC-BDRABCZUK-F0BFE2C3686D (supersedes BB6BED33018F): without a terminal and with dataset.session empty, a
+  subject folder left with more than one acquisition folder and named on no line stops with exit status 2.
 - REQ-ARGDISC-BDRABCZUK-C89CA66AD8E0: that stop's ERROR names the subject folder and --scan-choices.
 - REQ-ARGDISC-BDRABCZUK-035049D0494C: a line naming an acquisition folder that --session leaves out (or that the subject
   folder does not hold) stops with exit status 2; a line of a subject folder outside the input does not.
-- REQ-ARGDISC-BDRABCZUK-7EB49065C90A: on a terminal, a subject folder named on a line is not asked.
+- REQ-ARGDISC-BDRABCZUK-C3F983249220 (supersedes 7EB49065C90A): on a terminal, a subject folder named on a line is not
+  asked.
 - REQ-ARGDISC-BDRABCZUK-FFF89EF10032: the --help entry of --scan-choices names both columns.
 - REQ-ARGDISC-BDRABCZUK-491848669767: the replay config gives a replayed run's stage 2 the same picks.
 
@@ -77,6 +80,18 @@ def _stage2_acquisitions(status, argv, tmp_path, subjects) -> set[tuple[str, str
     assert STAGE2 in argv, f"stage 2 did not run (exit status {status})"
     graphs = stage2_graphs_map(argv[STAGE2], tmp_path / "stage2")
     return graph_folders(graphs, subjects, ACQUISITION_DEPTH)
+
+
+def _replayed_stage2_acquisitions(main_module, monkeypatch, tmp_path, subjects, choices) -> set[tuple[str, str]]:
+    """Run main.py on ``subjects`` with --scan-choices ``choices``, then again from its replay config with no option;
+    return what the replayed stage 2 keeps (_stage2_acquisitions). Fails when the first run does not reach stage 2."""
+    config = _config(main_module, tmp_path, subjects)
+    status, argv = _run_stages(main_module, monkeypatch, config, SCAN_CHOICES_OPTION, str(choices))
+    assert STAGE2 in argv, f"the --scan-choices run did not reach stage 2 (exit status {status})"
+    replay = replay_file(tmp_path)
+
+    status, argv = _run_stages(main_module, monkeypatch, None, "--config", str(replay))
+    return _stage2_acquisitions(status, argv, tmp_path, subjects)
 
 
 def _assert_option_known(terminal) -> None:
@@ -211,11 +226,5 @@ def test_replay_gives_stage2_the_scan_choices(main_module, monkeypatch, tmp_path
     _batch(monkeypatch)
     subjects = classic_tree(tmp_path / "s", SAME_ACQUISITIONS, MAIN_GRAPH_FOLDER)
     choices = scan_choices_file(tmp_path / "choices.tsv", DIFFERENT_PICKS)
-    config = _config(main_module, tmp_path, subjects)
-    status, argv = _run_stages(main_module, monkeypatch, config, SCAN_CHOICES_OPTION, str(choices))
-    assert STAGE2 in argv, f"the --scan-choices run did not reach stage 2 (exit status {status})"
-    replay = replay_file(tmp_path)
-
-    status, argv = _run_stages(main_module, monkeypatch, None, "--config", str(replay))
-    kept = _stage2_acquisitions(status, argv, tmp_path, subjects)
+    kept = _replayed_stage2_acquisitions(main_module, monkeypatch, tmp_path, subjects, choices)
     assert kept == set(DIFFERENT_PICKS.items()), f"the replayed stage 2 keeps {sorted(kept)}"

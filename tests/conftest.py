@@ -99,7 +99,8 @@ def _stub_stage2_skeletons(monkeypatch):
     """Let a test of stage 2 that is not about skeletons pass the skeleton check of the input QC.
 
     Lays both skeletons of each input subject before the input QC runs, and gives aims.read a usable volume meanwhile;
-    in BIDS mode also both skeletons of each scan, beside its graphs (each scan row reads its own skeleton).
+    also both skeletons of each scan, beside its graphs (each scan row reads its own skeleton), in BIDS mode and
+    outside it (a classic <subject>_<acquisition> scan row reads its own acquisition folder).
     tests/test_run_cortical_tiles_input_qc_skeleton.py overrides this fixture to run the real check.
     """
     module = sys.modules.get("champollion_pipeline.run_cortical_tiles")
@@ -114,8 +115,7 @@ def _stub_stage2_skeletons(monkeypatch):
             folder.mkdir(parents=True, exist_ok=True)
             for side in SIDES:
                 (folder / SKELETON_FILE.format(side=side, subject=subject)).touch()
-            if script.args.bids:
-                lay_scan_skeletons(Path(input_abs, subject))
+            lay_scan_skeletons(Path(input_abs, subject))
         with patch.object(module.aims, "read", return_value=skeleton_volume()):
             return write_input_qc(script, input_abs, *args, **kwargs)
 
