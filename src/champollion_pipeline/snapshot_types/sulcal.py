@@ -12,6 +12,7 @@ from champollion_pipeline.file_indexer.pipeline_checks import FileIndexStageInde
 from champollion_pipeline.snapshot_types import brainvisa_imports
 from champollion_pipeline.utils.graph_item import GraphItem
 from champollion_pipeline.utils.input_kind import resolve_subjects_dir
+from champollion_pipeline.utils.lib import labelling_session_candidates
 from champollion_pipeline.utils.subject_folders import list_morphologist_subjects
 
 logger = logging.getLogger(__name__)
@@ -305,3 +306,24 @@ def choose_hemisphere_graphs(morphologist_dir, items, sessions, explicit):
         if labelled:
             return labelled
     return list(items)
+
+
+def plan_sulcal_snapshots(morphologist_dir, by_hemi, args) -> list[tuple[str, str, list[GraphItem]]]:
+    """Return (hemi, snapshot path, chosen graph items) per hemisphere of ``by_hemi`` with a graph to render.
+
+    Hemispheres come in ``by_hemi`` order; the graphs of each are chosen by ``choose_hemisphere_graphs`` with the
+    labelling sessions of ``args``, and a hemisphere with no graph left is not planned. The snapshot path is
+    ``<output_dir>/sulcal_graph[_<acquisition>]_<hemi>.png``. Logs nothing.
+    """
+    sessions = labelling_session_candidates(args)
+    explicit = bool(getattr(args, "labelling_session_explicit", False))
+    acquisition = getattr(args, "acquisition", None)
+    acq_tag = f"_{acquisition}" if acquisition else ""
+    shots = []
+    for hemi, found_items in by_hemi.items():
+        chosen = choose_hemisphere_graphs(morphologist_dir, found_items, sessions, explicit)
+        if not chosen:
+            continue
+        out = osp.join(args.output_dir, f"sulcal_graph{acq_tag}_{hemi}.png")
+        shots.append((hemi, out, chosen))
+    return shots
