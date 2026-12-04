@@ -5,14 +5,21 @@ dataset config is generated once, from the first OK or SKIPPED scan's crops root
 config), then one ``run_consumer`` call embeds scans while the workers still run. When the workers drain,
 ``producers_done`` is set, the consumer returns, both summaries are logged and the run is combined. Any FAILED scan
 makes the exit code 1; otherwise a scan SKIPPED by the Morphologist QC file makes it 3 (partial), as in batch mode.
+
+A run cancelled by SIGTERM or SIGINT (run_cancel.py: the process tree is already killed when RunCancelled unwinds
+through this module) removes the outputs of its scans stopped mid-run, then re-raises: the completion marker and the
+crops of the run's mask version of each scan whose producer worker had not returned (other mask versions and complete
+scans kept), and the rows of the scan the consumer was embedding. A dry run removes nothing.
 """
 
 from __future__ import annotations
 
 import dataclasses
+import json
 import logging
 import multiprocessing
 import os
+import shutil
 import tempfile
 import time
 from concurrent.futures import FIRST_COMPLETED, BrokenExecutor, Future, ProcessPoolExecutor, wait
@@ -23,15 +30,31 @@ from champollion_pipeline.config import DatasetConfig
 from champollion_pipeline.derivatives_layout import compute_models_cache_dir
 from champollion_pipeline.file_indexer import ScanId, SubjectEligibilityChecker
 from champollion_pipeline.models.cache import ensure_models_cache_dir
+from champollion_pipeline.models.embeddings_qc import remove_subject_rows
 from champollion_pipeline.models.fetch import fetch_model_set
+from champollion_pipeline.run_cancel import RunCancelled, raise_if_cancelled
 from champollion_pipeline.utils.morphologist_qc import REASON_MORPHOLOGIST_FAILED
 
 from .combine import run_combine
-from .consumer import CONSUMER_LOG_NAME, ConsumerResult, ConsumerStatus, run_consumer
+from .consumer import (
+    CONSUMER_EMBEDDING_MARKER,
+    CONSUMER_LOG_NAME,
+    ConsumerResult,
+    ConsumerStatus,
+    remove_embedding_marker,
+    run_consumer,
+)
 from .dataset_config import ensure_dataset_config
 from .settings import StreamingSettings
-from .stages import PARTIAL_CODE, compute_scan_tiles_dir, find_scan_crops_root
-from .worker import WORKER_LOG_NAME, WorkerResult, WorkerStatus, run_scan_worker
+from .stages import PARTIAL_CODE, compute_scan_crops_dir, compute_scan_tiles_dir, find_scan_crops_root
+from .worker import (
+    TILES_COMPLETE_MARKER,
+    WORKER_LOG_NAME,
+    WorkerResult,
+    WorkerStatus,
+    run_scan_worker,
+    tiles_marker_matches,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -60,11 +83,13 @@ class _ProducerState:
     producers_done: _ProducersDone
     pending: list[ScanId] = dataclasses.field(default_factory=list)
     running: dict[Future, tuple[ScanId, float]] = dataclasses.field(default_factory=dict)
-    abandoned: set[Future] = dataclasses.field(default_factory=set)
+    abandoned: dict[Future, ScanId] = dataclasses.field(default_factory=dict)
     results: dict[ScanId, WorkerResult] = dataclasses.field(default_factory=dict)
     crops_root: str | None = None
     failed: bool = False
     partial: bool = False
+    # Scans submitted while their completion marker already named the run's mask version: tiles complete before.
+    resumed: set[ScanId] = dataclasses.field(default_factory=set)
 
     def __post_init__(self) -> None:
         self.pending = sorted(self.scans)
@@ -148,6 +173,7 @@ def _submit_ready(state: _ProducerState, pool: ProcessPoolExecutor) -> None:
     """Submit pending scans while a slot is free; in-flight calls never exceed the free slots."""
     while state.pending and len(state.running) < _capacity(state):
         scan = state.pending.pop(0)
+        _note_resumed(state, scan)
         try:
             future = pool.submit(run_scan_worker, scan, state.settings, state.dataset)
         except BrokenExecutor as error:
@@ -193,7 +219,7 @@ def _expire(state: _ProducerState) -> None:
         if now - started < state.settings.worker_timeout:
             continue
         del state.running[future]
-        state.abandoned.add(future)
+        state.abandoned[future] = scan
         state.results[scan] = WorkerResult(scan, WorkerStatus.FAILED)
         state.failed = True
         logger.error(
@@ -210,6 +236,7 @@ def _producers_active(state: _ProducerState) -> bool:
 
 def _step(state: _ProducerState, pool: ProcessPoolExecutor) -> None:
     """Wait one poll interval for a call to finish, then record, expire and refill."""
+    raise_if_cancelled()
     watched = set(state.running) | {f for f in state.abandoned if not f.done()}
     done, _ = wait(watched, timeout=state.settings.poll_interval, return_when=FIRST_COMPLETED)
     finished = sorted((f for f in done if f in state.running), key=lambda f: state.running[f][0])
@@ -217,6 +244,15 @@ def _step(state: _ProducerState, pool: ProcessPoolExecutor) -> None:
         _record_done(state, future)
     _expire(state)
     _submit_ready(state, pool)
+
+
+def _note_resumed(state: _ProducerState, scan: ScanId) -> None:
+    """Outside a dry run, add scan to state.resumed when its completion marker names the run's mask version."""
+    if state.settings.dry_run:
+        return
+    tiles = compute_scan_tiles_dir(state.dataset.cortical_tiles_output, scan)
+    if tiles_marker_matches(tiles, state.dataset.masks_version):
+        state.resumed.add(scan)
 
 
 def _status_counts(label: str, statuses, results) -> str:
@@ -350,11 +386,118 @@ def run_parallel_pipeline(settings: StreamingSettings, dataset: DatasetConfig, m
     fetched = _fetch_models(settings, dataset, models_path)
     if fetched is None:
         return 1
+    raise_if_cancelled()
     if settings.dry_run:
         _log_dry_run(scans)
         if not _ensure_config(settings, dataset):
             return 1
+        raise_if_cancelled()
     logger.trace("streaming run: %d scans, %d producer workers", len(scans), settings.producer_workers)
     with tempfile.TemporaryDirectory(prefix="champollion_streaming_") as flag_dir:
         state = _ProducerState(settings, dataset, scans, _ProducersDone(os.path.join(flag_dir, "producers_done")))
-        return _run_streaming(state, fetched)
+        remove_embedding_marker(settings.log_dir)
+        try:
+            return _run_streaming(state, fetched)
+        except RunCancelled:
+            _remove_stopped_outputs(state)
+            raise
+
+
+# ====================== Cancel cleanup ======================
+
+
+def _find_stopped_scans(state: _ProducerState) -> list[ScanId]:
+    """The scans whose producer worker had not returned at the cancel (running or timed out, future not done with a
+    result), less the resumed ones; sorted. A never-submitted scan is never stopped."""
+    submitted = {future: scan for future, (scan, _) in state.running.items()}
+    submitted.update(state.abandoned)
+    stopped = {scan for future, scan in submitted.items() if not _returned(future)}
+    return sorted(stopped - state.resumed)
+
+
+def _returned(future: Future) -> bool:
+    """True when the worker call of future returned a result (not cancelled, no exception)."""
+    return future.done() and not future.cancelled() and future.exception() is None
+
+
+def _remove_scan_partial_tiles(dataset: DatasetConfig, scan: ScanId) -> None:
+    """Remove the completion marker, then the crops of the run's mask version, of one scan stopped mid-run."""
+    masks = dataset.masks_version
+    if not dataset.cortical_tiles_output or not _is_plain_name(masks):
+        logger.warning(
+            "cancel: scan %s stopped mid-run: outputs kept (cortical_tiles_output %r, masks version %r)",
+            scan.path_prefix,
+            dataset.cortical_tiles_output,
+            masks,
+        )
+        return
+    tiles = compute_scan_tiles_dir(dataset.cortical_tiles_output, scan)
+    _remove_stopped_path(scan, os.path.join(tiles, TILES_COMPLETE_MARKER), os.remove)
+    _remove_stopped_path(scan, compute_scan_crops_dir(tiles, masks), shutil.rmtree)
+
+
+def _is_plain_name(name: str) -> bool:
+    """True when name is one plain path component: not empty, '.' or '..', and with no separator."""
+    separators = [sep for sep in (os.sep, os.altsep) if sep]
+    return name not in ("", ".", "..") and not any(sep in name for sep in separators)
+
+
+def _remove_stopped_path(scan: ScanId, path: str, remove) -> None:
+    """remove(path) for a scan stopped mid-run, with one warning naming what was deleted or the error; absent:
+    nothing."""
+    if not os.path.lexists(path):
+        return
+    try:
+        remove(path)
+    except OSError as error:
+        logger.warning("cancel: scan %s stopped mid-run: %s not deleted: %s", scan.path_prefix, path, error)
+        return
+    logger.warning("cancel: scan %s stopped mid-run: deleted %s", scan.path_prefix, path)
+
+
+def _remove_consumer_rows(settings: StreamingSettings) -> None:
+    """Remove the rows of the scan the consumer was embedding (its marker) from the files the marker names."""
+    marker = os.path.join(settings.log_dir, CONSUMER_EMBEDDING_MARKER)
+    if not os.path.lexists(marker):
+        return
+    content = _read_consumer_marker(marker)
+    if content is None:
+        return
+    scan, files = content
+    for path in files:
+        try:
+            dropped = remove_subject_rows(path, frozenset({scan}))
+        except FileNotFoundError:
+            continue
+        except (OSError, ValueError) as error:
+            logger.warning("cancel: rows of scan %s not deleted from %s: %s", scan, path, error)
+            continue
+        if dropped:
+            logger.warning("cancel: scan %s was being embedded: deleted %d rows from %s", scan, dropped, path)
+    remove_embedding_marker(settings.log_dir)
+
+
+def _read_consumer_marker(marker: str) -> tuple[str, list[str]] | None:
+    """The scan and the files the consumer's embedding marker names; unreadable or another shape: one warning,
+    None."""
+    try:
+        with open(marker, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError) as error:
+        logger.warning("cancel: consumer embedding marker %s unreadable: %s; no row deleted", marker, error)
+        return None
+    scan = data.get("scan") if isinstance(data, dict) else None
+    files = data.get("files") if isinstance(data, dict) else None
+    if not isinstance(scan, str) or not isinstance(files, list) or not all(isinstance(f, str) for f in files):
+        logger.warning("cancel: consumer embedding marker %s holds no scan and files; no row deleted", marker)
+        return None
+    return scan, files
+
+
+def _remove_stopped_outputs(state: _ProducerState) -> None:
+    """After a cancel, outside a dry run: the partial tiles of each stopped scan, then the consumer's rows."""
+    if state.settings.dry_run:
+        return
+    for scan in _find_stopped_scans(state):
+        _remove_scan_partial_tiles(state.dataset, scan)
+    _remove_consumer_rows(state.settings)

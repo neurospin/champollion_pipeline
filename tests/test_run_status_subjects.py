@@ -5,8 +5,8 @@ Task TASK-GUI-BDRABCZUK-0AE8F2785444.
 A stage row may hold a subjects object (total, done, failed, skipped, updated_at) built from the subject counts
 champollion-pipeline receives for that stage; a row without it means stage-level progress only. How the counts reach
 champollion-pipeline from a stage is decided by design, so these tests hand the counts to the run's RunStatusFile and
-read the run_status.json file it writes. schema_version stays 1: the object is an optional key of the unreleased
-schema.
+read the run_status.json file it writes. schema_version is 2 (REQ-RUNSTATUS-BDRABCZUK-D46B9B4DD05D): the object is
+an optional key of that schema.
 """
 
 import json
@@ -118,7 +118,8 @@ def test_ended_stage_keeps_last_counts(tmp_path):
     }
 
 
-def test_schema_version_stays_one_with_subjects(tmp_path):
+def test_schema_version_is_two_with_subjects(tmp_path):
+    """REQ-RUNSTATUS-BDRABCZUK-D46B9B4DD05D (supersedes REQ-RUNSTATUS-BDRABCZUK-5243272137D0)."""
     clock = SettableClock()
     status = _open_run(tmp_path, clock)
 
@@ -126,4 +127,4 @@ def test_schema_version_stays_one_with_subjects(tmp_path):
 
     document = json.loads((tmp_path / STATUS_FILE).read_text(encoding="utf-8"))
     assert "subjects" in _row(tmp_path, STAGE_A)
-    assert document["schema_version"] == 1
+    assert document["schema_version"] == 2

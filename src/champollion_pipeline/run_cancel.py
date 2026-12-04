@@ -1,13 +1,16 @@
-"""Cancel of a sequential champollion-pipeline run on SIGTERM or SIGINT (Linux only).
+"""Cancel of a champollion-pipeline run, sequential or streaming, on SIGTERM or SIGINT (Linux only).
 
 The batch GUI, or a remote ssh cancel, sends SIGTERM (or SIGINT) to the pid that run_status.json names. While the
-sequential stage loop runs, run_cancellable catches that signal, sends SIGKILL (the first and only signal) to every
-descendant process of champollion-pipeline, found by their parent process IDs in /proc, writes the end of the cancelled
-run into run_status.json and returns the exit status 128 + the signal number. Importing this module installs nothing:
-the handlers exist only inside run_cancellable, which restores the previous ones on its exit.
+sequential stage loop or the streaming run executes, run_cancellable catches that signal, sends SIGKILL (the first and
+only signal) to every descendant process of champollion-pipeline, found by their parent process IDs in /proc, writes
+the end of the cancelled run into run_status.json and returns the exit status 128 + the signal number. The SIGKILLs of
+one round go out in one tight loop, every target resolved first, so a process pool's manager thread cannot send its
+own SIGTERM to a pool worker in between. Importing this module installs nothing: the handlers exist only inside
+run_cancellable, which restores the previous ones on its exit. A streaming run removes the outputs of its scans stopped
+mid-run while RunCancelled unwinds through it (streaming/runner.py); this module never deletes a file.
 
 Inputs:
-    SIGTERM or SIGINT sent to champollion-pipeline while PipelineOrchestrator.run executes (sequential mode only).
+    SIGTERM or SIGINT sent to champollion-pipeline while PipelineOrchestrator.run or the streaming run executes.
     /proc/<pid>/stat of each process: its parent process ID, its state and its start time.
 
 Outputs:
@@ -33,6 +36,7 @@ import errno
 import logging
 import os
 import signal
+import sys
 import threading
 import time
 from collections.abc import Callable, Mapping
@@ -47,6 +51,7 @@ CANCEL_SIGNALS = (signal.SIGTERM, signal.SIGINT)
 SIGNAL_EXIT_BASE = 128
 KILL_SETTLE_SECONDS = 10.0
 KILL_POLL_SECONDS = 0.05
+KILL_SWITCH_INTERVAL_SECONDS = 1.0
 PR_SET_CHILD_SUBREAPER = 36
 PROC = Path("/proc")
 
@@ -162,18 +167,36 @@ def _set_child_subreaper() -> bool:
         return False
 
 
-def _send_sigkill(entry: ProcessEntry) -> str:
-    """SIGKILL to entry's process only when its start time is still entry's: "killed", "gone" or "refused"."""
+def _resolve_target(entry: ProcessEntry) -> tuple[int | None, str]:
+    """A pidfd of entry's process and "ready" when its start time is still entry's, else (None, "gone"); the fd is
+    None (os.kill is used) when the kernel has no pidfd."""
     try:
         fd: int | None = os.pidfd_open(entry.pid)
     except ProcessLookupError:
-        return "gone"
+        return None, "gone"
     except (OSError, AttributeError):
         fd = None
     try:
         current = _read_entry(entry.pid)
-        if current is None or current.starttime != entry.starttime:
-            return "gone"
+    except BaseException:
+        _close_fd(fd)
+        raise
+    if current is None or current.starttime != entry.starttime:
+        _close_fd(fd)
+        return None, "gone"
+    return fd, "ready"
+
+
+def _close_fd(fd: int | None) -> None:
+    """Close fd when it is one."""
+    if fd is not None:
+        os.close(fd)
+
+
+def _send_sigkill(entry: ProcessEntry, fd: int | None) -> str:
+    """SIGKILL to entry's process through fd (os.kill when fd is None): "killed", "gone" or "refused". Never closes
+    fd, never reads a file, never logs."""
+    try:
         if fd is not None:
             signal.pidfd_send_signal(fd, signal.SIGKILL)
         else:
@@ -182,10 +205,34 @@ def _send_sigkill(entry: ProcessEntry) -> str:
         return "gone"
     except PermissionError:
         return "refused"
-    finally:
-        if fd is not None:
-            os.close(fd)
     return "killed"
+
+
+def _kill_round(targets: list[ProcessEntry], killed: list[int], refused: list[int]) -> None:
+    """Resolve every target first, then send each ready one SIGKILL in one loop under a raised switch interval (no
+    file read, close or log between two sends), then close the fds."""
+    ready: list[tuple[ProcessEntry, int | None]] = []
+    outcomes: list[str] = []
+    try:
+        for entry in targets:
+            fd, state = _resolve_target(entry)
+            if state == "ready":
+                ready.append((entry, fd))
+        previous = sys.getswitchinterval()
+        sys.setswitchinterval(KILL_SWITCH_INTERVAL_SECONDS)
+        try:
+            for entry, fd in ready:
+                outcomes.append(_send_sigkill(entry, fd))
+        finally:
+            sys.setswitchinterval(previous)
+    finally:
+        for _, fd in ready:
+            _close_fd(fd)
+    for (entry, _), outcome in zip(ready, outcomes, strict=False):
+        if outcome == "killed":
+            killed.append(entry.pid)
+        elif outcome == "refused":
+            refused.append(entry.pid)
 
 
 def kill_descendants(root: int) -> KillReport:
@@ -201,16 +248,9 @@ def kill_descendants(root: int) -> KillReport:
         live = [entry for entry in live if entry.pid not in refused]
         if not live:
             return KillReport(tuple(killed), tuple(refused), ())
-        for entry in live:
-            key = (entry.pid, entry.starttime)
-            if key in signalled:
-                continue
-            signalled.add(key)
-            outcome = _send_sigkill(entry)
-            if outcome == "killed":
-                killed.append(entry.pid)
-            elif outcome == "refused":
-                refused.append(entry.pid)
+        targets = [entry for entry in live if (entry.pid, entry.starttime) not in signalled]
+        signalled.update((entry.pid, entry.starttime) for entry in targets)
+        _kill_round(targets, killed, refused)
         if time.monotonic() > deadline:
             return KillReport(tuple(killed), tuple(refused), tuple(entry.pid for entry in live))
         time.sleep(KILL_POLL_SECONDS)

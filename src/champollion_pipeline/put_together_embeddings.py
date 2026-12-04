@@ -219,12 +219,24 @@ class PutTogetherEmbeddings(ScriptBuilder):
             src_csv = join(source, _compute_region_folder(source, region, model_id), EMBEDDINGS_FILENAME)
             if not exists(src_csv):
                 continue
-            dst_csv = compute_region_copy_path(output_path, region)
-            shutil.copyfile(src_csv, dst_csv)
-            if self._excluded_subjects:
-                remove_subject_rows(dst_csv, self._excluded_subjects)
+            _replace_copy(src_csv, compute_region_copy_path(output_path, region), self._excluded_subjects)
             copied += 1
         return copied
+
+
+def _replace_copy(src_csv: str, dst_csv: str, excluded: frozenset[str]) -> None:
+    """Copy src_csv onto dst_csv, less the rows of excluded, by renaming a complete temporary copy onto dst_csv: a
+    reader of the previous dst_csv keeps its previous complete content."""
+    tmp = os.path.join(os.path.dirname(dst_csv), f".{os.path.basename(dst_csv)}.{os.getpid()}.tmp")
+    try:
+        shutil.copyfile(src_csv, tmp)
+        if excluded:
+            remove_subject_rows(tmp, excluded)
+        os.replace(tmp, dst_csv)
+    except BaseException:
+        if exists(tmp):
+            os.remove(tmp)
+        raise
 
 
 def main():

@@ -1,4 +1,4 @@
-"""Run status file of a champollion-pipeline run: <outputs_path>/run_status.json, schema_version 1.
+"""Run status file of a champollion-pipeline run: <outputs_path>/run_status.json, schema_version 2.
 
 The batch GUI, or any reader, follows a run's stage-level progress from this file after the GUI is closed. The file is
 rewritten atomically at run open, at each stage start and end, at run finish (or the end of a run cancelled by SIGTERM
@@ -15,8 +15,10 @@ Inputs:
 
 Outputs:
     <outputs_path>/run_status.json: one JSON object (schema_version, argv, host, pid, started_at, ended_at,
-    heartbeat_at, exit_status, stages [{name, state, started_at, ended_at, exit_code, subjects?}]), subjects being
-    {total, done, failed, skipped, updated_at} in the row of a stage that reported counts. Times are local ISO 8601
+    heartbeat_at, exit_status, state, stages [{name, state, started_at, ended_at, exit_code, subjects?}]), subjects
+    being {total, done, failed, skipped, updated_at} in the row of a stage that reported counts. The run-level state
+    is running until the run ends, then completed (exit status 0), partial (3), failed (any other exit status) or
+    cancelled (SIGTERM or SIGINT, run_cancel.py); sequential and streaming runs alike. Times are local ISO 8601
     date-times with their UTC offset, in milliseconds. When the file cannot be written, one warning names its path and
     the error and the run goes on. A malformed progress.json logs one warning per stage and keeps the last counts.
 
@@ -45,7 +47,7 @@ from champollion_pipeline.stage_progress import write_progress as write_progress
 logger = logging.getLogger(__name__)
 
 RUN_STATUS_FILE = "run_status.json"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 PENDING = "pending"
 RUNNING = "running"
 COMPLETED = "completed"
@@ -57,6 +59,8 @@ SECRET_NAME_PARTS = ("token", "secret", "password", "key")
 REDACTED = "***"
 PROGRESS_POLL_SECONDS = 5.0
 PROGRESS_STOP_TIMEOUT_SECONDS = 30.0
+# The exit status of a partial run (some subjects skipped, no stage failed).
+PARTIAL_EXIT_STATUS = 3
 
 _TERMINAL_STATES = frozenset((COMPLETED, PARTIAL, FAILED))
 
@@ -87,6 +91,16 @@ def stage_state(succeeded: bool, partial: bool) -> str:
         'RunStatusFile.stage_state post: not succeeded or partial or result == "completed"'
     )
     return result
+
+
+def run_state(exit_status: int) -> str:
+    """The run-level state of a run that did not end on a cancel signal: completed for the exit status 0, partial for
+    3, failed for any other value."""
+    if exit_status == 0:
+        return COMPLETED
+    if exit_status == PARTIAL_EXIT_STATUS:
+        return PARTIAL
+    return FAILED
 
 
 def redact_argv(argv: Sequence[str]) -> list[str]:
@@ -137,6 +151,8 @@ class RunStatusFile:
         self._started_at = clock()
         self._ended_at: datetime | None = None
         self._exit_status: int | None = None
+        # The run-level state: running from open until the end write, then run_state(exit_status) or cancelled.
+        self._state: str | None = None
         self._rows: list[dict] = []
         self._path: Path | None = None
         # Set by finish or finish_cancelled: the final document is written, no method writes again.
@@ -158,6 +174,7 @@ class RunStatusFile:
                 {"name": name, "state": PENDING, "started_at": None, "ended_at": None, "exit_code": None}
                 for name in stage_names
             ]
+            self._state = RUNNING
             try:
                 folder.mkdir(parents=True, exist_ok=True)
             except OSError as error:
@@ -229,6 +246,7 @@ class RunStatusFile:
                     row["state"] = CANCELLED
                     row["ended_at"] = self._ended_at
             self._exit_status = exit_status
+            self._state = CANCELLED if cancelled else run_state(exit_status)
             self._write()
 
     def _row(self, name: str) -> dict:
@@ -239,7 +257,7 @@ class RunStatusFile:
         raise ValueError(f"stage {name} has no row in {RUN_STATUS_FILE}")
 
     def _document(self, heartbeat_at: datetime) -> dict:
-        """The schema_version 1 document, keys in schema order."""
+        """The schema_version 2 document, keys in schema order."""
         return {
             "schema_version": SCHEMA_VERSION,
             "argv": self._argv,
@@ -249,6 +267,7 @@ class RunStatusFile:
             "ended_at": _iso(self._ended_at),
             "heartbeat_at": _iso(heartbeat_at),
             "exit_status": self._exit_status,
+            "state": self._state,
             "stages": [_row_document(row) for row in self._rows],
         }
 
