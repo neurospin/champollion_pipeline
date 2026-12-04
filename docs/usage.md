@@ -130,14 +130,16 @@ Every run writes its effective configuration to a replay file in the log folder 
 | `2` | Usage error: an unknown option or a bad value, two forms of one path naming different paths, a `.env` file that is missing or holds a bad value, or an input holding neither kind (Morphologist derived volumes only included) |
 | `3` | Partial run, sequential mode only: no stage failed and at least one stage completed partially (some subjects skipped) |
 
-A sequential run cancelled by a signal received while its stages run exits with 128 plus the signal number. Every process the stages started gets SIGKILL as its first and only signal; no other process gets a signal. In `run_status.json`, the running stage is `cancelled`, the stages not started are `skipped`, and `exit_status` holds the exit status below.
+A run cancelled by a signal exits with 128 plus the signal number, whatever status it would have had otherwise: a sequential run while its stages run, a streaming run from the write of `run_status.json` to its end (model fetch, dataset config, producer workers and consumer, combine). Every process the run started gets SIGKILL as its first and only signal; no other process gets a signal. In `run_status.json`, the run `state` is `cancelled` and `exit_status` holds the exit status below; in sequential mode the running stage is `cancelled` and the stages not started are `skipped`. In streaming mode, the completion marker and the crops of the run's mask version of each scan whose producer worker had not ended are deleted, and so are the rows of the scan being embedded; the tiles of the scans whose worker had ended, and the crops of other mask versions, are kept.
 
 | Exit status | Signal | Meaning |
 |---|---|---|
-| `130` | SIGINT (Ctrl+C) | Run cancelled by SIGINT, sequential mode only |
-| `143` | SIGTERM (`kill <pid>`, a batch GUI or ssh cancel) | Run cancelled by SIGTERM, sequential mode only |
+| `130` | SIGINT (Ctrl+C) | Run cancelled by SIGINT, sequential or streaming mode |
+| `143` | SIGTERM (`kill <pid>`, a batch GUI or ssh cancel) | Run cancelled by SIGTERM, sequential or streaming mode |
 
-Streaming mode exits with status 0, 1 or 3. It exits with status 3 when the Morphologist QC skips at least one acquisition and no scan failed; status 1 still wins when any scan failed.
+The run `state` of `run_status.json` (`schema_version` 2) is `running` until the run ends, then `completed` (exit status 0), `partial` (3), `cancelled` (130 or 143 after the signal) or `failed` (any other exit status).
+
+Streaming mode not cancelled by a signal exits with status 0, 1 or 3. It exits with status 3 when the Morphologist QC skips at least one acquisition and no scan failed; status 1 still wins when any scan failed.
 
 ## Stage 1 — Generate Morphologist Graphs
 

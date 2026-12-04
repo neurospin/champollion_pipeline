@@ -1,9 +1,9 @@
 """Per-scan producer runners of a streaming run: Morphologist graph and cortical_tiles for one scan.
 
-compute_scan_tiles_dir and find_scan_crops_root are the only place the per-scan tiles layout
-<cortical_tiles_output>/scans/<scan path_prefix> (= scans/<subject>/t1mri/<acquisition>, Morphologist's own
-layout) and its crops root are computed; the barrier, the dataset
-config and the consumer import them.
+compute_scan_tiles_dir, compute_scan_crops_dir and find_scan_crops_root are the only place the per-scan tiles
+layout <cortical_tiles_output>/scans/<scan path_prefix> (= scans/<subject>/t1mri/<acquisition>, Morphologist's own
+layout), the crops folder of one mask version and its crops root are computed; the barrier, the dataset config, the
+consumer and the cancel cleanup of the runner import them.
 """
 
 from __future__ import annotations
@@ -75,9 +75,14 @@ def compute_scan_tiles_dir(cortical_tiles_output: str, scan: Scan) -> str:
     return os.path.join(cortical_tiles_output, SCAN_TILES_DIRNAME, scan.path_prefix)
 
 
+def compute_scan_crops_dir(scan_tiles_dir: str, masks_version: str) -> str:
+    """Return <scan_tiles_dir>/<derivatives>/crops/<masks_version>: the crops of one mask version of one scan."""
+    return os.path.join(scan_tiles_dir, DERIVATIVES_FOLDER, "crops", masks_version)
+
+
 def find_scan_crops_root(scan_tiles_dir: str, masks_version: str) -> str | None:
     """Return the 2mm crops directory of one scan's tiles directory, or None when it does not exist."""
-    crops = os.path.join(scan_tiles_dir, DERIVATIVES_FOLDER, "crops", masks_version, "2mm")
+    crops = os.path.join(compute_scan_crops_dir(scan_tiles_dir, masks_version), "2mm")
     return crops if os.path.isdir(crops) else None
 
 

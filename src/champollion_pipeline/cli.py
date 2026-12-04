@@ -466,7 +466,11 @@ def _run_streaming_mode(
     run_log_path: str | None,
     run_status: RunStatusFile | None = None,
 ) -> int:
-    """Run the scan-centric streaming mode after its two guards; run_status, when given, is opened at run level."""
+    """Run the scan-centric streaming mode after its two guards; run_status, when given, is opened at run level.
+
+    From the run_status.json write to the end of the run, SIGTERM or SIGINT cancels it (run_cancellable): the process
+    tree is killed, the outputs of scans stopped mid-run are removed and the exit status is 128 + the signal number.
+    """
     if not config.dataset.embeddings_only:
         logger.error(
             "--mode streaming requires dataset.embeddings_only: true in the --config YAML "
@@ -477,14 +481,18 @@ def _run_streaming_mode(
     write_replay_config(config)
     if run_status is not None:
         run_status.open(config.outputs_path, ())
-    try:
-        from champollion_pipeline.streaming.runner import run_parallel_pipeline
-    except ImportError as e:
-        logger.error(f"could not import champollion_pipeline.streaming.runner: {e}")
-        return 1
-    return run_parallel_pipeline(
-        _build_streaming_settings(config, args, run_log_path), config.dataset, _compute_models_source(config)
-    )
+
+    def _run_streaming() -> int:
+        try:
+            from champollion_pipeline.streaming.runner import run_parallel_pipeline
+        except ImportError as e:
+            logger.error(f"could not import champollion_pipeline.streaming.runner: {e}")
+            return 1
+        return run_parallel_pipeline(
+            _build_streaming_settings(config, args, run_log_path), config.dataset, _compute_models_source(config)
+        )
+
+    return run_cancellable(_run_streaming, run_status)
 
 
 def _apply_input_kind(config: PipelineConfig) -> InputKind | None:

@@ -3,7 +3,8 @@
 One call per process (not thread-safe: RunLogCapture redirects fds 1/2 and the readiness
 checker re-indexes the tiles tree at each poll). Scans already embedded are skipped; a bad
 scan is FAILED, never raised; the loop returns on drain (producers done and nothing ready)
-or on stall.
+or on stall. While one scan is embedded, CONSUMER_EMBEDDING_MARKER in the log folder names it and
+the embeddings files it may append to: after a cancel, the orchestrator deletes that scan's rows.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ from champollion_pipeline.derivatives_layout import compute_region_embeddings_di
 from champollion_pipeline.embedding_engine import EmbeddingEngine
 from champollion_pipeline.file_indexer import ScanId, SubjectEligibilityChecker
 from champollion_pipeline.generate_embeddings import GenerateEmbeddings
+from champollion_pipeline.models.cache import write_json_atomic
 from champollion_pipeline.models.epoch_spec import parse_epoch_specs, resolve_model_epochs
 from champollion_pipeline.process_setup import init_pipeline_process
 
@@ -149,19 +151,52 @@ def _embed_tables(engine: EmbeddingEngine, models: Sequence[tuple[str, str]], sc
     return tables
 
 
-def _embed_scan(engine: EmbeddingEngine, layout: dict, scan: ScanId, dataset: DatasetConfig) -> ConsumerResult:
-    """Embed every model of one ready scan and write its rows; never raises."""
+# Names the scan being embedded and the embeddings files of the run, while that scan is embedded.
+CONSUMER_EMBEDDING_MARKER = "consumer_embedding.json"
+
+
+def _write_embedding_marker(settings: StreamingSettings, layout: dict, scan: ScanId, dataset: DatasetConfig) -> None:
+    """Write CONSUMER_EMBEDDING_MARKER: the scan being embedded and every model file of the run; an OSError fails
+    the scan (_ScanFailure naming the marker)."""
+    path = os.path.join(settings.log_dir, CONSUMER_EMBEDDING_MARKER)
+    base = compute_region_embeddings_dir(dataset.datasets_root, dataset.masks_version)
+    content = {"scan": str(scan), "files": sorted(os.path.join(base, rel) for rel in layout.values())}
+    try:
+        write_json_atomic(path, content)
+    except OSError as error:
+        raise _ScanFailure(f"embedding marker {path} not written: {error}") from error
+
+
+def remove_embedding_marker(log_dir: str) -> None:
+    """Remove CONSUMER_EMBEDDING_MARKER from log_dir; absent: nothing; another OSError: one warning."""
+    path = os.path.join(log_dir, CONSUMER_EMBEDDING_MARKER)
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        return
+    except OSError as error:
+        logger.warning("consumer embedding marker %s not removed: %s", path, error)
+
+
+def _embed_scan(
+    engine: EmbeddingEngine, layout: dict, scan: ScanId, dataset: DatasetConfig, settings: StreamingSettings
+) -> ConsumerResult:
+    """Embed every model of one ready scan and write its rows, the embedding marker naming the scan meanwhile; never
+    raises."""
     logger.log(LOG, "consumer: embedding scan %s", scan.path_prefix)
     tiles = compute_scan_tiles_dir(dataset.cortical_tiles_output, scan)
     try:
         crops = find_scan_crops_root(tiles, dataset.masks_version)
         if crops is None:
             raise _ScanFailure(f"no crops for masks version {dataset.masks_version} under {tiles}")
+        _write_embedding_marker(settings, layout, scan, dataset)
         tables = _embed_tables(engine, list(layout), scan, crops)
         _write_rows(scan, tables, layout, dataset)
     except (Exception, SystemExit) as error:
         logger.error("consumer: scan %s failed: %s: %s", scan.path_prefix, type(error).__name__, error, exc_info=error)
         return ConsumerResult(scan, ConsumerStatus.FAILED)
+    finally:
+        remove_embedding_marker(settings.log_dir)
     logger.log(OUTPUT, "consumer: scan %s embedded (%d models)", scan.path_prefix, len(tables))
     return ConsumerResult(scan, ConsumerStatus.OK)
 
@@ -181,7 +216,7 @@ def _poll_loop(context: dict, pending: list[ScanId], producers_done, results: di
         now = time.monotonic()
         ready = poll_ready_scans(checker, pending)
         for scan in ready:
-            results[scan] = _embed_scan(engine, layout, scan, dataset)
+            results[scan] = _embed_scan(engine, layout, scan, dataset, settings)
         pending = [scan for scan in pending if scan not in ready]
         if ready:
             last_progress = now

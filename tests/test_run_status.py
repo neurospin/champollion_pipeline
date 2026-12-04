@@ -7,8 +7,9 @@ outputs_path folder, while the run waits inside a stage and after it ends.
 
 The child process runs ``champollion_pipeline.cli.main()`` with the orchestrator's stage registry replaced by test
 stages (no BrainVISA, cortical_tiles or champollion_V1 code): each test stage drops an ``entered_<stage>`` file when it
-starts, can wait for a ``release_<stage>`` file, then ends with the outcome the test planned (exit code 0, 3 or 1, or a
-failed validation). The update check is turned off in the child.
+starts, can wait for a ``release_<stage>`` file, then ends with the outcome the test planned (exit code 0, 3 or 1, a
+failed validation, or a SystemExit with a planned code raised inside the stage). The update check is turned off in
+the child.
 """
 
 import json
@@ -79,6 +80,8 @@ class TestStage:
             deadline = time.monotonic() + 300
             while not os.path.exists(release) and time.monotonic() < deadline:
                 time.sleep(0.02)
+        if "system_exit" in self.plan:
+            raise SystemExit(self.plan["system_exit"])
         code = EXIT_CODES[self.plan.get("outcome", "ok")]
         return StageResult(self.name, code in (0, 3), "test stage", return_code=code, partial=code == 3)
 
@@ -177,12 +180,12 @@ def test_status_file_written_before_first_stage(pipeline_run):
 
 
 @pytest.mark.integration
-def test_schema_version_is_one(pipeline_run):
-    """REQ-RUNSTATUS-BDRABCZUK-5243272137D0."""
+def test_schema_version_is_two(pipeline_run):
+    """REQ-RUNSTATUS-BDRABCZUK-D46B9B4DD05D (supersedes REQ-RUNSTATUS-BDRABCZUK-5243272137D0)."""
     status, _ = _completed_status(pipeline_run)
     assert isinstance(status, dict), f"{STATUS_FILE} holds {type(status).__name__}, not a JSON object"
     version = status.get("schema_version")
-    assert type(version) is int and version == 1, f"schema_version is {version!r}, expected the integer 1"
+    assert type(version) is int and version == 2, f"schema_version is {version!r}, expected the integer 2"
 
 
 @pytest.mark.integration
