@@ -12,7 +12,9 @@ REQ-CLISPLIT-BDRABCZUK-1BEA41BADEF3 (cli defines no PipelineStage subclass),
 REQ-CLISPLIT-BDRABCZUK-2A9646866292 (cli.py and pipeline_stages.py at most 1000 lines; budget cli_split_file_lines_max),
 REQ-CLISPLIT-BDRABCZUK-38095C750F40 (importing pipeline_stages adds no toolchain module),
 REQ-CLISPLIT-BDRABCZUK-7ED02864B6B7 (build_args equals the 5911c7a class's when dataset.hf_enabled is true or
-  models_path is non-empty; supersedes A6FA35DCCAA2, narrowed by TASK-MODELSRC-BDRABCZUK-EFFEE1006BFE),
+  models_path is non-empty; supersedes A6FA35DCCAA2, narrowed by TASK-MODELSRC-BDRABCZUK-EFFEE1006BFE; the
+  generate_snapshots argv is compared without the stage 2 selection arguments of REQ-SCANKEY-BDRABCZUK-8FB3B826B148,
+  TASK-SCANKEY-BDRABCZUK-76F87A66BBC2),
 REQ-CLISPLIT-BDRABCZUK-795D691CF5B9 (output_dir equals the 5911c7a class's for every stage class other than
   GenerateMorphologistGraphsStage; supersedes AFFE25E4DDE2, user decision 2026-12-03),
 REQ-RUNSTATUS-BDRABCZUK-3874CB78D44D (stage 1 output folder is <datasets_root>/derivatives/morphologist-6.0;
@@ -161,7 +163,28 @@ def _explicit_models_source(config):
     return bool(config.dataset.hf_enabled or config.models_path)
 
 
-def _assert_same_as_reference(reference, method, configs=None, skip_classes=()):
+# Arguments the snapshots stage passes since TASK-SCANKEY-BDRABCZUK-76F87A66BBC2 (REQ-SCANKEY-BDRABCZUK-8FB3B826B148):
+# the stage 2 graph selection values and --bids, which 5911c7a lacks.
+_SNAPSHOTS_SELECTION_PREFIXES = ("--graph_label=", "--session=", "--run=", "--analysis=", "--scan-choices=")
+
+
+def _without_snapshots_selection(name, outcome):
+    """The generate_snapshots argv without the stage 2 selection arguments; any other outcome unchanged.
+
+    Only the snapshots stage is narrowed: every other stage's argv is compared in full.
+    """
+    if name != "generate_snapshots" or outcome[0] != "returned":
+        return outcome
+    kept = [arg for arg in outcome[1] if arg != "--bids" and not arg.startswith(_SNAPSHOTS_SELECTION_PREFIXES)]
+    return ("returned", kept)
+
+
+def _unchanged(name, outcome):
+    """The outcome as returned: no normalisation."""
+    return outcome
+
+
+def _assert_same_as_reference(reference, method, configs=None, skip_classes=(), normalise=_unchanged):
     new_module = importlib.import_module(NEW_MODULE)
     pairs = [pair for pair in _stage_pairs(reference, new_module) if pair[1].__name__ not in skip_classes]
 
@@ -170,7 +193,7 @@ def _assert_same_as_reference(reference, method, configs=None, skip_classes=()):
     def check(config):
         for name, reference_cls, moved_cls in pairs:
             expected = _outcome(reference_cls, name, config, method)
-            assert _outcome(moved_cls, name, config, method) == expected, (name, method)
+            assert normalise(name, _outcome(moved_cls, name, config, method)) == expected, (name, method)
 
     check()
 
@@ -208,9 +231,16 @@ def test_pipeline_stages_import_adds_no_toolchain_module():
 def test_stage_build_args_equal_reference(reference_cli):
     """REQ-CLISPLIT-BDRABCZUK-7ED02864B6B7: each moved stage class builds the argv of its 5911c7a class.
 
-    Only configs whose models source is explicit (hf_enabled true or models_path non-empty) are compared.
+    Only configs whose models source is explicit (hf_enabled true or models_path non-empty) are compared
+    (REQ-MODELSRC-BDRABCZUK-74BDF84B5789). The generate_snapshots argv is compared without --bids and the stage 2
+    graph selection arguments that REQ-SCANKEY-BDRABCZUK-8FB3B826B148 adds; every other stage's argv in full.
     """
-    _assert_same_as_reference(reference_cli, "build_args", pipeline_configs().filter(_explicit_models_source))
+    _assert_same_as_reference(
+        reference_cli,
+        "build_args",
+        pipeline_configs().filter(_explicit_models_source),
+        normalise=_without_snapshots_selection,
+    )
 
 
 def test_stage_output_dir_equal_reference(reference_cli):

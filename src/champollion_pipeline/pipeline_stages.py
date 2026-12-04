@@ -44,6 +44,18 @@ def _compute_masks_args(dataset: DatasetConfig) -> list[str]:
     return [] if dataset.region_masks else [f"--masks={dataset.masks_version}"]
 
 
+def _compute_graph_selection_args(dataset: DatasetConfig) -> list[str]:
+    """--graph_label per label, --<field>=<value> per non-empty selection filter, then --scan-choices when set.
+
+    The stage 2 graph selection arguments, passed alike to stage 2 and stage 6; --bids is added by each stage.
+    """
+    return [
+        *(f"--graph_label={label}" for label in dataset.graph_label),
+        *(f"--{name}={value}" for name, value in graph_selection_filters(dataset).items()),
+        *([f"--scan-choices={dataset.scan_choices}"] if dataset.scan_choices else []),
+    ]
+
+
 def _compute_region_masks_args(dataset: DatasetConfig) -> list[str]:
     """--region-masks followed by the NAME=VERSION entries on a map run, else nothing; stages 2 to 4 put it last."""
     return [REGION_MASKS_OPTION, *dataset.region_masks] if dataset.region_masks else []
@@ -128,10 +140,7 @@ class RunCorticalTilesStage(PipelineStage):
             args.append(f"--skel-seed={self.config.dataset.skel_seed}")
         if self.config.dataset.labelling_session:
             args.append(f"--labelling_session={self.config.dataset.labelling_session}")
-        args.extend(f"--graph_label={label}" for label in self.config.dataset.graph_label)
-        args.extend(f"--{name}={value}" for name, value in graph_selection_filters(self.config.dataset).items())
-        if self.config.dataset.scan_choices:
-            args.append(f"--scan-choices={self.config.dataset.scan_choices}")
+        args.extend(_compute_graph_selection_args(self.config.dataset))
 
         if self.config.dataset.sk_qc_path:
             args.append(f"--sk_qc_path={self.config.dataset.sk_qc_path}")
@@ -495,6 +504,9 @@ class GenerateSnapshotsStage(PipelineStage):
             args.append(f"--champollion_data_root={self.config.dataset.champollion_data_root}")
         if dataset.labelling_session:
             args.append(f"--labelling_session={dataset.labelling_session}")
+        args.extend(_compute_graph_selection_args(dataset))
+        if dataset.bids:
+            args.append("--bids")
         if dataset.model:
             args.append(f"--model={dataset.model}")
         return args

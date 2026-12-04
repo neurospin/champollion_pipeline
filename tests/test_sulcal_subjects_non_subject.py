@@ -1,7 +1,8 @@
 """Stage 6 sulcal subject listing follows the shared subject-folder rule.
 
 REQ-INPUTKIND-BDRABCZUK-F9B3F4DDFCCD (list_sulcal_subjects) and
-REQ-INPUTKIND-BDRABCZUK-C59879844724 (snapshots input QC rows).
+REQ-SCANKEY-BDRABCZUK-71B6ACE766ED (snapshots input QC rows, one per stage 2 scan keyed by scan key; supersedes the
+subject-name rows of REQ-INPUTKIND-BDRABCZUK-C59879844724, user decision 2026-12-04 17:42).
 Synthetic folders only.
 """
 
@@ -53,7 +54,7 @@ class TestListSulcalSubjects:
 
 
 class TestInputQCSkipsNonSubjects:
-    """REQ-INPUTKIND-BDRABCZUK-C59879844724."""
+    """REQ-SCANKEY-BDRABCZUK-71B6ACE766ED: rows are the scans of the subject folders, keyed <subject>_acq1."""
 
     def test_qc_and_dot_folder_get_no_input_qc_row(self, tmp_path):
         _tree(tmp_path)
@@ -63,4 +64,4 @@ class TestInputQCSkipsNonSubjects:
         written = report.write(str(tmp_path))
         with open(written, encoding="utf-8") as handle:
             ids = [line.split("\t")[0] for line in handle.read().splitlines()[1:]]
-        assert ids == ["sub-a", "sub-b"]
+        assert ids == ["sub-a_acq1", "sub-b_acq1"]

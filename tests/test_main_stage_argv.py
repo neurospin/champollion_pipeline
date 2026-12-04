@@ -299,3 +299,40 @@ class TestSnapshotsLabellingSessionArgv:
         config.dataset.labelling_session = ""
         argv = _captured_argv(main_module, "GenerateSnapshotsStage", "GenerateSnapshots", config)
         assert not [arg for arg in argv if arg.startswith("--labelling_session")], f"argv was {argv!r}"
+
+
+@pytest.mark.unit
+class TestSnapshotsScanSelectionArgv:
+    """The snapshots stage forwards the stage 2 selection options (TASK-SCANKEY-BDRABCZUK-76F87A66BBC2).
+
+    Moved from test_generate_snapshots_scan_key.py, so that the AnalysisSnapshots tests import no Orchestration module.
+    """
+
+    def test_snapshots_stage_args_carry_stage_2_selection(self, main_module):
+        """REQ-SCANKEY-BDRABCZUK-6F26BFCEF17F: the batch snapshots stage passes the scan choices, session and graph
+        labels of stage 2."""
+        config = _base_config(main_module)
+        config.dataset.scan_choices = "/logs/scan_choices.tsv"  # noqa: V101
+        config.dataset.session = "3TV1"  # noqa: V101
+        config.dataset.graph_label = ["manual", "auto"]  # noqa: V101
+
+        args = _captured_argv(main_module, "GenerateSnapshotsStage", "GenerateSnapshots", config)
+
+        assert "--scan-choices=/logs/scan_choices.tsv" in args
+        assert "--session=3TV1" in args
+        assert [arg for arg in args if arg.startswith("--graph_label=")] == [
+            "--graph_label=manual",
+            "--graph_label=auto",
+        ]
+
+    def test_snapshots_stage_args_carry_bids_run_and_analysis(self, main_module):
+        """REQ-SCANKEY-BDRABCZUK-6F26BFCEF17F, user decision Q2: the batch snapshots stage passes --bids, --run and
+        --analysis of stage 2."""
+        config = _base_config(main_module)
+        config.dataset.bids = True  # noqa: V101
+        config.dataset.run = "run-1"  # noqa: V101
+        config.dataset.analysis = "ana-0"  # noqa: V101
+
+        args = _captured_argv(main_module, "GenerateSnapshotsStage", "GenerateSnapshots", config)
+
+        assert ("--bids" in args, "--run=run-1" in args, "--analysis=ana-0" in args) == (True, True, True)

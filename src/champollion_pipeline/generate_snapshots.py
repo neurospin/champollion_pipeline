@@ -36,9 +36,9 @@ from champollion_pipeline.snapshot_types.output_qc import (
     SnapshotFileProgress,
     SnapshotsOutputQC,
 )
+from champollion_pipeline.snapshot_types.scan_rows import add_scan_selection_options, list_scan_graphs
 from champollion_pipeline.snapshot_types.sulcal import (
     discover_sulcal_graphs,
-    find_first_kept_subject_graphs,
     find_sulcal_graphs,
     find_white_mesh,
     generate_sulcal_graph_snapshot,
@@ -177,8 +177,10 @@ class GenerateSnapshots(ScriptBuilder):
             .add_optional_argument("--tiles_level", "Region threshold level (0-3)", default=1, type_=int)
             .add_optional_argument("--champollion_data_root", "Override path to Champollion data directory")
         )
+        add_scan_selection_options(self)
         self._output_qc = SnapshotsOutputQC()
         self._sulcal_items = None
+        self._scans = None
         self._sulcal_shots = None
         self._umap_pairs = None
         self._progress = SnapshotFileProgress()
@@ -227,9 +229,9 @@ class GenerateSnapshots(ScriptBuilder):
     def _stop_on_sulcal_input(self) -> int | None:
         """Discover the sulcal graphs once; return the stage status when the input stops the stage, else None.
 
-        A graph loose in a folder not named sub- gives INPUT_ERROR_STATUS, several subjects folders FAILED_STATUS (no
-        --subject only). Each stop logs one ERROR and writes input_qc.tsv with one qc 0 row; no step runs, no
-        manifest is written.
+        A graph loose in a folder not named sub- or an invalid selection option (ValueError) gives INPUT_ERROR_STATUS,
+        several subjects folders FAILED_STATUS (no --subject only). The stage 2 scans are listed once. Each stop logs
+        one ERROR and writes input_qc.tsv with one qc 0 row; no step runs, no manifest is written.
         """
         morphologist_dir = self._morphologist_dir()
         if morphologist_dir is None or not osp.isdir(morphologist_dir):
@@ -238,10 +240,13 @@ class GenerateSnapshots(ScriptBuilder):
             self._sulcal_items = discover_sulcal_graphs(morphologist_dir)
             if not getattr(self.args, "subject", None):
                 resolve_subjects_dir(morphologist_dir)
+            self._scans = list_scan_graphs(morphologist_dir, self.args, self._sulcal_items)
         except LooseGraphError as error:
             return self._stop_with_input_error(morphologist_dir, error, INPUT_ERROR_STATUS)
         except AmbiguousSubjectsFolders as error:
             return self._stop_with_input_error(morphologist_dir, error, FAILED_STATUS)
+        except ValueError as error:
+            return self._stop_with_input_error(morphologist_dir, error, INPUT_ERROR_STATUS)
         return None
 
     def _stop_with_input_error(self, morphologist_dir, error, status) -> int:
@@ -298,13 +303,7 @@ class GenerateSnapshots(ScriptBuilder):
         report = SnapshotsInputQC()
         morphologist_dir = self._morphologist_dir()
         if run_sulcal and morphologist_dir:
-            check_sulcal_inputs(
-                report,
-                morphologist_dir,
-                getattr(self.args, "subject", None),
-                getattr(self.args, "acquisition", None),
-                items=self._sulcal_items,
-            )
+            check_sulcal_inputs(report, morphologist_dir, self.args, items=self._sulcal_items, scans=self._scans)
         umap_dirs = self._umap_dirs() if run_umap else None
         csvs = list_embedding_csvs(umap_dirs[0], self._umap_regions()) if umap_dirs else []
         check_embedding_inputs(report, csvs)
@@ -332,7 +331,7 @@ class GenerateSnapshots(ScriptBuilder):
         return frozenset(report.excluded()), status
 
     def _run_sulcal(self, size, excluded=frozenset()):
-        """Generate sulcal graph snapshots of the first subject not excluded by the input QC."""
+        """Generate sulcal graph snapshots of the first scan not excluded by the input QC."""
         snapshots = []
         morphologist_dir = self.args.morphologist_dir
         if not morphologist_dir or not osp.exists(morphologist_dir):
@@ -368,17 +367,15 @@ class GenerateSnapshots(ScriptBuilder):
         return snapshots
 
     def _plan_sulcal(self, excluded) -> list:
-        """Plan the sulcal snapshots of the first kept subject once per run and register their files."""
+        """Plan the sulcal snapshots of the first kept scan once per run and register their files."""
         if self._sulcal_shots is not None:
             return self._sulcal_shots
         morphologist_dir = self._morphologist_dir()
         if morphologist_dir is None:
             return []
-        subject = getattr(self.args, "subject", None)
-        acquisition = getattr(self.args, "acquisition", None)
-        by_hemi = find_first_kept_subject_graphs(
-            morphologist_dir, subject, acquisition, excluded, items=self._sulcal_items
-        )
+        if self._scans is None:
+            self._scans = list_scan_graphs(morphologist_dir, self.args, self._sulcal_items)
+        by_hemi = self._scans.find_first_kept(excluded)
         logger.trace(f"Found {sum(len(v) for v in by_hemi.values())} sulcal graph(s)")
         self._sulcal_shots = plan_sulcal_snapshots(morphologist_dir, by_hemi, self.args)
         self._output_qc.expect_each(out for _, out, _ in self._sulcal_shots)
