@@ -12,7 +12,7 @@ passed to run_cortical_tiles.py from the start. With an acquisition column
 import logging
 import os
 import re
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Container, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from os.path import exists, isdir, join
@@ -27,7 +27,7 @@ from champollion_pipeline.file_indexer.scan_id import ScanId
 from champollion_pipeline.process_setup import init_pipeline_process
 from champollion_pipeline.utils.cortical_tiles_config import CROPS_DIRNAME, compute_versioned_crops_dir
 from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER
-from champollion_pipeline.utils.qc_report import ACQUISITION_COLUMN, ID_COLUMN, QC_COLUMN
+from champollion_pipeline.utils.qc_report import ACQUISITION_COLUMN, ID_COLUMN, QC_COLUMN, select_qc_row
 from champollion_pipeline.utils.subject_name import subject_name_problem
 
 logger = logging.getLogger(__name__)
@@ -112,6 +112,58 @@ def compute_conflicting_crop_ids(qc_table: pd.DataFrame) -> list[str]:
     """
     is_kept = _kept_rows_mask(qc_table)
     return sorted(_row_crop_ids(qc_table[~is_kept]) & _row_crop_ids(qc_table[is_kept]))
+
+
+def compute_conflicting_participant_ids(qc_table: pd.DataFrame) -> list[str]:
+    """Sorted participant_ids of a row whose qc is 0 and of a row whose qc is not 0 (_kept_rows_mask).
+
+    Two qc 0 rows (or two non-0 rows) of one participant_id are no conflict. O(rows + n log n).
+    """
+    is_kept = _kept_rows_mask(qc_table)
+    ids = qc_table[ID_COLUMN]
+    return sorted(set(ids[~is_kept]) & set(ids[is_kept]))
+
+
+def compute_participant_passes(qc_table: pd.DataFrame) -> dict[str, bool]:
+    """participant_id -> True when its row's qc is not 0 (_kept_rows_mask), bool values.
+
+    Pre: compute_conflicting_participant_ids(qc_table) == [] (repeated ids then share one verdict). O(rows).
+    """
+    return dict(zip(qc_table[ID_COLUMN], _kept_rows_mask(qc_table).tolist(), strict=True))
+
+
+def compute_subject_folders(crop_id: str, row_ids: Container[str]) -> list[str]:
+    """Sorted ids P in row_ids such that crop_id starts with P + "_": P = crop_id[:i] for each i with crop_id[i] == "_".
+
+    O(len(crop_id)) membership tests, never a scan of row_ids.
+    """
+    return sorted(crop_id[:i] for i, char in enumerate(crop_id) if char == "_" and crop_id[:i] in row_ids)
+
+
+def compute_ambiguous_crop_ids(crop_ids: Collection[str], passes: Mapping[str, bool]) -> list[str]:
+    """Sorted crop ids not in passes whose subject folders hold both a True and a False verdict.
+
+    Subject folders: compute_subject_folders(c, passes). O(sum len(c) + n log n).
+    """
+    return sorted(
+        crop_id
+        for crop_id in crop_ids
+        if crop_id not in passes and len({passes[p] for p in compute_subject_folders(crop_id, passes)}) > 1
+    )
+
+
+def compute_kept_subject_keyed_ids(crop_ids: Collection[str], passes: Mapping[str, bool]) -> set[str]:
+    """Crop ids whose judging row passes: the own row, else the first subject folder row (select_qc_row).
+
+    Pre: compute_ambiguous_crop_ids(crop_ids, passes) == [] (so any candidate folder gives the same verdict).
+    """
+    kept: set[str] = set()
+    for crop_id in crop_ids:
+        folders = compute_subject_folders(crop_id, passes)
+        row = select_qc_row(crop_id, passes, folders[0] if folders else None)
+        if row is not None and passes[row]:
+            kept.add(crop_id)
+    return kept
 
 
 def compute_shadowing_ids(pruned: Collection[str], kept: Collection[str]) -> dict[str, tuple[str, ...]]:
@@ -268,29 +320,23 @@ class PruneFailedSubjects(ScriptBuilder):
         return subjects
 
     def _read_passing_subjects(self, qc_path: str) -> set:
-        """Return set of subject IDs with qc != 0."""
-        sep = "\t" if qc_path.endswith(".tsv") else ","
-        qc_file = pd.read_csv(qc_path, sep=sep)
-        qc_file["participant_id"] = qc_file["participant_id"].astype(str)
-        passing = qc_file[qc_file["qc"] != 0]["participant_id"].tolist()
-        return set(passing)
+        """participant_ids of the rows whose qc is not 0."""
+        table = self._read_qc_table(qc_path)
+        return set(table.loc[_kept_rows_mask(table), ID_COLUMN])
 
-    def _read_acquisition_table(self, qc_path: str) -> pd.DataFrame | None:
-        """The QC file as exact strings when its header has the acquisition column, else None."""
+    def _read_qc_table(self, qc_path: str) -> pd.DataFrame:
+        """The QC file as exact strings: tab-separated for .tsv, else comma-separated; no NA parsing."""
         sep = "\t" if qc_path.endswith(".tsv") else ","
-        qc_table = pd.read_csv(qc_path, sep=sep, dtype=str, keep_default_na=False)
-        if ACQUISITION_COLUMN not in qc_table.columns:
-            return None
-        return qc_table
+        return pd.read_csv(qc_path, sep=sep, dtype=str, keep_default_na=False)
 
     def _select_subjects(self, all_subjects: set[str]) -> tuple[set[str], dict[str, tuple[str, ...]]]:
-        """(to_remove, shadowing): by crop id with an acquisition column, else by participant_id with no shadowing.
+        """(to_remove, shadowing): by crop id with an acquisition column; no acquisition column: _select_subject_keyed.
 
-        Raises ValueError, before any listing or deletion, when an acquisition QC file has conflicting rows.
+        Raises ValueError, before any listing or deletion, when the QC file has conflicting or ambiguous rows.
         """
-        qc_table = self._read_acquisition_table(self.args.qc)
-        if qc_table is None:
-            return all_subjects - self._read_passing_subjects(self.args.qc), {}
+        qc_table = self._read_qc_table(self.args.qc)
+        if ACQUISITION_COLUMN not in qc_table.columns:
+            return self._select_subject_keyed(all_subjects, qc_table)
         conflicting = compute_conflicting_crop_ids(qc_table)
         if conflicting:
             raise ValueError(
@@ -300,6 +346,27 @@ class PruneFailedSubjects(ScriptBuilder):
         kept = compute_kept_crop_ids(qc_table)
         to_remove = all_subjects - kept
         return to_remove, compute_shadowing_ids(to_remove, kept)
+
+    def _select_subject_keyed(
+        self, all_subjects: set[str], qc_table: pd.DataFrame
+    ) -> tuple[set[str], dict[str, tuple[str, ...]]]:
+        """(to_remove, shadowing) without an acquisition column; ValueError on conflicting or ambiguous rows."""
+        conflicting = compute_conflicting_participant_ids(qc_table)
+        if conflicting:
+            raise ValueError(
+                f"Refusing to prune: --qc {self.args.qc} has a row with qc 0 and a row with a qc value other than 0 "
+                f"for each of these participant_ids: {conflicting}"
+            )
+        passes = compute_participant_passes(qc_table)
+        ambiguous = compute_ambiguous_crop_ids(all_subjects, passes)
+        if ambiguous:
+            raise ValueError(
+                f"Refusing to prune: --qc {self.args.qc} has no row for each of these crop ids and the rows of their "
+                f"candidate subject folders disagree on qc: {ambiguous}"
+            )
+        kept = compute_kept_subject_keyed_ids(all_subjects, passes)
+        to_remove = all_subjects - kept
+        return to_remove, compute_shadowing_ids(to_remove, kept | {p for p, ok in passes.items() if ok})
 
     def default_log_path(self) -> str:
         """Run-log path of a bare --log: <output>/.log/prune_failed_subjects_<stamp>.log (<output> = derivatives)."""

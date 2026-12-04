@@ -17,7 +17,7 @@ import logging
 import numbers
 import os
 import tempfile
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Container, Iterable, Mapping, Sequence
 from typing import Protocol, TextIO
 
 ID_COLUMN = "participant_id"
@@ -322,6 +322,16 @@ def fetch_grouped_crop_qc_rows(
         'crop_qc_groups.fetch_grouped_crop_qc_rows post: all(row["qc"] in (0, 1) for row in result)'
     )
     return result
+
+
+def select_qc_row(scan_id: str, row_ids: Container[str], subject_folder: str | None = None) -> str | None:
+    """The QC row id that judges scan_id: scan_id when it is in row_ids, else subject_folder when it is given and in
+    row_ids, else None."""
+    if scan_id in row_ids:
+        return scan_id
+    if subject_folder is not None and subject_folder in row_ids:
+        return subject_folder
+    return None
 
 
 def compute_participant_id(key: str, is_bids: bool) -> str:

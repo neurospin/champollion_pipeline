@@ -67,6 +67,16 @@ class TestFilenameTokenMatch:
         _prune_failed_with_siblings(tmp_path)
         assert not target.exists()
 
+    def test_pruning_default_acquisition_key_keeps_files_of_other_acquisition(self, tmp_path):
+        """DEF-SCANKEY-BDRABCZUK-D0493257E1D5, REQ-SCANKEY-BDRABCZUK-87B4FB0C1DB0.
+
+        subj01 (default_acquisition, bare folder key) fails; subj01_3TV1 passes and holds subj01 as a token.
+        """
+        _make_crops(tmp_path, ("subj01", "subj01_3TV1"))
+        kept = [crop_file(tmp_path, "region_a", "R", "subj01_3TV1"), touch(skeleton_file(tmp_path, "R", "subj01_3TV1"))]
+        run_prune(tmp_path, [("subj01", 0), ("subj01_3TV1", 1)])
+        assert [p.exists() for p in kept] == [True, True]
+
 
 # ---------------------------------------------------------------------------
 # REQ-PATTERNS-BDRABCZUK-742BCBF9CDAF: siblings whose ID contains the pruned ID
