@@ -19,7 +19,13 @@ from pathlib import Path
 
 import pytest
 
-from tests.acquisition_choice_fixtures import SCAN_CHOICES_OPTION, bids_tree, classic_tree, scan_choices_file
+from tests.acquisition_choice_fixtures import (
+    SCAN_CHOICES_OPTION,
+    SESSION_OPTION,
+    bids_tree,
+    classic_tree,
+    scan_choices_file,
+)
 from tests.main_input_autodetect_harness import (
     DATASETS,
     MORPHOLOGIST_6,
@@ -32,10 +38,12 @@ from tests.main_input_autodetect_harness import (
     _run_stages,
     _terminal,
 )
+from tests.stage2_layout import _stub_whole_brain_functions  # noqa: F401, V103 - autouse fixture
 
 pytestmark = pytest.mark.unit  # noqa: V107
 
 PLAN_OPTION = "--plan"
+ACQUISITION_DEFAULT_OPTION = "--acquisition-default"
 STREAMING_MODE = "streaming"
 ANSWERS = ("3TV0", "3TV0", "*", "*", "*", "t1", "1")
 STOP_CASES = ("both", "sourcedata", "two_outputs")
@@ -84,6 +92,46 @@ def test_plan_acquisition_choices_leave_out_scan_choices_lines(main_module, monk
     config = _config(main_module, tmp_path, root)
     plan = _plan(main_module, monkeypatch, config, "--stages", STAGE2, SCAN_CHOICES_OPTION, str(choices))
     assert plan.get("acquisition_choices") == {"aa02": ["3TV0", "3TV1"]}, plan
+
+
+def _input_qc_ids(plan: dict) -> list[str]:
+    """The participant_id of each input_qc row of ``plan``, sorted."""
+    rows = plan.get("input_qc")
+    assert isinstance(rows, list), plan
+    return sorted(str(row["participant_id"]) for row in rows)
+
+
+def test_plan_acquisition_choices_empty_with_session(main_module, monkeypatch, tmp_path):
+    """REQ-SCANKEY-BDRABCZUK-59EF18366597 (DEF-SCANKEY-BDRABCZUK-87980D2DFD50): --session 3TV keeps both acquisition
+    folders of aa01; the run asks nothing (choose_scans: a non-empty --session means no prompt and no stop), so
+    acquisition_choices is the empty object."""
+    _batch(monkeypatch)
+    root = _morphologist_root(tmp_path, {"aa01": ("3TV0", "3TV1"), "aa02": ("3TV0",)})
+    config = _config(main_module, tmp_path, root)
+    plan = _plan(main_module, monkeypatch, config, "--stages", STAGE2, SESSION_OPTION, "3TV")
+    assert plan.get("acquisition_choices") == {}, plan
+
+
+def test_plan_applies_acquisition_default_to_input_qc_rows(main_module, monkeypatch, tmp_path):
+    """REQ-SCANKEY-BDRABCZUK-DA7B7092A372 (DEF-SCANKEY-BDRABCZUK-F4232850EEA3): --acquisition-default 3TV0 then 3TV2
+    decides aa01 (3TV0) and aa02 (3TV2): input_qc holds one row each, keyed <subject>_<acquisition> (user decision
+    2026-12-04 Q1: a named acquisition keys the scan), none for the acquisition folders the defaults leave out."""
+    _batch(monkeypatch)
+    root = _morphologist_root(tmp_path, {"aa01": ("3TV0", "3TV1"), "aa02": ("3TV1", "3TV2")})
+    defaults = [arg for name in ("3TV0", "3TV2") for arg in (ACQUISITION_DEFAULT_OPTION, name)]
+    plan = _plan(main_module, monkeypatch, _config(main_module, tmp_path, root), "--stages", STAGE2, *defaults)
+    assert _input_qc_ids(plan) == ["aa01_3TV0", "aa02_3TV2"], plan
+
+
+def test_plan_applies_scan_choices_to_input_qc_rows(main_module, monkeypatch, tmp_path):
+    """REQ-SCANKEY-BDRABCZUK-DA7B7092A372: a --scan-choices line gives aa01 3TV1 (the line wins over the default);
+    --acquisition-default 3TV0 decides aa02: input_qc holds aa01_3TV1 and aa02_3TV0 only, as the real run keys them."""
+    _batch(monkeypatch)
+    root = _morphologist_root(tmp_path, {"aa01": ("3TV0", "3TV1"), "aa02": ("3TV0", "3TV1")})
+    choices = scan_choices_file(tmp_path / "choices.tsv", {"aa01": "3TV1"})
+    args = ("--stages", STAGE2, SCAN_CHOICES_OPTION, str(choices), ACQUISITION_DEFAULT_OPTION, "3TV0")
+    plan = _plan(main_module, monkeypatch, _config(main_module, tmp_path, root), *args)
+    assert _input_qc_ids(plan) == ["aa01_3TV1", "aa02_3TV0"], plan
 
 
 def _acquisitions_config(main_module, tmp_path):

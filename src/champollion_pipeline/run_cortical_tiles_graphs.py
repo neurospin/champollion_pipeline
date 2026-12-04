@@ -144,15 +144,24 @@ def list_subject_graphs(  # noqa: PLR0913 - keyword-only run options beside the 
     return listing
 
 
-def list_run_graphs(input_abs: str, args: argparse.Namespace, glob_select: Select) -> GraphListing | None:
+def list_run_graphs(
+    input_abs: str,
+    args: argparse.Namespace,
+    glob_select: Select,
+    *,
+    choices: Mapping[str, ScanChoice] | None = None,
+) -> GraphListing | None:
     """The graph listing of a stage 2 run: always without --path_to_graph; with it, only when --session or
     --scan-choices narrows a non-BIDS run (the folders --path_to_graph matches are then listed, and the rest of the
     run is a map run). None for the legacy --path_to_graph route. One WARNING per unlabelled listing found by graph
     discovery. A --scan-choices file that cannot be read raises ScanChoicesFileError, a ValueError.
 
     glob_select: the --path_to_graph glob (run_cortical_tiles_inputs.glob_graph_items), passed in by the caller.
+    choices: when not None, the scan choices to apply in place of the --scan-choices file (not read then): the
+    in-memory answers of plan_mode.
     """
-    choices = read_scan_choices(args.scan_choices) if args.scan_choices else {}
+    if choices is None:
+        choices = read_scan_choices(args.scan_choices) if args.scan_choices else {}
     narrows = not args.bids and bool(args.session or choices)
     if args.path_to_graph is not None and not narrows:
         return None

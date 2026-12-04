@@ -20,8 +20,9 @@ from typing import TextIO
 
 from champollion_pipeline._stage_base import PipelineStage
 from champollion_pipeline.config import PipelineConfig
-from champollion_pipeline.scan_choice import list_acquisition_choices
+from champollion_pipeline.scan_choice import plan_acquisitions
 from champollion_pipeline.utils.input_kind import InputKind
+from champollion_pipeline.utils.scan_choices import ScanChoice
 
 PLAN_OPTION = "--plan"
 SCHEMA_VERSION = 1
@@ -91,9 +92,15 @@ def compute_plan_paths(config: PipelineConfig) -> dict[str, object]:
 
 
 def compute_input_qc(
-    config: PipelineConfig, stages: Sequence[str], registry: Mapping[str, type[PipelineStage]]
+    config: PipelineConfig,
+    stages: Sequence[str],
+    registry: Mapping[str, type[PipelineStage]],
+    choices: Mapping[str, ScanChoice] | None = None,
 ) -> list[dict[str, object]] | None:
-    """The input QC rows the first stage would write (stage 1 or 2 first), else None."""
+    """The input QC rows the first stage would write (stage 1 or 2 first), else None.
+
+    choices, when not None, stands in for the answers file choose_scans would write (stage 2 only).
+    """
     if not stages or stages[0] not in INPUT_QC_STAGES:
         return None
     stage = registry[stages[0]](name=stages[0], config=config, logger=logging.getLogger(PIPELINE_LOGGER))
@@ -104,6 +111,8 @@ def compute_input_qc(
         script.parse_args(stage.build_args())
     except SystemExit:
         return []
+    if stages[0] == CORTICAL_TILES_STAGE:
+        return script.compute_input_qc_rows(choices)
     return script.compute_input_qc_rows()
 
 
@@ -121,7 +130,8 @@ def build_plan(
     registry: Mapping[str, type[PipelineStage]],
 ) -> dict[str, object]:
     """The plan: schema_version, input_kind, paths, stages, input_qc, subjects, acquisition_choices."""
-    input_qc = compute_input_qc(config, stages, registry)
+    acquisitions = plan_acquisitions(config)
+    input_qc = compute_input_qc(config, stages, registry, acquisitions.choices)
     result: dict[str, object] = {
         "schema_version": SCHEMA_VERSION,
         "input_kind": None if kind is None else kind.value,
@@ -129,7 +139,7 @@ def build_plan(
         "stages": list(stages),
         "input_qc": input_qc,
         "subjects": compute_subjects(input_qc),
-        "acquisition_choices": list_acquisition_choices(config),
+        "acquisition_choices": acquisitions.open_choices,
     }
     assert result["schema_version"] == 1, 'plan_mode.build_plan post: result["schema_version"] == 1'
     return result
