@@ -708,20 +708,32 @@ class TestSnapshotsInputQC:
         assert (rows["sub-02"]["qc"], rows["sub-02"]["reason"]) == (0, "nonfinite_embedding_S.Or._left")
 
     def test_several_reasons_joined_by_semicolons(self, temp_dir):
-        """REQ 04C1D2865B16: a subject failing two checks gets both reasons joined by semicolons."""
-        morph = os.path.join(temp_dir, "morphologist")
-        # A graph with no hemisphere attribute leaves both hemisphere lists of the subject empty.
-        folds = Path(morph) / "sub-01" / "t1mri" / "default_analysis" / "folds"
-        folds.mkdir(parents=True)
-        (folds / "graph.arg").touch()
-        output_dir = os.path.join(temp_dir, "out")
+        """REQ 04C1D2865B16: a subject failing two checks gets both reasons joined by semicolons.
 
-        with patch(_RENDER_SULCAL, side_effect=lambda graph_path, out, *a, **k: out):
-            _run_snapshots(["--output_dir", output_dir, "--morphologist_dir", morph, "--sulcal-only"])
+        Scan sub-01 (default_acquisition keys the bare subject) has only a right graph, and its embeddings ID is
+        missing from the right CSV of S.Or.: one sulcal and one embedding reason in the same row (user decisions Q1
+        and Q3 2026-12-04: rows are stage 2's scans; an unsided graph gives stage 2 no scan, hence no row).
+        """
+        morph = os.path.join(temp_dir, "morphologist")
+        _morphologist_subject(morph, "sub-01", graphs=("R",))
+        embeddings = os.path.join(temp_dir, "embeddings")
+        _embeddings_csv(embeddings, "S.Or.", "left", [("sub-01", 0.1, 0.2), ("sub-02", 0.3, 0.4)])
+        _embeddings_csv(embeddings, "S.Or.", "right", [("sub-02", 0.5, 0.6)])
+        reference = os.path.join(temp_dir, "reference")
+        _umap_reference(reference, "S.Or.", "left")
+        _umap_reference(reference, "S.Or.", "right")
+        output_dir = os.path.join(temp_dir, "out")
+        args = ["--output_dir", output_dir, "--morphologist_dir", morph, "--embeddings_dir", embeddings]
+
+        with (
+            patch(_RENDER_SULCAL, side_effect=lambda graph_path, out, *a, **k: out),
+            patch(_LOAD_UMAP_MODEL, side_effect=lambda path: _RecordingUmapModel()),
+        ):
+            _run_snapshots([*args, "--reference_data_dir", reference])
 
         row = _qc_rows(output_dir)["sub-01"]
         assert row["qc"] == 0
-        assert set(row["reason"].split(";")) == {"missing_sulcal_graph_left", "missing_sulcal_graph_right"}
+        assert set(row["reason"].split(";")) == {"missing_sulcal_graph_left", "missing_embedding_S.Or._right"}
 
     def test_sulcal_step_skips_excluded_subject(self, temp_dir):
         """REQ BB1489CABD7D: the sulcal step renders no graph of a subject with qc 0."""

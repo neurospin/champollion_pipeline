@@ -439,9 +439,13 @@ class TestUnrenderedGraphsLogged:
     """
 
     def test_left_out_graph_path_is_logged_at_info(self, tmp_path, pipeline_caplog):
+        """The left-out graph is a second left graph of the rendered scan 3TV2 (folds 3.2): stage 6 renders only
+        graphs of one scan (REQ-SCANKEY-BDRABCZUK-118AC12B0827, user decision Q3 2026-12-04)."""
         subjects = _senior_two_acquisitions(tmp_path)
+        second = _senior_session_graph(subjects, "3TV2").as_posix().replace("/folds/3.1/", "/folds/3.2/")
+        (left_out,) = _touch(subjects, second)
         _run(_script(tmp_path, subjects))
-        left_out = str(_senior_session_graph(subjects, "3TV10"))
+        left_out = str(left_out)
         assert [
             r
             for r in pipeline_caplog.records

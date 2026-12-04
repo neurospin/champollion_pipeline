@@ -274,22 +274,6 @@ def find_sulcal_graphs_by_hemi(morphologist_dir, subject, acquisition=None, item
     return {hemi: [graph_path(morphologist_dir, item) for item in found] for hemi, found in by_hemi.items()}
 
 
-def find_first_kept_subject_graphs(morphologist_dir, subject=None, acquisition=None, excluded=frozenset(), items=None):
-    """Return the graph items by hemisphere of the first non-excluded subject that has a sulcal graph.
-
-    Subjects are taken in ``list_sulcal_subjects`` order; when none qualifies, both hemisphere lists are empty.
-    """
-    if items is None:
-        items = discover_sulcal_graphs(morphologist_dir)
-    for name in list_sulcal_subjects(morphologist_dir, subject, items):
-        if name in excluded:
-            continue
-        by_hemi = find_sulcal_graph_items_by_hemi(morphologist_dir, name, acquisition, items)
-        if any(by_hemi.values()):
-            return by_hemi
-    return {hemi: [] for hemi in HEMISPHERES}
-
-
 def choose_hemisphere_graphs(morphologist_dir, items, sessions, explicit):
     """Return the items of one hemisphere to render from: a labelling session's, else the labelled ones.
 

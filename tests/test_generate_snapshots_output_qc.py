@@ -123,9 +123,13 @@ def _tiles_args(temp_dir, masks=("L", "R")):
     return [*_output_args(temp_dir), "--cortical_tiles_dir", str(crops.parent.parent), "--tiles-only"]
 
 
-def _second_acquisition_left_graph(temp_dir, subject="sub-01"):
-    """Add a left sulcal graph of ``subject`` in a wk40 acquisition, making the left hemisphere ambiguous."""
-    folds = Path(temp_dir) / "morphologist" / subject / "t1mri" / "wk40" / "default_analysis" / "folds"
+def _second_left_graph_of_the_scan(temp_dir, subject="sub-01"):
+    """Add a second left sulcal graph to ``subject``'s default_acquisition scan, in analysis folder 1.
+
+    The scan then holds two left graphs and one right graph, so the left hemisphere is ambiguous within one scan.
+    A graph of another acquisition would be another scan (TASK-SCANKEY-BDRABCZUK-76F87A66BBC2, user decision Q1).
+    """
+    folds = Path(temp_dir) / "morphologist" / subject / "t1mri" / "default_acquisition" / "1" / "folds" / "3.1"
     folds.mkdir(parents=True)
     (folds / f"Lsulci_{subject}.arg").touch()
 
@@ -179,7 +183,7 @@ class TestExpectedSulcalFiles:
     def test_ambiguous_hemisphere_gives_a_row(self, temp_dir):
         """REQ-SNAPSULC-BDRABCZUK-9924F275B219: a hemisphere with two graphs still has its file row."""
         args = _sulcal_args(temp_dir)
-        _second_acquisition_left_graph(temp_dir)
+        _second_left_graph_of_the_scan(temp_dir)
         _run_stage(args)
         assert sorted(_rows(temp_dir)) == [SULCAL_LEFT, SULCAL_RIGHT]
 
@@ -437,7 +441,7 @@ class TestSeveralGraphsOfAHemisphereQc:
     def test_first_graph_row_holds_qc_1(self, temp_dir):
         """The left hemisphere with two graphs: the first renders, the row holds qc 1 and no reason."""
         args = _sulcal_args(temp_dir)
-        _second_acquisition_left_graph(temp_dir)
+        _second_left_graph_of_the_scan(temp_dir)
         _run_stage(args)
         row = _rows(temp_dir).get(SULCAL_LEFT)
         assert row is not None, "no output_qc.tsv row for the left hemisphere"
@@ -446,5 +450,5 @@ class TestSeveralGraphsOfAHemisphereQc:
     def test_several_graphs_of_a_hemisphere_keep_the_run_complete(self, temp_dir):
         """The left-out graph does not make the stage partial: it returns 0."""
         args = _sulcal_args(temp_dir)
-        _second_acquisition_left_graph(temp_dir)
+        _second_left_graph_of_the_scan(temp_dir)
         assert _run_stage(args) == 0

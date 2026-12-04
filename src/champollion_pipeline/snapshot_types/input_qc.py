@@ -1,7 +1,7 @@
-"""Stage 6 input QC: per-subject checks of the snapshot inputs, run once before any render.
+"""Stage 6 input QC: per-scan checks of the snapshot inputs, run once before any render.
 
-Sulcal subjects are checked for one sulcal graph per hemisphere (and a white
-mesh, reported but not excluding); embeddings IDs for a finite row in every
+Sulcal scans, keyed and selected as stage 2 keeps them (scan_rows), are checked for one sulcal graph per hemisphere
+(and a white mesh, reported but not excluding); embeddings IDs for a finite row in every
 selected CSV. Results go to ``input_qc.tsv`` in the snapshots folder through the shared QC
 report writer. Region-level gaps (UMAP reference files, crop masks, region
 graphs) are reported as single warning lines and never give a row.
@@ -14,10 +14,11 @@ import os
 import os.path as osp
 from collections.abc import Sequence
 
+from champollion_pipeline.file_indexer.pipeline_checks import natural_key
+from champollion_pipeline.snapshot_types.scan_rows import list_scan_graphs
 from champollion_pipeline.snapshot_types.sulcal import (
     HEMISPHERES,
     discover_sulcal_graphs,
-    find_sulcal_graph_items_by_hemi,
     find_white_mesh,
     graph_path,
     list_sulcal_subjects,
@@ -79,34 +80,44 @@ class SnapshotsInputQC:
         return path
 
 
-def check_sulcal_inputs(report, morphologist_dir, subject=None, acquisition=None, items=None) -> None:
-    """Record a missing sulcal graph per hemisphere (qc 0), missing white meshes (column only) and graph-less subjects.
+def check_sulcal_inputs(report, morphologist_dir, args=None, items=None, scans=None) -> None:
+    """Record a missing sulcal graph per hemisphere of each stage 2 scan (qc 0), missing white meshes (column only)
+    and graph-less subjects.
 
-    ``items`` is the discover_graphs result when the caller holds it, else it is discovered now. With no subject and no
-    graph anywhere, one row for ``morphologist_dir`` holds the reason ``no graph found``. A subject name that no graph
-    carries as its subject attribute gets the same reason.
+    ``items`` is the discover_graphs result and ``scans`` the list_scan_graphs result when the caller holds them, else
+    they are computed now. With no subject and no graph anywhere, one row for ``morphologist_dir`` holds the reason
+    ``no graph found``. A subject name that no graph carries as its subject attribute gets the same reason. A subject
+    folder holding graphs of which stage 2 keeps no scan gets no row. Rows are registered in natural order of their
+    participant_id.
     """
     if items is None:
         items = discover_sulcal_graphs(morphologist_dir)
-    names = list_sulcal_subjects(morphologist_dir, subject, items)
+    names = list_sulcal_subjects(morphologist_dir, getattr(args, "subject", None), items)
     if not names:
         report.add_reason(str(morphologist_dir), NO_GRAPH_REASON)
         return
+    if scans is None:
+        scans = list_scan_graphs(morphologist_dir, args, items)
     graphed = {item.attributes["subject"] for item in items}
-    for name in names:
-        report.add_subject(name)
-        if name not in graphed:
-            report.add_reason(name, NO_GRAPH_REASON)
-            continue
-        by_hemi = find_sulcal_graph_items_by_hemi(morphologist_dir, name, acquisition, items)
-        missing_mesh = []
-        for hemi in HEMISPHERES:
-            if not by_hemi[hemi]:
-                report.add_reason(name, f"missing_sulcal_graph_{hemi}")
-            elif find_white_mesh(graph_path(morphologist_dir, by_hemi[hemi][0]), by_hemi[hemi][0].attributes) is None:
-                missing_mesh.append(hemi)
-        if missing_mesh:
-            report.set_missing_white_mesh(name, missing_mesh)
+    graphless = [name for name in names if name not in graphed]
+    for key in sorted([*scans.by_key, *graphless], key=natural_key):
+        if key in scans.by_key:
+            _check_scan(report, morphologist_dir, key, scans.by_key[key])
+        else:
+            report.add_reason(key, NO_GRAPH_REASON)
+
+
+def _check_scan(report, morphologist_dir, key, by_hemi) -> None:
+    """Register scan ``key``: a reason per hemisphere with no graph, the white mesh of each hemisphere's first graph."""
+    report.add_subject(key)
+    missing_mesh = []
+    for hemi in HEMISPHERES:
+        if not by_hemi[hemi]:
+            report.add_reason(key, f"missing_sulcal_graph_{hemi}")
+        elif find_white_mesh(graph_path(morphologist_dir, by_hemi[hemi][0]), by_hemi[hemi][0].attributes) is None:
+            missing_mesh.append(hemi)
+    if missing_mesh:
+        report.set_missing_white_mesh(key, missing_mesh)
 
 
 def _is_finite(value) -> bool:

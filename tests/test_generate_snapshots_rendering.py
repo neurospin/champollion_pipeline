@@ -681,17 +681,18 @@ class TestRunSulcalStep:
 
     def test_multiple_acquisitions_render_the_first_and_log_the_others_at_info(self, tmp_path, pipeline_caplog):
         """REQ-ARGDISC-BDRABCZUK-3A36B34AB8C8 (supersedes REQ-PATTERNS BE886184ADEA): the other graph is logged
-        at INFO and no ERROR is logged."""
+        at INFO and no ERROR is logged. Both left graphs sit in one scan (two analyses of acquisition wk30): each
+        acquisition is its own scan (TASK-SCANKEY-BDRABCZUK-76F87A66BBC2, user decisions Q1 and Q3)."""
         morpho = tmp_path / "morphologist"
-        for acq in ("wk30", "wk40"):
-            folds = morpho / "t1mri" / acq / "default_analysis" / "folds"
+        for analysis in ("default_analysis", "other_analysis"):
+            folds = morpho / "t1mri" / "wk30" / analysis / "folds"
             folds.mkdir(parents=True)
             (folds / "Lsulci.arg").touch()
 
         script = self._script(tmp_path, ["--morphologist_dir", str(morpho)])
         with patch.object(gs, "generate_sulcal_graph_snapshot", side_effect=lambda *a, **k: a[1]) as render:
             script._run_sulcal((800, 600))
-        left_out = str(morpho / "t1mri" / "wk40" / "default_analysis" / "folds" / "Lsulci.arg")
+        left_out = str(morpho / "t1mri" / "wk30" / "other_analysis" / "folds" / "Lsulci.arg")
         naming = _records_at(pipeline_caplog, logging.INFO, left_out)
         assert (render.call_count, len(naming), naming[0].name) == (1, 1, "champollion_pipeline.generate_snapshots")
         assert not _records_at(pipeline_caplog, logging.ERROR, "")

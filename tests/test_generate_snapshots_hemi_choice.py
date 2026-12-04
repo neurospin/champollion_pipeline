@@ -43,9 +43,15 @@ class TestAmbiguousHemisphere:
         assert left == [str(a / "Lsulci.arg")]
 
     def test_left_out_graph_is_logged_at_info_and_no_error(self, tmp_path, caplog):
+        """Two left graphs of ONE scan (wk30, folds 3.1 and 3.2): stage 6 renders only graphs of one scan (REQ-
+        SCANKEY-BDRABCZUK-118AC12B0827, user decision Q3 2026-12-04), so the left-out graph is the second of that
+        scan's pool, not a graph of another acquisition."""
         morpho = tmp_path / "morpho"
-        _folds(morpho, "wk30", ["Lsulci.arg"])
-        b = _folds(morpho, "wk40", ["Lsulci.arg"])
+        folds = _folds(morpho, "wk30", [])
+        for version in ("3.1", "3.2"):
+            (folds / version).mkdir()
+            (folds / version / "Lsulci.arg").touch()
+        b = folds / "3.2"
         with caplog.at_level(logging.DEBUG):
             _run(_script(tmp_path, morpho))
         infos = [r.getMessage() for r in caplog.records if r.levelno == logging.INFO]
