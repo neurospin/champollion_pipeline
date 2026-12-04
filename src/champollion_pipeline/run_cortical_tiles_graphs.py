@@ -59,14 +59,15 @@ GRAPH_FILTER_HELP = (
 )
 SESSION_EXTRA = (
     " Without --bids, it matches the t1mri acquisition folder name of a classic subject folder "
-    "(<subject>/t1mri/<acquisition>) the same way."
+    "(<subject>/t1mri/<acquisition>) the same way: every acquisition folder it matches is kept."
 )
 SCAN_CHOICES_HELP = (
     "Tab-separated file with a header line and the columns participant_id (subject folder name), acquisition (t1mri "
     "acquisition folder name, empty for a subject folder holding no t1mri folder), graph_label (a label) and "
     "graph_folder (a graph folder relative to the subject folder; one line per folder). Without --bids, for each "
-    "subject folder named, only the graphs of that acquisition folder are listed; in both modes, only the graphs of "
-    "its graph_label labelling set and of its graph_folder folders. Default empty: no file."
+    "subject folder named, only the graphs of the acquisition folders on its lines are listed (one line per "
+    "acquisition folder); in both modes, only the graphs of its graph_label labelling set and of its graph_folder "
+    "folders. Default empty: no file."
 )
 
 
@@ -85,10 +86,6 @@ class GraphListing:
     subjects: dict[str, str] = field(default_factory=dict)
     unlabelled: dict[str, tuple[str, ...]] = field(default_factory=dict)
     several_sets: dict[str, tuple[str, ...]] = field(default_factory=dict)
-
-    def has_side(self, subject: str, side: str) -> bool:
-        """True when an entry of the subject folder ``subject`` lists a graph of ``side``."""
-        return any(self.graphs[key].get(side) for key, owner in self.subjects.items() if owner == subject)
 
 
 def graph_filters(session: str, run: str, analysis: str) -> dict[str, str]:

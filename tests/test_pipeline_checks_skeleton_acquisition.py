@@ -2,7 +2,7 @@
 """Pre-check of main.py on classic scans held in acquisition folders other than default_acquisition.
 
 TASK-ARGDISC-BDRABCZUK-9B90729D19E2, user decision 2026-11-30 12:15. A classic Morphologist tree may hold several
-acquisition folders per subject (visits such as 3TV0 .. 3TV10): <subject>/t1mri/<acquisition>/default_analysis/...
+acquisition folders per subject (such as 3TV0 .. 3TV10): <subject>/t1mri/<acquisition>/default_analysis/...
 When path_sk_with_hull or path_to_graph holds its DatasetConfig default value, the stage 2 pre-check looks for a scan's
 skeletons and graphs inside that scan's own acquisition folder, and its WARNING names a scan with its acquisition.
 Trees are names-only (empty files) with made-up subject ids. The Requirement ids are listed by the red report.
@@ -19,9 +19,9 @@ from champollion_pipeline.pipeline_stages import RunCorticalTilesStage
 from tests.classic_acquisition_fixtures import (
     ANALYSIS,
     DEFAULT_GRAPH_FOLDER,
+    NAMED_ACQUISITIONS,
     SIDES,
     SUBJECTS,
-    VISITS,
     _add_scan,
 )
 
@@ -55,7 +55,9 @@ def _pre_check(root: Path, config: PipelineConfig) -> tuple[set[tuple[str, str]]
 # ====== default skeleton folder: <subject>/t1mri/<acquisition>/default_analysis/segmentation ======
 
 
-@pytest.mark.parametrize("acquisitions", [("default_acquisition",), VISITS], ids=["default_acquisition", "visits"])
+@pytest.mark.parametrize(
+    "acquisitions", [("default_acquisition",), NAMED_ACQUISITIONS], ids=["default_acquisition", "named_acquisitions"]
+)
 def test_pre_check_finds_default_skeletons_in_each_acquisition_folder(tmp_path, acquisitions):
     """Every scan holding both skeletons in its own segmentation folder is eligible, whatever the folder name."""
     for subject in SUBJECTS:
@@ -95,7 +97,9 @@ def test_pre_check_ignores_a_skeleton_outside_the_segmentation_folder(tmp_path):
 # ====== default graph folder: <subject>/t1mri/<acquisition>/default_analysis/folds/3.3/base ======
 
 
-@pytest.mark.parametrize("acquisitions", [("default_acquisition",), VISITS], ids=["default_acquisition", "visits"])
+@pytest.mark.parametrize(
+    "acquisitions", [("default_acquisition",), NAMED_ACQUISITIONS], ids=["default_acquisition", "named_acquisitions"]
+)
 def test_pre_check_finds_default_graphs_in_each_acquisition_folder(tmp_path, acquisitions):
     """With path_to_graph at its default value, each scan's graphs are looked for in its own acquisition folder."""
     for subject in SUBJECTS:
@@ -127,7 +131,7 @@ def test_pre_check_ignores_a_graph_of_another_acquisition_folder(tmp_path, side)
 
 def test_pre_check_warning_names_the_scan_with_its_acquisition(tmp_path, pipeline_caplog):
     """Two ineligible scans of one subject are told apart in the WARNING by their acquisition folders."""
-    for acquisition in VISITS:
+    for acquisition in NAMED_ACQUISITIONS:
         _add_scan(tmp_path, "aa01", acquisition, skeletons="")
     indexer = FileIndexStageIndexer("")
 
@@ -136,5 +140,5 @@ def test_pre_check_warning_names_the_scan_with_its_acquisition(tmp_path, pipelin
     records = [r for r in pipeline_caplog.records if r.name == CHECKS_LOGGER]
     warnings = [r.getMessage() for r in records if r.levelno == logging.WARNING]
     assert len(warnings) == 1
-    for acquisition in VISITS:
+    for acquisition in NAMED_ACQUISITIONS:
         assert f"aa01/t1mri/{acquisition}" in warnings[0]

@@ -74,7 +74,7 @@ def choose_graphs(config: PipelineConfig) -> None:  # noqa: V103 - used by cli.p
     if label_answers:
         lines = _with_labels(dataset, subjects_dir, lines, label_answers)
         plan = _plan(dataset, subjects_dir, lines)
-    open_ = _find_open_scans(plan, subjects_dir, dataset.bids)
+    open_ = _find_open_scans(plan, subjects_dir)
     if open_ and not is_terminal():
         raise ScanChoiceStop(_several_graphs_text(plan, subjects_dir, open_))
     folder_answers = _ask_folders(open_) if open_ else {}
@@ -101,7 +101,7 @@ def _plan(dataset: DatasetConfig, subjects_dir: str, lines: dict[str, ScanChoice
         raise ScanChoiceStop(str(error)) from error
 
 
-def _find_open_scans(plan: GraphPlan, subjects_dir: str, bids: bool) -> OpenScans:
+def _find_open_scans(plan: GraphPlan, subjects_dir: str) -> OpenScans:
     """Entry key -> (subject folder, the distinct folders, relative to it, of its pool graphs in natural order), for
     each entry whose L or R pool holds more than one graph."""
     result: OpenScans = {}
@@ -111,7 +111,7 @@ def _find_open_scans(plan: GraphPlan, subjects_dir: str, bids: bool) -> OpenScan
         subject = plan.subjects[key]
         subject_dir = os.path.join(subjects_dir, subject)
         folders = {compute_graph_folder(subject_dir, path) for pool in pools.values() for path in pool}
-        result[key] = (subject if not bids else f"{subject} ({key})", sorted(folders, key=natural_key))
+        result[key] = (subject if key == subject else f"{subject} ({key})", sorted(folders, key=natural_key))
     return result
 
 
@@ -210,7 +210,7 @@ def _with_labels(
     result = dict(lines)
     for subject, label in answers.items():
         line = result.get(subject) or _new_line(dataset, subjects_dir, subject)
-        result[subject] = ScanChoice(line.acquisition, label, line.graph_folders)
+        result[subject] = ScanChoice(line.acquisitions, label, line.graph_folders)
     return result
 
 
@@ -236,7 +236,7 @@ def _with_folders(
                 [answers[key]] if key in answers else [compute_graph_folder(subject_dir, p) for p in _firsts(pools)]
             )
             folders.extend(folder for folder in chosen if folder not in folders)
-        result[subject] = ScanChoice(line.acquisition, line.graph_label, tuple(folders))
+        result[subject] = ScanChoice(line.acquisitions, line.graph_label, tuple(folders))
     return result
 
 
@@ -246,9 +246,9 @@ def _firsts(pools: dict[str, list[str]]) -> list[str]:
 
 
 def _new_line(dataset: DatasetConfig, subjects_dir: str, subject: str) -> ScanChoice:
-    """A line for a subject folder named on none: the acquisition cell of the first acquisition folder --session keeps
-    there (outside BIDS mode) when it holds a t1mri folder, else empty."""
+    """A line for a subject folder named on none: every acquisition folder --session keeps there (outside BIDS mode)
+    when it holds a t1mri folder, else none."""
     if not os.path.isdir(os.path.join(subjects_dir, subject, T1MRI_DIR)):
         return ScanChoice()
     names = kept_acquisitions(subjects_dir, "" if dataset.bids else dataset.session).get(subject, [])
-    return ScanChoice(acquisition=names[0] if names else "")
+    return ScanChoice(acquisitions=tuple(names))

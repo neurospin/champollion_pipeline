@@ -6,6 +6,14 @@ A subject folder holding several scans (sub/ses/run/ana, one scan key each) gets
 row, its own labelling session and its own exclusion decision for the ventricle removal, and its own whole-brain
 volume. Synthetic layouts only: classic Morphologist folders below a BIDS subject folder, the cortical_tiles calls
 faked (tests.whole_brain_step._RemoveVentricleRecorder writes what the real remove_ventricle leaves on disk).
+
+Outside BIDS mode (TASK-ARGDISC-BDRABCZUK-1E17A24EDF1F, user decision 2026-12-03 11:05, design Q3): once the
+cortical_tiles gitlink is bumped to the classic acquisition key, the fused volume of a classic scan held in a t1mri
+acquisition folder is named <subject folder>_<acquisition folder> (aa02_3TV0). The whole-brain step reads that id as in
+BIDS mode: its subject folder, then the graphs whose scan key is the id. TestClassicAcquisitionScans covers
+REQ-ARGDISC-BDRABCZUK-F39BB4861988 (labelling_qc.tsv row), -5C85CA467CB2 (labelling session), -56F48EC15440 (left out)
+and -55E3E953B765 (one whole-brain volume per scan). The scan key spelling is cortical_tiles' own: the expected keys
+are skip_list.session_key of the checkout, never restated here.
 """
 
 import csv
@@ -13,6 +21,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from cortical_tiles.brainvisa.utils.skip_list import session_key
 
 from champollion_pipeline.run_cortical_tiles import RunCorticalTiles
 from champollion_pipeline.run_cortical_tiles_whole_brain import (
@@ -57,6 +66,13 @@ CASES = [
     pytest.param(WILDCARD, "ses", id="wildcard-ses"),
     pytest.param(WILDCARD, "run", id="wildcard-run"),
 ]
+# Outside BIDS mode: CLASSIC_SUBJECT holds two SENIOR-like t1mri acquisition folders, one scan each; the wildcard
+# matches the acquisition folder.
+CLASSIC = "classic"
+CLASSIC_SUBJECT = "aa02"
+CLASSIC_GRAPH_DIRS = ("t1mri/3TV0/default_analysis/folds/3.1", "t1mri/3TV5/default_analysis/folds/3.1")
+CLASSIC_CASES = [pytest.param(None, CLASSIC, id="discovery"), pytest.param(WILDCARD, CLASSIC, id="wildcard")]
+NO_LABELLED_SUBJECT = "no subject passed the labelling pre-check"  # the WARNING of a whole-brain volume left out
 
 
 def _skeleton_dir(output_dir: Path) -> Path:
@@ -68,8 +84,28 @@ def _whole_brain_dir(output_dir: Path) -> Path:
     return output_dir.resolve() / DERIVATIVES_FOLDER / "whole_brain"
 
 
-def _lay_scans(root: Path, entity: str, sessions: tuple[list[str], list[str]], sides: str = "LRF") -> tuple[Path, Path]:
-    """Lay SUBJECT with the two scans of SCAN_PAIRS[entity] under <root>/input, and their skeletons under <root>/output.
+def _classic_pairs() -> tuple[tuple[str, str], ...]:
+    """(graph folder, scan key) of each CLASSIC_GRAPH_DIRS scan, the key being cortical_tiles' session key of its graph
+    in the checkout."""
+    pairs = tuple(
+        (graph_dir, session_key(CLASSIC_SUBJECT, f"{CLASSIC_SUBJECT}/{graph_dir}/L{CLASSIC_SUBJECT}.arg", False))
+        for graph_dir in CLASSIC_GRAPH_DIRS
+    )
+    assert pairs[0][1] != CLASSIC_SUBJECT, (
+        "the cortical_tiles checkout keys a classic acquisition graph by the subject alone: external/cortical_tiles "
+        "is not bumped to the classic acquisition key (cortical_tiles TASK-ARGDISC-BDRABCZUK-603F3B14D076)"
+    )
+    return pairs
+
+
+def _pairs(entity: str) -> tuple[tuple[str, str], ...]:
+    """(graph folder below the subject folder, scan key) of the scans of ``entity``."""
+    return _classic_pairs() if entity == CLASSIC else SCAN_PAIRS[entity]
+
+
+def _lay_scans(root: Path, entity: str, sessions: tuple[list[str], ...], sides: str = "LRF") -> tuple[Path, Path]:
+    """Lay the subject of ``entity`` with the first len(sessions) scans of _pairs(entity) under <root>/input, and their
+    skeletons under <root>/output.
 
     Each scan folder holds a graph per hemisphere; ``sessions[i]`` lists the labelling sessions holding a labelled
     graph of each hemisphere for scan i. Each scan gets an <side>resampled_skeleton_<scan key> volume per side of
@@ -77,9 +113,10 @@ def _lay_scans(root: Path, entity: str, sessions: tuple[list[str], list[str]], s
     """
     input_dir, output_dir = root / "input", root / "output"
     output_dir.mkdir(parents=True)
-    for (graph_dir, key), labelled in zip(SCAN_PAIRS[entity], sessions, strict=True):
-        add_graphs(input_dir, SUBJECT, graph_dir)
-        add_labelled_sessions(input_dir, SUBJECT, graph_dir, labelled)
+    subject = CLASSIC_SUBJECT if entity == CLASSIC else SUBJECT
+    for (graph_dir, key), labelled in zip(_pairs(entity)[: len(sessions)], sessions, strict=True):
+        add_graphs(input_dir, subject, graph_dir)
+        add_labelled_sessions(input_dir, subject, graph_dir, labelled)
         for side in sides:
             side_dir = _skeleton_dir(output_dir) / side
             side_dir.mkdir(parents=True, exist_ok=True)
@@ -87,18 +124,20 @@ def _lay_scans(root: Path, entity: str, sessions: tuple[list[str], list[str]], s
     return input_dir, output_dir
 
 
-def _parsed(input_dir: Path, output_dir: Path, path_to_graph: str | None) -> RunCorticalTiles:
-    """A RunCorticalTiles parsed in BIDS mode on the two folders, with --path_to_graph when given."""
+def _parsed(input_dir: Path, output_dir: Path, path_to_graph: str | None, entity: str) -> RunCorticalTiles:
+    """A RunCorticalTiles parsed on the two folders, in BIDS mode unless ``entity`` is CLASSIC, with --path_to_graph
+    when given."""
     script = RunCorticalTiles()
     extra = ["--path_to_graph", path_to_graph] if path_to_graph else []
-    script.parse_args([str(input_dir), str(output_dir), "--path_sk_with_hull", "skeleton/path", "--bids", *extra])
+    mode = [] if entity == CLASSIC else ["--bids"]
+    script.parse_args([str(input_dir), str(output_dir), "--path_sk_with_hull", "skeleton/path", *mode, *extra])
     return script
 
 
 def _remove_ventricle(root: Path, path_to_graph: str | None, entity: str, sessions) -> _RemoveVentricleRecorder:
     """Lay the two scans, run remove_ventricle_whole_brain on them with a recording fake; return the recorder."""
     input_dir, output_dir = _lay_scans(root, entity, sessions)
-    script = _parsed(input_dir, output_dir, path_to_graph)
+    script = _parsed(input_dir, output_dir, path_to_graph, entity)
     recorder = _RemoveVentricleRecorder()
     remove_ventricle_whole_brain(
         script.args, str(_skeleton_dir(output_dir)), str(input_dir.resolve()), str(output_dir.resolve()), recorder
@@ -114,8 +153,26 @@ def _labelling_qc_rows(root: Path, path_to_graph: str | None, entity: str, sessi
         return {row["participant_id"]: row for row in csv.DictReader(handle, delimiter="\t")}
 
 
-def _keys(entity: str) -> tuple[str, str]:
-    return tuple(key for _, key in SCAN_PAIRS[entity])
+def _keys(entity: str) -> tuple[str, ...]:
+    return tuple(key for _, key in _pairs(entity))
+
+
+def _whole_brain_volumes(root: Path, path_to_graph: str | None, entity: str, sessions) -> set[str]:
+    """run() on the scans laid with ``sessions``; return the scan keys of the whole_brain/F volumes."""
+    input_dir, output_dir = _lay_scans(root, entity, sessions)
+    script = _parsed(input_dir, output_dir, path_to_graph, entity)
+    with (
+        patch.object(script, "validate_paths", return_value=True),
+        patch.object(script, "execute_command", return_value=0),
+        patch.object(script, "_generate_mask_npys"),
+        patch("champollion_pipeline.run_cortical_tiles.add_left_and_right_volumes.add_left_and_right_volumes"),
+        patch(
+            "champollion_pipeline.run_cortical_tiles.remove_ventricle.remove_ventricle",
+            side_effect=_RemoveVentricleRecorder(),
+        ),
+    ):
+        script.run()
+    return set(list_side_volumes(str(_whole_brain_dir(output_dir)), WHOLE_BRAIN_OUT_FILENAME))
 
 
 class TestLabellingQcPerScan:
@@ -190,20 +247,7 @@ class TestWholeBrainVolumePerScan:
 
     def _run(self, root: Path, path_to_graph: str | None, entity: str, sessions=([DEEPCNN], [DEEPCNN])) -> set[str]:
         """run() on the two scans laid with ``sessions``; return the scan keys of the whole_brain/F volumes."""
-        input_dir, output_dir = _lay_scans(root, entity, sessions)
-        script = _parsed(input_dir, output_dir, path_to_graph)
-        with (
-            patch.object(script, "validate_paths", return_value=True),
-            patch.object(script, "execute_command", return_value=0),
-            patch.object(script, "_generate_mask_npys"),
-            patch("champollion_pipeline.run_cortical_tiles.add_left_and_right_volumes.add_left_and_right_volumes"),
-            patch(
-                "champollion_pipeline.run_cortical_tiles.remove_ventricle.remove_ventricle",
-                side_effect=_RemoveVentricleRecorder(),
-            ),
-        ):
-            script.run()
-        return set(list_side_volumes(str(_whole_brain_dir(output_dir)), WHOLE_BRAIN_OUT_FILENAME))
+        return _whole_brain_volumes(root, path_to_graph, entity, sessions)
 
     @pytest.mark.parametrize(("path_to_graph", "entity"), CASES)
     def test_each_labelled_scan_gets_its_own_whole_brain_volume(self, tmp_path, path_to_graph, entity):
@@ -242,3 +286,67 @@ class TestFusionPerScan:
         assert not is_fused
         assert [message for message in errors if second in message] != []
         assert [message for message in errors if first in message] == []
+
+
+class TestClassicAcquisitionScans:
+    """Outside BIDS mode, the fused volume of a scan held in a t1mri acquisition folder, named by its scan key, gets its
+    labelling_qc.tsv row, its labelling session, its exclusion decision and its whole-brain volume from the graphs of
+    that scan, as in BIDS mode (user decision 2026-12-03 11:05)."""
+
+    @pytest.mark.parametrize(("path_to_graph", "entity"), CLASSIC_CASES)
+    def test_unlabelled_acquisition_scan_fails_beside_a_labelled_sibling(self, tmp_path, path_to_graph, entity):
+        """REQ-ARGDISC-BDRABCZUK-F39BB4861988."""
+        first, second = _keys(entity)
+
+        rows = _labelling_qc_rows(tmp_path, path_to_graph, entity, ([DEEPCNN], []))
+
+        assert {key: rows[key]["qc"] for key in (first, second)} == {first: "1", second: "0"}, rows
+        assert rows[second]["reason"] == "no_session_dir"
+
+    @pytest.mark.parametrize(("path_to_graph", "entity"), CLASSIC_CASES)
+    def test_labelled_acquisition_scan_passes_beside_an_unlabelled_sibling(self, tmp_path, path_to_graph, entity):
+        """REQ-ARGDISC-BDRABCZUK-F39BB4861988."""
+        first, second = _keys(entity)
+
+        rows = _labelling_qc_rows(tmp_path, path_to_graph, entity, ([], [DEEPCNN]))
+
+        assert {key: rows[key]["qc"] for key in (first, second)} == {first: "0", second: "1"}, rows
+
+    @pytest.mark.parametrize(("path_to_graph", "entity"), CLASSIC_CASES)
+    def test_each_acquisition_scan_gets_its_own_labelling_session(self, tmp_path, path_to_graph, entity):
+        """REQ-ARGDISC-BDRABCZUK-5C85CA467CB2."""
+        first, second = _keys(entity)
+
+        recorder = _remove_ventricle(tmp_path, path_to_graph, entity, ([DEEPCNN], [DEFAULT]))
+
+        assert recorder.sessions_by_subject == {first: [DEEPCNN], second: [DEFAULT]}
+
+    @pytest.mark.parametrize(("path_to_graph", "entity"), CLASSIC_CASES)
+    def test_unlabelled_acquisition_scan_is_left_out_beside_a_labelled_sibling(self, tmp_path, path_to_graph, entity):
+        """REQ-ARGDISC-BDRABCZUK-56F48EC15440."""
+        first, _ = _keys(entity)
+
+        recorder = _remove_ventricle(tmp_path, path_to_graph, entity, ([DEEPCNN], []))
+
+        assert set(recorder.sessions_by_subject) == {first}
+
+    @pytest.mark.parametrize(("path_to_graph", "entity"), CLASSIC_CASES)
+    def test_each_labelled_acquisition_scan_gets_its_own_whole_brain_volume(self, tmp_path, path_to_graph, entity):
+        """REQ-ARGDISC-BDRABCZUK-55E3E953B765."""
+        volumes = _whole_brain_volumes(tmp_path, path_to_graph, entity, ([DEEPCNN], [DEEPCNN]))
+
+        assert volumes == set(_keys(entity))
+
+    @pytest.mark.parametrize(("path_to_graph", "entity"), CLASSIC_CASES)
+    def test_single_acquisition_scan_keeps_its_whole_brain_volume(
+        self, tmp_path, path_to_graph, entity, pipeline_caplog
+    ):
+        """REQ-ARGDISC-BDRABCZUK-55E3E953B765: the subject folder holds the 3TV0 acquisition folder alone (the
+        SENIOR-like case of the user decision); its volume is written, with no left-out WARNING."""
+        first = _keys(entity)[0]
+
+        volumes = _whole_brain_volumes(tmp_path, path_to_graph, entity, ([DEEPCNN],))
+
+        warnings = [record.getMessage() for record in pipeline_caplog.records if record.levelname == "WARNING"]
+        assert volumes == {first}, warnings
+        assert [message for message in warnings if NO_LABELLED_SUBJECT in message] == []

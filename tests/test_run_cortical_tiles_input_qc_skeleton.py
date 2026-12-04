@@ -487,7 +487,11 @@ def crop_script(monkeypatch):
 
 
 def _subjects_kept_by_crop_step(crop_script, run: StageRun, subjects: list[str]) -> list[str]:
-    """Resolve the config as generate_sulcal_regions.py does on the crop command, then select ``subjects`` by QC."""
+    """Resolve the config as generate_sulcal_regions.py does on the crop command, then select ``subjects`` by QC.
+
+    The selection is the QC gate of generate_sulcal_regions.valid_subjects: the subject folders compute_kept_folders
+    keeps from the rows fetch_qc_rows reads in the resolved skel_qc_path.
+    """
     (command,) = run.crop_commands
     sk_qc_path = command[command.index(QC_OPTION) + 1] if QC_OPTION in command else ""
     config, _ = crop_script.generate_sulcal_regions(
@@ -502,7 +506,8 @@ def _subjects_kept_by_crop_step(crop_script, run: StageRun, subjects: list[str])
         sk_qc_path=sk_qc_path,
         njobs=1,
     )
-    return crop_script.select_good_qc(subjects, config["skel_qc_path"])
+    rows = crop_script.scan_qc.fetch_qc_rows(config["skel_qc_path"])
+    return crop_script.scan_qc.compute_kept_folders(subjects, rows)
 
 
 @pytest.mark.parametrize("has_user_file", [True, False], ids=["user-file", "no-user-file"])

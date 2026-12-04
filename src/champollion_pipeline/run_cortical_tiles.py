@@ -381,7 +381,9 @@ class RunCorticalTiles(ScriptBuilder):
         record = f"input QC excluded {row['participant_id']}: {row['reason']}"
         if not has_skeleton_reason(row):
             return record
-        folders = list_skeleton_search_folders(input_abs, self.args.path_sk_with_hull, str(row["participant_id"]))
+        folders = list_skeleton_search_folders(
+            input_abs, self.args.path_sk_with_hull, str(row["participant_id"]), self.args.bids
+        )
         return f"{record}; skeletons searched in {', '.join(folders)}" if folders else record
 
     def _list_input_types(self) -> list[str]:

@@ -7,12 +7,12 @@ TASK-ARGDISC-BDRABCZUK-1975F8F58041, user decisions 2026-11-30 15:08:
 - Q3 "Accept, but allow spaces": a list answer ignores the spaces around its commas ("ses-1, ses-10" is accepted); an
   item that is none of the listed choices still stops with exit status 1.
 
-- REQ-ARGDISC-BDRABCZUK-7EB49065C90A (prompt) and -BB6BED33018F (headless stop): only in sequential mode with
-  run_cortical_tiles enabled.
+- REQ-ARGDISC-BDRABCZUK-C3F983249220 (prompt, supersedes 7EB49065C90A) and -F0BFE2C3686D (headless stop, supersedes
+  BB6BED33018F): only in sequential mode with run_cortical_tiles enabled.
 - REQ-ARGDISC-BDRABCZUK-68B26ADD9E60, -621E759AFBB5, -F58CC6A43D99 (supersede 2CF9476A0528, 640EF5FBABA3,
   29BD2DF8CE28): the BIDS session, run and analysis prompts, only in sequential mode with run_cortical_tiles enabled.
 - REQ-ARGDISC-BDRABCZUK-72E772E79189: spaces around the commas of a list answer are ignored.
-- REQ-INPUTKIND-BDRABCZUK-C15C456341F1 (supersedes 572DCEBD7482): an item, read without its surrounding spaces, that is
+- REQ-INPUTKIND-BDRABCZUK-AA5D3C7E5BA1 (supersedes C15C456341F1): an item, read without its surrounding spaces, that is
   none of the listed choices stops with exit status 1.
 
 Harness: tests/main_input_autodetect_harness.py (fake terminal, mocked stage scripts or orchestrator). Trees: names

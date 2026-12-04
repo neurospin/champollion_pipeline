@@ -4,9 +4,10 @@ TASK-ARGDISC-BDRABCZUK-1975F8F58041 (user decision 2026-11-30 12:15; user rule 1
 interractive", REQ-ARGDISC-BDRABCZUK-71E60394075A). Without --session the run stops with exit status 2 and names the
 acquisition folders found; --session also matches a classic acquisition folder name (for example --session 3TV0).
 
-- REQ-ARGDISC-BDRABCZUK-BB6BED33018F (supersedes 49C893DAAC81, user decisions 2026-11-30 15:08): no terminal, a
-  subject folder left with more than one acquisition folder and no --scan-choices line: exit status 2 (sequential
-  mode with run_cortical_tiles enabled only).
+- REQ-ARGDISC-BDRABCZUK-F0BFE2C3686D (supersedes BB6BED33018F, user decision 2026-12-03 09:20): no terminal,
+  dataset.session empty, a subject folder left with more than one acquisition folder and no --scan-choices line:
+  exit status 2 (sequential mode with run_cortical_tiles enabled only). A non-empty --session keeps every acquisition
+  folder it matches (REQ-ARGDISC-BDRABCZUK-8208E6802FF5).
 - REQ-ARGDISC-BDRABCZUK-054F91BBF544: that stop logs an ERROR naming each acquisition folder name and --session.
 - REQ-ARGDISC-BDRABCZUK-74ED394C3819: the --session help text names the classic t1mri acquisition folder.
 - REQ-ARGDISC-BDRABCZUK-2F69EF058724 (user decision 2026-11-30 14:22 "Exact name wins"): the --session, --run and

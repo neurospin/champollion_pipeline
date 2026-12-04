@@ -104,12 +104,17 @@ def glob_graph_items(input_abs: str, path_to_graph: str) -> list[GraphItem]:
     return sorted(items, key=lambda item: natural_key(item.path))
 
 
-def list_skeleton_search_folders(input_abs: str, path_sk_with_hull: str, subject: str) -> list[str]:
-    """The ``<subject>/t1mri/<acquisition>`` folders the skeleton look-up of ``path_sk_with_hull`` reaches.
+def list_skeleton_search_folders(
+    input_abs: str, path_sk_with_hull: str, subject: str, is_bids: bool = False
+) -> list[str]:
+    """The ``<subject>/t1mri/<acquisition>`` folders the skeleton look-up of ``path_sk_with_hull`` reaches for the
+    input_qc.tsv row ``subject``.
 
     When the value's first segment is the t1mri folder and a second one follows, the existing folders the
     first two segments match (``*`` the only wildcard, resolve_graph_paths' rule), each as
-    ``<subject>/<rel>`` in POSIX form, sorted; else none. No file opened.
+    ``<subject>/<rel>`` in POSIX form, sorted; else none. A BIDS subject folder row keeps every folder; any
+    other row keeps the folders whose scan key is the row id (a classic row its own acquisition folder). No file
+    opened.
     """
     first, _, rest = path_sk_with_hull.partition("/")
     acquisition = rest.partition("/")[0]
@@ -119,8 +124,8 @@ def list_skeleton_search_folders(input_abs: str, path_sk_with_hull: str, subject
     if folder is None:
         return []
     rels = resolve_graph_paths(input_abs, f"{first}/{acquisition}", folder)
-    if folder != subject:  # a BIDS scan row: the folders of that scan only
-        rels = [rel for rel in rels if scan_key(folder, join(input_abs, folder, rel), True) == subject]
+    if not (is_bids and folder == subject):  # a scan row, or any classic row: the folders of that scan only
+        rels = [rel for rel in rels if scan_key(folder, join(input_abs, folder, rel, ""), is_bids) == subject]
     return sorted(f"{folder}/{PurePath(rel).as_posix()}" for rel in rels)
 
 
@@ -162,13 +167,6 @@ def has_hemisphere_graph(input_abs: str, path_to_graph: str, subject: str, side:
     return False
 
 
-def _has_graph(input_abs: str, path_to_graph: str | None, subject: str, side: str, graphs: GraphListing | None) -> bool:
-    """True when ``graphs`` lists a graph of ``side`` for ``subject``; else when path_to_graph finds one."""
-    if graphs is not None:
-        return graphs.has_side(subject, side)
-    return has_hemisphere_graph(input_abs, path_to_graph or "", subject, side)
-
-
 def _has_folder_graph(input_abs: str, subject: str, rels: list[str], side: str) -> bool:
     """True when one of the folders ``rels`` of the subject folder ``subject`` holds a regular <side>*.arg file."""
     for rel in rels:
@@ -179,10 +177,11 @@ def _has_folder_graph(input_abs: str, subject: str, rels: list[str], side: str) 
 
 
 def _group_scan_folders(input_abs: str, path_to_graph: str, subject: str, is_bids: bool) -> dict[str, list[str]]:
-    """Scan key -> the folders path_to_graph matches in the subject folder ``subject`` that give that key."""
+    """Scan key -> the folders path_to_graph matches in the subject folder ``subject`` that give that key (each
+    folder path read with a trailing separator, so the classic key reads the folder itself)."""
     groups: dict[str, list[str]] = {}
     for rel in resolve_graph_paths(input_abs, path_to_graph, subject):
-        groups.setdefault(scan_key(subject, join(input_abs, subject, rel), is_bids), []).append(rel)
+        groups.setdefault(scan_key(subject, join(input_abs, subject, rel, ""), is_bids), []).append(rel)
     return groups
 
 
@@ -209,18 +208,17 @@ def fetch_scan_graph_sides(
     """Scan key -> the sides holding a graph, for the subject folder ``subject``; {} when it holds none.
 
     With ``graphs`` (no --path_to_graph), its entries of that folder; else the folders path_to_graph matches, grouped
-    by scan key, a side counting when a folder of the group holds a <side>*.arg file. Outside BIDS mode the one key is
-    the folder name.
+    by scan key, a side counting when a folder of the group holds a <side>*.arg file. Both modes: outside BIDS mode a
+    named t1mri acquisition folder gives the key <subject>_<acquisition>, else the key is the folder name.
     """
-    if not is_bids:
-        sides = {side for side in GRAPH_SIDES if _has_graph(input_abs, path_to_graph, subject, side, graphs)}
-        return {subject: sides} if sides else {}
     if graphs is not None:
         return {
             key: {side for side in GRAPH_SIDES if graphs.graphs[key].get(side)}
             for key, owner in graphs.subjects.items()
             if owner == subject
         }
+    if not any(has_hemisphere_graph(input_abs, path_to_graph or "", subject, side) for side in GRAPH_SIDES):
+        return {}
     groups = _group_scan_folders(input_abs, path_to_graph or "", subject, is_bids)
     return {
         key: {side for side in GRAPH_SIDES if _has_folder_graph(input_abs, subject, rels, side)}
@@ -309,8 +307,8 @@ def fetch_input_qc_rows(  # noqa: PLR0913 - path_sk_with_hull and graphs optiona
 
     Reasons in order: missing_graph_L, missing_graph_R, L then R skeleton (with path_sk_with_hull), the file reason.
     A scan has the graph of a side when ``graphs`` (graph discovery, no path_to_graph) lists one for its key, else
-    when a folder of its key that ``path_to_graph`` matches holds a <side>*.arg file. Outside BIDS mode the scan key
-    is the folder name.
+    when a folder of its key that ``path_to_graph`` matches holds a <side>*.arg file. In both modes the scan key is
+    scan_key's (outside BIDS mode <subject>_<acquisition> for a named t1mri acquisition folder, else the folder name).
     """
     subjects = list_input_subjects(input_abs)
     rows: list[dict[str, object]] = []
@@ -319,7 +317,7 @@ def fetch_input_qc_rows(  # noqa: PLR0913 - path_sk_with_hull and graphs optiona
         for row_id in sorted(scans):
             reasons = [f"{REASON_MISSING_GRAPH_STEM}{side}" for side in GRAPH_SIDES if side not in scans[row_id]]
             if path_sk_with_hull is not None:
-                reasons += _compute_row_skeleton_reasons(input_abs, path_sk_with_hull, subject, row_id)
+                reasons += _compute_row_skeleton_reasons(input_abs, path_sk_with_hull, subject, row_id, is_bids)
             sk_qc_reason = compute_sk_qc_reason(row_id, sk_qc, is_refused, subject)
             if sk_qc_reason:
                 reasons.append(sk_qc_reason)
@@ -379,24 +377,23 @@ def _list_read_scans(  # noqa: PLR0913 - the row, the input and the three graph 
     """The subject folder of the row ``row_id`` and the texts of the scans stage 2 reads for it.
 
     BIDS mode: the row id after its subject folder name. Outside BIDS mode, with ``graphs``, the listed graph paths of
-    the folder relative to it; else per side the first sorted ``<rel>/<name>`` of the <side>*.arg files of the folders
-    path_to_graph matches (the first match cortical_tiles' glob reads). No graph, no text.
+    the row's scan relative to its subject folder; else per side the first sorted ``<rel>/<name>`` of the <side>*.arg
+    files of the folders path_to_graph matches whose scan key is the row id (the first match cortical_tiles' glob
+    reads for that scan). No graph, no text.
     """
+    subject = find_subject_folder(row_id, folders) or row_id
     if is_bids:
-        subject = find_subject_folder(row_id, folders) or row_id
         return subject, [row_id[len(subject) :]]
-    subject_dir = join(input_abs, row_id)
+    subject_dir = join(input_abs, subject)
     if graphs is not None:
-        paths = [
-            path
-            for key, owner in graphs.subjects.items()
-            if owner == row_id
-            for side_paths in graphs.graphs[key].values()
-            for path in side_paths
-        ]
-        return row_id, [os.path.relpath(join(input_abs, path), subject_dir) for path in paths]
-    rels = resolve_graph_paths(input_abs, path_to_graph or "", row_id)
-    return row_id, [scan for side in GRAPH_SIDES if (scan := _find_first_side_graph(subject_dir, rels, side))]
+        paths = [path for side_paths in graphs.graphs.get(row_id, {}).values() for path in side_paths]
+        return subject, [os.path.relpath(join(input_abs, path), subject_dir) for path in paths]
+    rels = [
+        rel
+        for rel in resolve_graph_paths(input_abs, path_to_graph or "", subject)
+        if scan_key(subject, join(subject_dir, rel, ""), False) == row_id
+    ]
+    return subject, [scan for side in GRAPH_SIDES if (scan := _find_first_side_graph(subject_dir, rels, side))]
 
 
 def _find_first_side_graph(subject_dir: str, rels: list[str], side: str) -> str | None:
@@ -410,10 +407,14 @@ def _find_first_side_graph(subject_dir: str, rels: list[str], side: str) -> str 
     return min(found) if found else None
 
 
-def _compute_row_skeleton_reasons(input_abs: str, path_sk_with_hull: str, subject: str, row_id: str) -> list[str]:
-    """Skeleton reasons of the row ``row_id`` of the subject folder ``subject``: a scan row reads its own skeletons."""
+def _compute_row_skeleton_reasons(
+    input_abs: str, path_sk_with_hull: str, subject: str, row_id: str, is_bids: bool
+) -> list[str]:
+    """Skeleton reasons of the row ``row_id`` of the subject folder ``subject``: a subject folder row (``row_id`` equal
+    to ``subject``, in both modes) reads every skeleton of the folder; any other row (a classic
+    <subject>_<acquisition> row included) reads the skeletons of its own scan."""
     folders = resolve_graph_paths(input_abs, path_sk_with_hull, subject)
-    is_kept = None if row_id == subject else (lambda path: scan_key(subject, path, True) == row_id)
+    is_kept = None if row_id == subject else (lambda path: scan_key(subject, path, is_bids) == row_id)
     return compute_skeleton_reasons(join(input_abs, subject), folders, aims.read, is_kept)
 
 

@@ -8,8 +8,11 @@ test_run_cortical_tiles_*.py files (moved out of test_run_cortical_tiles.py by T
 import logging
 import re
 import warnings
+from functools import partial
 from pathlib import Path
 from unittest.mock import patch
+
+from cortical_tiles.brainvisa.utils.skip_list import session_key
 
 from champollion_pipeline.run_cortical_tiles import RunCorticalTiles
 from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER
@@ -163,35 +166,49 @@ def _warnings_mentioning(text, pipeline_caplog):
     return [m for m in logged if text.lower() in m.lower()]
 
 
-_WILDCARD_PATH_TO_GRAPH = "t1mri/*/default_analysis/folds/3.1"
+_WILDCARD_PATH_TO_GRAPH = "t1mri/*/default_analysis/folds/3.1"  # the * matches acquisition folders
+# The * matches analysis folders below one acquisition folder: two matches belong to one scan (one scan key).
+_ANALYSIS_WILDCARD_PATH_TO_GRAPH = "t1mri/default_acquisition/*/folds/3.1"
 _WILDCARD_SESSION = "deepcnn_session_auto"
 
 
-def _resolved_graph_path(acquisition):
-    """``_WILDCARD_PATH_TO_GRAPH`` with its ``*`` replaced by ``acquisition``."""
-    return _WILDCARD_PATH_TO_GRAPH.replace("*", acquisition)
+def _resolved_graph_path(folder, path_to_graph=_WILDCARD_PATH_TO_GRAPH):
+    """``path_to_graph`` with its ``*`` replaced by ``folder``."""
+    return path_to_graph.replace("*", folder)
 
 
-def _make_wildcard_subject(input_dir, output_dir, subject, acquisitions):
+def _wildcard_scan_key(subject, folder, path_to_graph=_WILDCARD_PATH_TO_GRAPH):
+    """Outside BIDS mode, the scan key of the graphs of ``subject`` in the folder ``path_to_graph`` matches with
+    ``folder`` for ``*``: cortical_tiles' session key of the checkout (TASK-ARGDISC-BDRABCZUK-1E17A24EDF1F bumps it to
+    the classic acquisition key), the name of the fused volume of that scan. Never restated here."""
+    return session_key(subject, f"{subject}/{_resolved_graph_path(folder, path_to_graph)}/L{subject}.arg", False)
+
+
+def _make_wildcard_subject(input_dir, output_dir, subject, folders, path_to_graph=_WILDCARD_PATH_TO_GRAPH):
     """Lay out one subject whose graphs and labelled graphs sit under one folder per entry of
-    ``acquisitions``, each matching ``_WILDCARD_PATH_TO_GRAPH``:
+    ``folders``, each matching ``path_to_graph``, e.g.
     ``<input>/<subject>/t1mri/<acquisition>/default_analysis/folds/3.1/<session>/<side><subject>_<session>.arg``.
-    The subject folder exists even when ``acquisitions`` is empty. The L, R and
-    fused F resampled skeletons are written under the skeleton directory.
+    The subject folder exists even when ``folders`` is empty. The L, R and fused F resampled
+    skeletons are written under the skeleton directory, once per scan key of those folders
+    (``_wildcard_scan_key``), the subject alone when ``folders`` is empty.
     """
     (Path(input_dir) / subject).mkdir(parents=True)
-    for acquisition in acquisitions:
-        add_graphs(input_dir, subject, _resolved_graph_path(acquisition))
-        session_dir = Path(input_dir) / subject / _resolved_graph_path(acquisition) / _WILDCARD_SESSION
+    for folder in folders:
+        add_graphs(input_dir, subject, _resolved_graph_path(folder, path_to_graph))
+        session_dir = Path(input_dir) / subject / _resolved_graph_path(folder, path_to_graph) / _WILDCARD_SESSION
         session_dir.mkdir(parents=True)
         for side in ("L", "R"):
             (session_dir / f"{side}{subject}_{_WILDCARD_SESSION}.arg").touch()
-    _make_skeletons(output_dir, subject)
+    for key in sorted({_wildcard_scan_key(subject, folder, path_to_graph) for folder in folders} or {subject}):
+        _make_skeletons(output_dir, key)
 
 
-def _run_wildcard_step(temp_dir, subjects):
-    """``_run_whole_brain_step`` without --bids, --path_to_graph holding a ``*``,
-    ``subjects`` given as ``{subject: [folder names the * matches]}``."""
+def _run_wildcard_step(temp_dir, subjects, path_to_graph=_WILDCARD_PATH_TO_GRAPH):
+    """``_run_whole_brain_step`` without --bids, --path_to_graph holding a ``*`` (``_WILDCARD_PATH_TO_GRAPH`` by
+    default), ``subjects`` given as ``{subject: [folder names the * matches]}``."""
     return _run_whole_brain_step(
-        temp_dir, subjects, path_to_graph=_WILDCARD_PATH_TO_GRAPH, make_subject=_make_wildcard_subject
+        temp_dir,
+        subjects,
+        path_to_graph=path_to_graph,
+        make_subject=partial(_make_wildcard_subject, path_to_graph=path_to_graph),
     )

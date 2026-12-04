@@ -7,11 +7,13 @@ replay holds the answers.
 
 - Outside BIDS mode, each classic subject folder (<subject>/t1mri/<acquisition>) left with more than one acquisition
   folder that --session keeps, named on no --scan-choices line and holding no --acquisition-default name (the first
-  one it holds wins), gets one acquisition prompt on a terminal (one acquisition folder per subject folder:
-  cortical_tiles keys a classic subject's crops by the subject alone); an answer NAME* also gives NAME to each later
-  undecided subject folder holding it, unasked. Without a terminal the run stops with exit status 2. The given lines,
-  the defaulted subject folders and the answers are written to <logs>/scan_choices_<stamp>.tsv, which becomes
-  dataset.scan_choices: stage 2 and any replay read that one file.
+  one it holds wins), gets one acquisition prompt on a terminal: the answer keeps one or several of its acquisition
+  folders (cortical_tiles keys a classic scan by <subject>_<acquisition>, so each kept folder gets its own crops); an
+  answer NAME* also gives NAME to each later undecided subject folder holding it, unasked. A non-empty --session keeps
+  every acquisition folder it matches, with no prompt and no stop. Otherwise, without a terminal, the run stops with
+  exit status 2. The given lines, the defaulted subject folders and the answers are written to
+  <logs>/scan_choices_<stamp>.tsv (one line per acquisition folder), which becomes dataset.scan_choices: stage 2 and
+  any replay read that one file.
 - In BIDS mode on a terminal, each of --session, --run and --analysis left empty while the graph-only subject folders
   hold more than one ses-, run- or ana- folder gets one prompt; the answer becomes the escaped, anchored alternation
   of the names chosen. Without a terminal BIDS mode keeps every scan, as before.
@@ -46,7 +48,6 @@ ANSWER_EVERY = "*"
 ANSWER_DEFAULT_SUFFIX = "*"  # NAME*: NAME for every undecided subject folder holding it
 CORTICAL_TILES_STAGE = "run_cortical_tiles"
 BIDS_ENTITIES = (("session", "ses-"), ("run", "run-"), ("analysis", "ana-"))  # GRAPH_SELECTION_FIELDS order
-ONE_PER_SUBJECT = "one acquisition folder per subject folder"
 _STAMP_FORMAT = "%Y%m%d-%H%M%S"
 
 logger = logging.getLogger(__name__)
@@ -95,15 +96,19 @@ def list_acquisition_choices(config: PipelineConfig) -> dict[str, list[str]]:  #
 
 def _choose_acquisitions(config: PipelineConfig, subjects_dir: str) -> None:
     """The acquisition choice of each classic subject folder: --scan-choices lines, then --acquisition-default, then
-    prompts (NAME* answers included) or a stop. Any subject folder decided here gets one line in the answers file."""
+    a non-empty --session (every acquisition folder it matches kept, stage 2 narrows), then prompts (NAME* answers
+    included) or a stop. Any subject folder decided here gets its lines in the answers file."""
     dataset = config.dataset
     open_, lines, defaulted = _find_open_acquisitions(dataset, subjects_dir)
     _log_given("Acquisition default", defaulted)
+    if dataset.session:
+        open_ = {}
     if open_ and not is_terminal():
-        raise ScanChoiceStop(_several_acquisitions_text(dataset, open_))
+        raise ScanChoiceStop(_several_acquisitions_text(open_))
     answers = _ask_open(dataset, open_) if open_ else {}
     if defaulted or answers:
-        decided = {subject: ScanChoice(acquisition=name) for subject, name in {**defaulted, **answers}.items()}
+        decided = {subject: ScanChoice(acquisitions=(name,)) for subject, name in defaulted.items()}
+        decided.update({subject: ScanChoice(acquisitions=names) for subject, names in answers.items()})
         write_answers(config, {**lines, **decided})
 
 
@@ -175,9 +180,11 @@ def _check_lines(
     """
     held = set(list_morphologist_subjects(subjects_dir))
     bad = [
-        (s, line.acquisition)
+        (s, acquisition)
         for s, line in lines.items()
-        if s in held and line.acquisition not in kept.get(s, []) and (s in kept or line.acquisition)
+        if s in held
+        for acquisition in line.acquisitions or ("",)
+        if acquisition not in kept.get(s, []) and (s in kept or acquisition)
     ]
     if not bad:
         return
@@ -188,62 +195,55 @@ def _check_lines(
         for subject, acquisition in bad
     )
     raise ScanChoiceStop(
-        f"--scan-choices {dataset.scan_choices}: {clauses}. Name, per subject folder, one of its listed acquisition "
-        "folders."
+        f"--scan-choices {dataset.scan_choices}: {clauses}. Name, per subject folder, acquisition folders among its "
+        "listed ones."
     )
 
 
-def _several_acquisitions_text(dataset: DatasetConfig, undecided: dict[str, list[str]]) -> str:
+def _several_acquisitions_text(undecided: dict[str, list[str]]) -> str:
     """The ERROR text of the headless stop: each subject folder, its acquisitions, --session and --scan-choices."""
-    keeps = f" that --session {dataset.session!r} keeps" if dataset.session else ""
     listed = "; ".join(f"{subject} ({', '.join(names)})" for subject, names in undecided.items())
     return (
-        f"{len(undecided)} subject folder(s) hold more than one {T1MRI_DIR} acquisition folder{keeps}: {listed}. "
-        "Choose one acquisition folder per subject folder with --session (a value equal to an acquisition folder "
-        "name selects it alone), with --scan-choices <file.tsv> (columns participant_id and acquisition), or run on "
-        "a terminal to be asked."
+        f"{len(undecided)} subject folder(s) hold more than one {T1MRI_DIR} acquisition folder: {listed}. "
+        "Choose the acquisition folders of each subject folder with --session (every acquisition folder it matches "
+        "is kept; a value equal to an acquisition folder name selects it alone), with --scan-choices <file.tsv> "
+        "(columns participant_id and acquisition, one line per acquisition folder), or run on a terminal to be asked."
     )
 
 
-def _ask_open(dataset: DatasetConfig, open_: dict[str, list[str]]) -> dict[str, str]:
+def _ask_open(dataset: DatasetConfig, open_: dict[str, list[str]]) -> dict[str, tuple[str, ...]]:
     """Ask each open subject folder in order; a NAME* answer gives NAME to each later open one holding it, unasked."""
-    result: dict[str, str] = {}
+    result: dict[str, tuple[str, ...]] = {}
     for subject, names in open_.items():
         if subject in result:
             continue
-        name, cascades = _ask_acquisition(dataset, subject, names)
-        result[subject] = name
+        selected, cascades = _ask_acquisition(dataset, subject, names)
+        result[subject] = selected
         if cascades:
-            given = {s: name for s, held in open_.items() if s not in result and name in held}
+            name = selected[0]
+            given = {s: (name,) for s, held in open_.items() if s not in result and name in held}
             result.update(given)
-            _log_given("Acquisition folder", {subject: name, **given})
+            _log_given("Acquisition folder", {s: name for s in (subject, *given)})
     return result
 
 
-def _ask_acquisition(dataset: DatasetConfig, subject: str, names: list[str]) -> tuple[str, bool]:
-    """(name, cascades): the one acquisition folder of ``subject`` read at a prompt, and whether the answer was NAME*
-    (NAME for every undecided subject folder holding it). An answer selecting several is refused and asked again, the
-    refusal as the first line of the next prompt; a bare * keeps its meaning (every listed name, refused)."""
+def _ask_acquisition(dataset: DatasetConfig, subject: str, names: list[str]) -> tuple[tuple[str, ...], bool]:
+    """(names, cascades): the acquisition folders of ``subject`` read at one prompt (one or several listed names, or *
+    for every one), and whether the answer was NAME* (then NAME alone, for every undecided subject folder holding
+    it)."""
     keeps = " that --session keeps" if dataset.session else ""
     header = f"{subject} holds {len(names)} {T1MRI_DIR} acquisition folders{keeps}:"
-    refusal: list[str] = []
-    while True:
-        answer = read_answer(
-            [*refusal, header, *(f"  {name}" for name in names)],
-            f"Acquisition folder of {subject} (one name as listed, or NAME{ANSWER_DEFAULT_SUFFIX} to give NAME to "
-            f"every undecided subject folder holding it, for example {names[0]}{ANSWER_DEFAULT_SUFFIX}): ",
-            f"No acquisition folder was read for {subject}.",
-        )
-        stripped = answer.strip()
-        if stripped.endswith(ANSWER_DEFAULT_SUFFIX) and stripped[: -len(ANSWER_DEFAULT_SUFFIX)] in names:
-            return stripped[: -len(ANSWER_DEFAULT_SUFFIX)], True
-        selected = selected_names(answer, names)
-        if len(selected) == 1:
-            return selected[0], False
-        refusal = [
-            f"{subject}: {', '.join(selected)} selects {len(selected)} acquisition folders; keep {ONE_PER_SUBJECT} "
-            "(cortical_tiles keys a classic subject's crops by the subject alone)."
-        ]
+    answer = read_answer(
+        [header, *(f"  {name}" for name in names)],
+        f"Acquisition folders of {subject} (names as listed, separated by commas, {ANSWER_EVERY} for every one, or "
+        f"NAME{ANSWER_DEFAULT_SUFFIX} to give NAME to every undecided subject folder holding it, for example "
+        f"{names[0]}{ANSWER_DEFAULT_SUFFIX}): ",
+        f"No acquisition folder was read for {subject}.",
+    )
+    stripped = answer.strip()
+    if stripped.endswith(ANSWER_DEFAULT_SUFFIX) and stripped[: -len(ANSWER_DEFAULT_SUFFIX)] in names:
+        return (stripped[: -len(ANSWER_DEFAULT_SUFFIX)],), True
+    return tuple(selected_names(answer, names)), False
 
 
 def selected_names(answer: str, names: list[str]) -> list[str]:

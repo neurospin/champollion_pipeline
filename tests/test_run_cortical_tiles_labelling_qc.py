@@ -19,13 +19,16 @@ from tests.stage2_layout import (  # noqa: F401
     add_graphs,
 )
 from tests.whole_brain_step import (
+    _ANALYSIS_WILDCARD_PATH_TO_GRAPH,
     _GRAPH_SUBPATH,
     _LOGGER_NAME,
+    _WILDCARD_PATH_TO_GRAPH,
     _WILDCARD_SESSION,
     _make_skeletons,
     _make_subject,
     _run_whole_brain_step,
     _run_wildcard_step,
+    _wildcard_scan_key,
 )
 from tests.whole_brain_step import (
     _RemoveVentricleRecorder as _BaseVentricleRecorder,
@@ -230,16 +233,31 @@ class TestLabellingQcPreCheck:
         assert (row["qc"], row["labelled_L"], row["labelled_R"], row["reason"]) == expected
 
     def test_wildcard_path_to_graph_resolves_to_the_matched_folder(self, temp_dir):
+        """REQ-WHOLEBRAIN-BDRABCZUK-E4C80EC61B60: rows are keyed by the scan key of each matched folder
+        (``_wildcard_scan_key``), the fused volume name of that scan."""
         _run_wildcard_step(temp_dir, {"subj01": ["acq1"], "subj02": ["acq2"]})
 
         rows = _labelling_qc_rows(temp_dir)
-        assert {subject: row["qc"] for subject, row in rows.items()} == {"subj01": 1, "subj02": 1}
+        assert {scan: row["qc"] for scan, row in rows.items()} == {
+            _wildcard_scan_key("subj01", "acq1"): 1,
+            _wildcard_scan_key("subj02", "acq2"): 1,
+        }
 
-    @pytest.mark.parametrize("acquisitions", [[], ["acq1", "acq2"]], ids=["no_folder", "several_folders"])
-    def test_unresolved_wildcard_gives_qc_0(self, temp_dir, acquisitions):
-        _run_wildcard_step(temp_dir, {"subj01": ["acq1"], "subj02": acquisitions})
+    @pytest.mark.parametrize(
+        ("path_to_graph", "kept", "folders"),
+        [
+            (_WILDCARD_PATH_TO_GRAPH, "acq1", []),
+            (_ANALYSIS_WILDCARD_PATH_TO_GRAPH, "default_analysis", ["analysis_a", "analysis_b"]),
+        ],
+        ids=["no_folder", "several_folders"],
+    )
+    def test_unresolved_wildcard_gives_qc_0(self, temp_dir, path_to_graph, kept, folders):
+        """REQ-WHOLEBRAIN-BDRABCZUK-2D98F1A9494D. A named acquisition folder is its own scan, so the ambiguous case
+        is two analysis folders below one acquisition folder (one scan key); with no folder the row is the subject's."""
+        _run_wildcard_step(temp_dir, {"subj01": [kept], "subj02": folders}, path_to_graph=path_to_graph)
 
-        row = _labelling_qc_rows(temp_dir)["subj02"]
+        scan = _wildcard_scan_key("subj02", folders[0], path_to_graph) if folders else "subj02"
+        row = _labelling_qc_rows(temp_dir)[scan]
         assert row["qc"] == 0
         assert row["reason"]
 

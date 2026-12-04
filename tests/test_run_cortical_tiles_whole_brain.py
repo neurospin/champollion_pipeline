@@ -17,6 +17,7 @@ from tests.stage2_layout import (  # noqa: F401
     write_whole_brain_volumes,
 )
 from tests.whole_brain_step import (
+    _ANALYSIS_WILDCARD_PATH_TO_GRAPH,
     _WILDCARD_SESSION,
     _add_fixture_subject,
     _parsed_fixture_script,
@@ -24,6 +25,7 @@ from tests.whole_brain_step import (
     _run_whole_brain_step,
     _run_wildcard_step,
     _warnings_mentioning,
+    _wildcard_scan_key,
 )
 
 
@@ -400,41 +402,62 @@ class TestPathToGraphWildcardResolution:
     that path_to_graph matches with ``*`` as a wildcard; a subject matching no
     folder, or two or more, is excluded from whole-brain ventricle removal
     (coupling report risk 2).
+
+    Each fused volume is named by its scan key (``_wildcard_scan_key``): once the cortical_tiles gitlink is bumped to
+    the classic acquisition key (TASK-ARGDISC-BDRABCZUK-1E17A24EDF1F), a match in a named acquisition folder is its own
+    scan, so the ambiguous case is two analysis folders below one acquisition folder.
     """
 
     def test_wildcard_resolved_to_the_matched_folder(self, temp_dir):
         """REQ-WHOLEBRAIN-BDRABCZUK-8028CE6C4890."""
         recorder, _, _ = _run_wildcard_step(temp_dir, {"subj01": ["default_acquisition"]})
 
-        assert recorder.path_to_graph_by_subject == {"subj01": [_resolved_graph_path("default_acquisition")]}
+        assert recorder.path_to_graph_by_subject == {
+            _wildcard_scan_key("subj01", "default_acquisition"): [_resolved_graph_path("default_acquisition")]
+        }
 
     def test_wildcard_resolved_per_subject(self, temp_dir):
         """REQ-WHOLEBRAIN-BDRABCZUK-8028CE6C4890: subjects matching different folders
         each get their own folder."""
         recorder, _, _ = _run_wildcard_step(temp_dir, {"subj01": ["acq_a"], "subj02": ["acq_b"]})
 
+        first, second = _wildcard_scan_key("subj01", "acq_a"), _wildcard_scan_key("subj02", "acq_b")
         assert recorder.path_to_graph_by_subject == {
-            "subj01": [_resolved_graph_path("acq_a")],
-            "subj02": [_resolved_graph_path("acq_b")],
+            first: [_resolved_graph_path("acq_a")],
+            second: [_resolved_graph_path("acq_b")],
         }
-        assert recorder.sessions_by_subject == {"subj01": [_WILDCARD_SESSION], "subj02": [_WILDCARD_SESSION]}
+        assert recorder.sessions_by_subject == {first: [_WILDCARD_SESSION], second: [_WILDCARD_SESSION]}
 
     def test_subject_with_no_matching_folder_is_excluded(self, temp_dir):
         """REQ-WHOLEBRAIN-BDRABCZUK-D1E16A7827A2."""
         recorder, _, _ = _run_wildcard_step(temp_dir, {"subj01": ["default_acquisition"], "subj05": []})
 
-        assert recorder.path_to_graph_by_subject == {"subj01": [_resolved_graph_path("default_acquisition")]}
+        assert recorder.path_to_graph_by_subject == {
+            _wildcard_scan_key("subj01", "default_acquisition"): [_resolved_graph_path("default_acquisition")]
+        }
 
     def test_subject_with_several_matching_folders_is_excluded(self, temp_dir):
-        """REQ-WHOLEBRAIN-BDRABCZUK-3AE09F03A6E7: an ambiguous match is not guessed."""
-        recorder, _, _ = _run_wildcard_step(temp_dir, {"subj01": ["default_acquisition"], "subj06": ["acq_a", "acq_b"]})
+        """REQ-WHOLEBRAIN-BDRABCZUK-3AE09F03A6E7: an ambiguous match is not guessed (two analysis folders of one
+        acquisition folder, one scan)."""
+        recorder, _, _ = _run_wildcard_step(
+            temp_dir,
+            {"subj01": ["default_analysis"], "subj06": ["analysis_a", "analysis_b"]},
+            path_to_graph=_ANALYSIS_WILDCARD_PATH_TO_GRAPH,
+        )
 
-        assert recorder.path_to_graph_by_subject == {"subj01": [_resolved_graph_path("default_acquisition")]}
+        kept = _wildcard_scan_key("subj01", "default_analysis", _ANALYSIS_WILDCARD_PATH_TO_GRAPH)
+        assert recorder.path_to_graph_by_subject == {
+            kept: [_resolved_graph_path("default_analysis", _ANALYSIS_WILDCARD_PATH_TO_GRAPH)]
+        }
 
     def test_unresolved_subjects_are_listed_in_the_one_exclusion_warning(self, temp_dir, pipeline_caplog):
         """REQ-WHOLEBRAIN-BDRABCZUK-D1E16A7827A2 and -3AE09F03A6E7 exclusions go through
         the existing one-line warning (REQ-LABELSESSION-BDRABCZUK-56365C1DEE1F)."""
-        _run_wildcard_step(temp_dir, {"subj01": ["default_acquisition"], "subj05": [], "subj06": ["acq_a", "acq_b"]})
+        _run_wildcard_step(
+            temp_dir,
+            {"subj01": ["default_analysis"], "subj05": [], "subj06": ["analysis_a", "analysis_b"]},
+            path_to_graph=_ANALYSIS_WILDCARD_PATH_TO_GRAPH,
+        )
 
         matching = _warnings_mentioning("sulcal recognition", pipeline_caplog)
         assert len(matching) == 1
