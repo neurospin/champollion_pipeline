@@ -29,7 +29,7 @@ from champollion_pipeline.utils.morphologist_qc import (
     read_morphologist_qc,
     warn_absent_subjects,
 )
-from champollion_pipeline.utils.qc_report import REASON_SEPARATOR, read_qc_tsv
+from champollion_pipeline.utils.qc_report import REASON_SEPARATOR, read_qc_tsv, select_qc_row
 from champollion_pipeline.utils.skeleton_qc import compute_skeleton_reasons, has_skeleton_reason, save_crop_qc
 from champollion_pipeline.utils.subject_folders import list_morphologist_subjects
 from champollion_pipeline.utils.subject_name import subject_name_problem
@@ -196,8 +196,8 @@ def compute_sk_qc_reason(
         return REASON_INVALID_SK_QC
     if sk_qc is None:
         return None
-    key = subject if subject in sk_qc else subject_folder
-    if key is None or key not in sk_qc:
+    key = select_qc_row(subject, sk_qc, subject_folder)
+    if key is None:
         return REASON_NOT_IN_SK_QC
     return REASON_EXCLUDED_BY_SK_QC if sk_qc[key] == 0 else None
 
