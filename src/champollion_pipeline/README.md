@@ -46,7 +46,7 @@ Subpackages, each with its own README:
 | `process_setup.py` | Per-process logging setup: removes the root handlers champollion_V1 and cortical_tiles install, then installs the champollion_utils handlers. |
 | `profile_report.py` | Aggregates a `--profile` run directory (sidecars, cProfile dumps, tree samples) into `report.json` and merged profiles. |
 | `prune_failed_subjects.py` | Deletes the cortical_tiles outputs of subjects that failed QC or are absent from the QC file. |
-| `purge_subject.py` | Deletes every cortical_tiles output of one subject: crop files, per-subject folders and its rows in the aggregated arrays. |
+| `purge_subject.py` | Deletes every cortical_tiles output of one subject folder (all its acquisitions) or of one crop id `<folder>_<acquisition>`: crop files, per-subject folders and its rows in the aggregated arrays. A folder `F` also matches a separate folder named `F_<x>`. |
 | `put_together_embeddings.py` | Stage 5 script: checks each region's `full_embeddings.csv` and collects them into one output folder. |
 | `replay_config.py` | Writes the effective config of a run to `replay_<timestamp>.yaml` in the logs folder, so `--config` can run it again. |
 | `run_cancel.py` | Cancel of a run, sequential or streaming, on SIGTERM or SIGINT: SIGKILL to every descendant process of champollion-pipeline (found by parent process ID in `/proc`, never another process; all of a round's SIGKILLs sent in one loop), `run_status.json` ended with the run state `cancelled` (and the running stage `cancelled` in sequential mode), and exit status 128 + the signal number (143, 130). |

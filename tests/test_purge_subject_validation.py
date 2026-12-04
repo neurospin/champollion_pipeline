@@ -7,8 +7,9 @@ champollion_pipeline.purge_subject logger, a non-zero exit status, and an unchan
 REQ-PATTERNS-BDRABCZUK-F4977EA12F53: an empty --subject is refused.
 REQ-PATTERNS-BDRABCZUK-E509AB20771A: a --subject containing a path separator is refused.
 REQ-PATTERNS-BDRABCZUK-43FBC52198ED: a --subject equal to '.' or '..' is refused.
-REQ-PATTERNS-BDRABCZUK-8D99A13D7FAA: a --subject matching no per-subject directory, crop file or
-aggregated subject CSV row is refused.
+REQ-PATTERNS-BDRABCZUK-8D99A13D7FAA (head 7572D2B511E6): a --subject selecting no per-subject directory,
+crop file or aggregated subject CSV row is refused; a subject folder whose only traces are rows of its
+acquisitions' crop ids is accepted (TASK-SCANKEY-BDRABCZUK-A1CDB8197F34).
 REQ-PATTERNS-BDRABCZUK-DD8EDC62611E: a per-subject directory resolving outside its stage directory
 is refused.
 
@@ -22,6 +23,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from champollion_pipeline.derivatives_layout import DEFAULT_MASKS_VERSION
 from champollion_pipeline.purge_subject import PurgeSubject
 
 pytestmark = pytest.mark.unit  # noqa: V107
@@ -145,3 +147,20 @@ def test_subject_dir_resolving_outside_stage_dir_is_refused(tmp_path, pipeline_c
 
     assert _snapshot(tmp_path) == before
     _assert_refused(pipeline_caplog, status)
+
+
+def test_subject_matching_only_acquisition_rows_is_accepted(tmp_path, pipeline_caplog):
+    """REQ-PATTERNS-BDRABCZUK-8D99A13D7FAA (head 7572D2B511E6): rows of crop id <folder>_<acq> alone are no refusal."""
+    derivatives = tmp_path / "derivatives"
+    _tree(derivatives)
+    mask_dir = derivatives / "crops" / DEFAULT_MASKS_VERSION / "2mm" / "region_b" / "mask"
+    mask_dir.mkdir(parents=True)
+    np.save(mask_dir / "Lskeleton.npy", np.zeros((2, 1, 4, 4, 4), dtype=np.float32))
+    rows = pd.DataFrame({"participant_id": ["sub-01_3TV1", KEPT_SUBJECT]})
+    rows.to_csv(mask_dir / "Lskeleton_subject.csv", index=False)
+
+    status = _exit_status(derivatives, "sub-01")
+
+    assert status == 0
+    assert pd.read_csv(mask_dir / "Lskeleton_subject.csv").iloc[:, 0].astype(str).tolist() == [KEPT_SUBJECT]
+    assert np.load(mask_dir / "Lskeleton.npy").shape[0] == 1

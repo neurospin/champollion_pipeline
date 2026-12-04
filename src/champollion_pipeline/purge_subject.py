@@ -6,6 +6,14 @@ Handles:
   - Per-subject .nii.gz crop files in Rcrops/, Rlabels/, Rextremities/, Rdistbottom/
   - Per-subject subdirectories under skeletons/, foldlabels/, extremities/, transforms/
   - Aggregated .npy arrays (Rskeleton.npy, Rlabel.npy, ...) filtered by subject CSV
+
+--subject selects crop ids: a value S selects each crop id equal to S or starting with S + "_".
+A subject folder (sub-01) selects the crop id of each of its acquisitions (sub-01_3TV1, sub-01_3TV2);
+a crop id <folder>_<acquisition> (sub-01_3TV1) selects that scan only. The same rule selects the crop
+files, the _subject.csv rows and the .npy rows.
+
+Known limit: the derivatives alone cannot tell folder F with acquisition x from a separate folder
+named F_x (both give the crop id F_x), so --subject F also purges a folder literally named F_x.
 """
 
 import logging
@@ -28,6 +36,24 @@ logger = logging.getLogger(__name__)
 
 PER_SUBJECT_STAGE_DIRS = ["skeletons", "foldlabels", "extremities", "transforms", "distmaps"]
 
+SUBJECT_HELP = (
+    "Subject folder to remove with every acquisition (e.g. sub-123456), or one crop id "
+    "<folder>_<acquisition> to remove that scan only. Selects each crop id equal to the value or "
+    "starting with value + '_', so a folder F also matches a separate folder named F_<x>."
+)
+
+
+def _selects_crop_id(name: str, subject: str) -> bool:
+    """True when name == subject or name starts with subject + "_". Pure, O(len(name))."""
+    return name == subject or name.startswith(f"{subject}_")
+
+
+def _selected_rows(subjects_df: pd.DataFrame, subject: str) -> pd.Series:
+    """Boolean mask, one entry per row: _selects_crop_id(str(v), subject) for each value v of the first column
+    (by position). Pure; does not modify subjects_df. O(rows)."""
+    values = subjects_df[subjects_df.columns[0]].astype(str)
+    return values.eq(subject) | values.str.startswith(f"{subject}_")
+
 
 class PurgeSubject(ScriptBuilder):
     """Remove all cortical_tiles derivatives for one subject."""
@@ -43,7 +69,7 @@ class PurgeSubject(ScriptBuilder):
                 help="Path to the cortical_tiles derivatives directory "
                 "(e.g. data/mydata/derivatives/cortical_tiles-2026/).",
             )
-            .add_required_argument("--subject", "Subject ID to remove (e.g. sub-123456).")
+            .add_required_argument("--subject", SUBJECT_HELP)
             .add_flag("--dry-run", "Print what would be deleted without deleting.")
             .add_optional_argument(
                 "--masks",
@@ -97,7 +123,7 @@ class PurgeSubject(ScriptBuilder):
                         if stem.endswith(ext):
                             stem = stem[: -len(ext)]
                             break
-                    if stem == subject or stem.startswith(f"{subject}_"):
+                    if _selects_crop_id(stem, subject):
                         files.append(f)
         return files
 
@@ -128,7 +154,7 @@ class PurgeSubject(ScriptBuilder):
         """True when some subject CSV of an aggregated array lists the subject."""
         for _region_dir, csv_path, _npy_path in self._array_csvs(crops_2mm):
             subjects_df = pd.read_csv(csv_path)
-            if (subjects_df[subjects_df.columns[0]].astype(str) == str(self.args.subject)).any():
+            if _selected_rows(subjects_df, self.args.subject).any():
                 return True
         return False
 
@@ -148,7 +174,7 @@ class PurgeSubject(ScriptBuilder):
             subjects_df = pd.read_csv(csv_path)
             col = subjects_df.columns[0]
             subjects_df[col] = subjects_df[col].astype(str)
-            mask = subjects_df[col] == str(subject)
+            mask = _selected_rows(subjects_df, subject)
 
             if not mask.any():
                 continue
