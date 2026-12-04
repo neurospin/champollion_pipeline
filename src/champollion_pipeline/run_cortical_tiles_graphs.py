@@ -5,8 +5,9 @@ Without --path_to_graph, run_cortical_tiles lists the graphs below its input onc
 select_graphs), chooses per scan and hemisphere the graph to crop (graph_plan, the rule main.py's graph choice also
 applies: the graphs of the subject folder's kept labelling set in preference to unlabelled ones, then the first in
 natural path order) and hands generate_sulcal_regions the result as a ``--graphs`` file: {entry key: {"L": [.arg],
-"R": [.arg]}}. The entry key is the scan_key of the graph's subject folder and path: the subject folder name outside
-BIDS mode, the scan key (the key cortical_tiles gives that graph's crops) in BIDS mode. In BIDS mode the --session,
+"R": [.arg]}}. The entry key is the scan_key of the graph's subject folder and path: outside BIDS mode the subject
+folder name, followed by "_" and the t1mri acquisition folder name for a graph held in a named acquisition folder; in
+BIDS mode the scan key (the key cortical_tiles gives that graph's crops). In BIDS mode the --session,
 --run and --analysis filters narrow the graphs of the subject folders holding no t1mri folder. Outside BIDS mode
 --session and the --scan-choices acquisitions narrow the graphs of a classic subject folder to its kept t1mri
 acquisition folders (an equal name first); in both modes the --scan-choices graph_label and graph_folder values narrow

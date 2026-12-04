@@ -4,7 +4,9 @@ Every check builds a synthetic folder tree (names only) in ``tmp_path``; no grap
 
 Requirements (ids in the ledger, titles here):
     discovery    without --path_to_graph, the graph folder of a subject comes from graph discovery, any layout
-    first only   a subject with several graph folders uses the first in natural order (temporary rule)
+    per scan     a subject folder with several scans gets one row per scan stage 2 selects, keyed by its scan key
+                 (TASK-SCANKEY-BDRABCZUK-35679D395CED: REQ-LABELQC-BDRABCZUK-BA589341F594 supersedes the temporary
+                 first-folder rule REQ-ARGDISC-BDRABCZUK-52A1829E86AF; its two tests are replaced by TestScanKeyedRows)
     override     --path_to_graph given: used as before
     loose graph  a .arg directly in a non-sub- subject folder stops the QC with exit status 2
 """
@@ -13,7 +15,10 @@ import csv
 import logging
 from pathlib import Path
 
+from champollion_pipeline.file_indexer.pipeline_checks import FileIndexStageIndexer
 from champollion_pipeline.generate_labelling_qc import GenerateLabellingQC, find_graph_dir
+from champollion_pipeline.run_cortical_tiles_graphs import list_subject_graphs
+from champollion_pipeline.utils.scan_choices import read_scan_choices
 from tests.morphologist_layout_fixtures import build_classic_tree, build_morphologist_cli_tree
 
 CLI_SET = "sul-0_auto"
@@ -67,29 +72,43 @@ def test_cli_layout_one_hemisphere_labelled_names_the_missing_side(tmp_path):
     assert (_row(rows, "sub-01")["qc"], _row(rows, "sub-01")["reason"]) == ("0", "missing_R")
 
 
-def test_several_graph_folders_use_the_first_in_natural_order(tmp_path):
-    subjects = tmp_path / "subjects"
-    both = ("L", "R")
-    for acquisition, sides in (("3TV10", ("R",)), ("3TV2", both)):
-        for side in sides:
-            _touch(
-                subjects,
-                f"s1/t1mri/{acquisition}/default_analysis/folds/3.1/default_session_auto/{side}s1_default_session_auto.arg",
-            )
+def test_cli_layout_kept_set_read_without_labelling_session(tmp_path):
+    """REQ for the user decision 2026-12-04 17:09 (design Q1): without --path_to_graph and --labelling_session, the
+    row of a scan comes from the labelling set stage 2 keeps, here sul-0_auto, outside the two default session
+    folders (qc 0 no_session_dir before)."""
+    subjects = build_morphologist_cli_tree(tmp_path / "subjects")
+    listing = list_subject_graphs(str(subjects), None, FileIndexStageIndexer("").select_graphs)
+    sub01_keys = [key for key, subject in listing.subjects.items() if subject == "sub-01"]
+
     _, rows = _run(subjects, tmp_path / "qc.tsv")
-    assert _row(rows, "s1")["qc"] == "1"  # 3TV2 before 3TV10; 3TV10 alone lacks L
+
+    assert len(sub01_keys) == 1, listing.subjects
+    assert (_row(rows, sub01_keys[0])["qc"], _row(rows, sub01_keys[0])["reason"]) == ("1", "")
 
 
-def test_first_graph_folder_decides_even_when_a_later_one_is_complete(tmp_path):
+def test_scan_choices_and_default_rule_pick_the_rows(tmp_path):
+    """REQ-LABELQC-BDRABCZUK-EB969FC28301, REQ-LABELQC-BDRABCZUK-BA589341F594: s1 keeps its chosen acquisition, s2
+    (no line) keeps every acquisition by the default rule, as stage 2 does under the same file."""
     subjects = tmp_path / "subjects"
-    for acquisition, sides in (("3TV2", ("R",)), ("3TV10", ("L", "R"))):
-        for side in sides:
-            _touch(
-                subjects,
-                f"s1/t1mri/{acquisition}/default_analysis/folds/3.1/default_session_auto/{side}s1_default_session_auto.arg",
-            )
-    _, rows = _run(subjects, tmp_path / "qc.tsv")
-    assert (_row(rows, "s1")["qc"], _row(rows, "s1")["reason"]) == ("0", "missing_L")
+    for subject in ("s1", "s2"):
+        for acquisition in ("3TV0", "3TV1"):
+            for side in ("L", "R"):
+                _touch(
+                    subjects,
+                    f"{subject}/t1mri/{acquisition}/default_analysis/folds/3.1/default_session_auto/"
+                    f"{side}{subject}_default_session_auto.arg",
+                )
+    choices = tmp_path / "choices.tsv"
+    choices.write_text("participant_id\tacquisition\tgraph_label\tgraph_folder\ns1\t3TV1\t\t\n", encoding="utf-8")
+
+    _, rows = _run(subjects, tmp_path / "qc.tsv", "--scan-choices", str(choices))
+
+    stage2 = list_subject_graphs(
+        str(subjects), None, FileIndexStageIndexer("").select_graphs, choices=read_scan_choices(str(choices))
+    )
+    assert [r["participant_id"] for r in rows] == ["s1_3TV1", "s2_3TV0", "s2_3TV1"]
+    assert [r["participant_id"] for r in rows] == sorted(stage2.graphs)
+    assert {r["qc"] for r in rows} == {"1"}
 
 
 def test_path_to_graph_given_overrides_discovery(tmp_path):

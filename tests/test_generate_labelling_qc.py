@@ -28,6 +28,10 @@ Requirements:
     REQ-NTUI-BDRABCZUK-56EA02A496CC  a qc 1 row: return 0
     REQ-NTUI-BDRABCZUK-B4162A83CD2E  one ERROR record per qc 0 row
     REQ-NTUI-BDRABCZUK-3B4200D63549  no qc 1 row: one FAIL record naming the QC file
+    TestScanKeyedRows (no --path_to_graph): one row per scan keyed and selected like stage 2,
+        REQ-LABELQC-BDRABCZUK-F6F056D8676B, -E2082DD046F3, -9177D9C8198C, -BA589341F594, -3E2E9CFC85A9, -264F0445979B;
+        a subject folder of more than one labelling set with none kept: no row, one WARNING with stage 2's text
+        (user decision 2026-12-04 17:09, design Q3)
 """
 
 import csv
@@ -41,6 +45,12 @@ from pathlib import Path
 import pytest
 from cortical_tiles.brainvisa.utils.subjects import select_good_qc
 
+from champollion_pipeline.file_indexer.pipeline_checks import FileIndexStageIndexer
+from champollion_pipeline.run_cortical_tiles_graphs import (
+    GraphListing,
+    compute_several_sets_message,
+    list_subject_graphs,
+)
 from tests.log_assertions import FAIL
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -522,3 +532,103 @@ class TestExitPolicy:
         _make_subject(subjects, "s02", sides=("L",))
         _run_status(subjects, output)
         assert _module_messages(pipeline_caplog, FAIL) == []
+
+
+# ---------------------------------------------------------------------------
+# DEF-SCANKEY-BDRABCZUK-199E3B11D698: one row per scan, keyed and selected like stage 2
+# (TASK-SCANKEY-BDRABCZUK-35679D395CED, no --path_to_graph)
+# ---------------------------------------------------------------------------
+
+STAGE2_GRAPH_FOLDER = "default_analysis/folds/3.1"
+
+
+def _add_scan(subjects: Path, subject: str, acquisition: str, session: str = FALLBACK_SESSION, sides=("L", "R")):
+    """Lay the labelled graphs of ``sides`` for one classic scan: <subject>/t1mri/<acquisition>/.../<session>/."""
+    session_dir = subjects / subject / "t1mri" / acquisition / STAGE2_GRAPH_FOLDER / session
+    session_dir.mkdir(parents=True, exist_ok=True)
+    for side in sides:
+        (session_dir / f"{side}{subject}_{session}.arg").write_text("graph")
+
+
+def _run_selected(subjects: Path, output: Path, *extra: str) -> dict[str, dict]:
+    """Run the script without --path_to_graph; return the TSV rows as {participant_id: row}."""
+    script = _new_script()
+    script.parse_args([str(subjects), str(output), *extra])
+    script.run()
+    return {row["participant_id"]: row for row in _read_rows(output)}
+
+
+def _stage2_keys(subjects: Path, labels=None) -> list[str]:
+    """The scan keys stage 2's graph selection gives the scans below ``subjects``."""
+    listing = list_subject_graphs(str(subjects), labels, FileIndexStageIndexer("").select_graphs)
+    return sorted(listing.graphs)
+
+
+class TestScanKeyedRows:
+    """Without --path_to_graph, one row per scan that stage 2 selects, keyed by stage 2's scan key, its cells computed
+    from the graphs stage 2 selects for that scan (DEF-SCANKEY-BDRABCZUK-199E3B11D698)."""
+
+    def test_one_row_per_acquisition_keyed_like_stage_2(self, subjects, output):
+        """REQ-LABELQC-BDRABCZUK-F6F056D8676B, REQ-LABELQC-BDRABCZUK-E2082DD046F3."""
+        for acquisition in ("3TV0", "3TV1"):
+            _add_scan(subjects, "s1", acquisition)
+
+        rows = _run_selected(subjects, output)
+
+        assert sorted(rows) == ["s1_3TV0", "s1_3TV1"]
+        assert sorted(rows) == _stage2_keys(subjects)
+
+    def test_bare_folder_key_when_no_named_acquisition(self, subjects, output):
+        """REQ-LABELQC-BDRABCZUK-9177D9C8198C (user decision 2026-12-04, Q1)."""
+        _add_scan(subjects, "s1", "3TV0")
+        _add_scan(subjects, "s2", "default_acquisition")
+
+        rows = _run_selected(subjects, output)
+
+        assert sorted(rows) == ["s1_3TV0", "s2"]
+
+    def test_verdict_from_own_acquisition_graphs_only(self, subjects, output):
+        """REQ-LABELQC-BDRABCZUK-BA589341F594: 3TV2 (first in natural order) lacks L, 3TV10 holds both sides."""
+        _add_scan(subjects, "s1", "3TV2", sides=("R",))
+        _add_scan(subjects, "s1", "3TV10")
+
+        rows = _run_selected(subjects, output)
+
+        verdicts = {key: (row["qc"], row["reason"]) for key, row in rows.items()}
+        assert verdicts == {"s1_3TV10": ("1", ""), "s1_3TV2": ("0", "missing_L")}
+
+    @pytest.mark.parametrize(("label", "expected"), [("manual", ("1", "")), ("auto", ("0", "missing_R"))])
+    def test_graph_label_selects_graphs(self, subjects, output, label, expected):
+        """REQ-LABELQC-BDRABCZUK-3E2E9CFC85A9: the auto set lacks R, the manual set holds both sides."""
+        _add_scan(subjects, "s1", "default_acquisition", session="default_session_auto", sides=("L",))
+        _add_scan(subjects, "s1", "default_acquisition", session="default_session_manual")
+
+        rows = _run_selected(subjects, output, "--graph_label", label)
+
+        assert (rows["s1"]["qc"], rows["s1"]["reason"]) == expected
+
+    def test_session_limits_rows(self, subjects, output):
+        """REQ-LABELQC-BDRABCZUK-264F0445979B."""
+        for acquisition in ("3TV0", "3TV1"):
+            _add_scan(subjects, "s1", acquisition)
+
+        rows = _run_selected(subjects, output, "--session", "3TV1")
+
+        assert sorted(rows) == ["s1_3TV1"]
+
+    def test_undecided_subject_folder_gets_no_row_and_one_warning(self, subjects, output, pipeline_caplog):
+        """User decision 2026-12-04 17:09 (design Q3): s1 holds the auto and manual sets and no --graph_label keeps
+        one; it gets no row (REQ-LABELQC-BDRABCZUK-F6F056D8676B) and one WARNING whose text is the one stage 2 stops
+        with for s1 alone."""
+        for session in ("default_session_auto", "default_session_manual"):
+            _add_scan(subjects, "s1", "default_acquisition", session=session)
+        _add_scan(subjects, "s2", "default_acquisition")
+        listing = list_subject_graphs(str(subjects), None, FileIndexStageIndexer("").select_graphs)
+        s1_folder = str(subjects / "s1")
+        expected = compute_several_sets_message(GraphListing(several_sets={s1_folder: listing.several_sets[s1_folder]}))
+
+        rows = _run_selected(subjects, output)
+
+        warnings = _module_messages(pipeline_caplog, logging.WARNING)
+        assert sorted(rows) == ["s2"]
+        assert [message for message in warnings if s1_folder in message] == [expected], warnings
