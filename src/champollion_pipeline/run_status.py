@@ -2,7 +2,7 @@
 
 The batch GUI, or any reader, follows a run's stage-level progress from this file after the GUI is closed. The file is
 rewritten atomically at run open, at each stage start and end, at run finish (or the end of a run cancelled by SIGTERM
-or SIGINT, run_cancel.py), and when the subject counts of a running stage change; there is no periodic heartbeat. No
+or SIGINT, run_cancel.py), and when the progress counts of a running stage change; there is no periodic heartbeat. No
 write follows the run's end. While a stage runs, a ProgressPoll reads the progress.json file of its output folder
 (stage_progress.py) every PROGRESS_POLL_SECONDS and merges the counts into the stage's row.
 
@@ -11,12 +11,14 @@ Inputs:
     when RunStatusFile is built.
     PipelineOrchestrator and ChampollionPipeline (cli.py): the outputs_path folder, the enabled stages in run order,
     each stage boundary and the exit status of the process.
-    <stage output folder>/progress.json: the subject counts the running stage reports (stage_progress.py).
+    <stage output folder>/progress.json: the counts the running stage reports (stage_progress.py): subjects, or model
+    folds for generate_embeddings (STAGE_UNITS).
 
 Outputs:
     <outputs_path>/run_status.json: one JSON object (schema_version, argv, host, pid, started_at, ended_at,
-    heartbeat_at, exit_status, state, stages [{name, state, started_at, ended_at, exit_code, subjects?}]), subjects
-    being {total, done, failed, skipped, updated_at} in the row of a stage that reported counts. The run-level state
+    heartbeat_at, exit_status, state, stages [{name, state, started_at, ended_at, exit_code, <unit>?}]), <unit> being
+    subjects (folds for generate_embeddings, STAGE_UNITS) = {total, done, failed, skipped, updated_at} in the row of a
+    stage that reported counts. The run-level state
     is running until the run ends, then completed (exit status 0), partial (3), failed (any other exit status) or
     cancelled (SIGTERM or SIGINT, run_cancel.py); sequential and streaming runs alike. Times are local ISO 8601
     date-times with their UTC offset, in milliseconds. When the file cannot be written, one warning names its path and
@@ -61,6 +63,12 @@ PROGRESS_POLL_SECONDS = 5.0
 PROGRESS_STOP_TIMEOUT_SECONDS = 30.0
 # The exit status of a partial run (some subjects skipped, no stage failed).
 PARTIAL_EXIT_STATUS = 3
+# Progress units: the key of a row's unit object.
+SUBJECTS = "subjects"
+FOLDS = "folds"
+# Named set: the stages whose progress unit is not SUBJECTS, with their unit. generate_embeddings runs one evaluate.py
+# call per model fold (TASK-GUI-BDRABCZUK-3420834C67DB).
+STAGE_UNITS: dict[str, str] = {"generate_embeddings": FOLDS}
 
 _TERMINAL_STATES = frozenset((COMPLETED, PARTIAL, FAILED))
 
@@ -103,6 +111,11 @@ def run_state(exit_status: int) -> str:
     return FAILED
 
 
+def progress_unit(stage: str) -> str:
+    """The key of the unit object of the stage's row: its STAGE_UNITS unit, else SUBJECTS."""
+    return STAGE_UNITS.get(stage, SUBJECTS)
+
+
 def redact_argv(argv: Sequence[str]) -> list[str]:
     """A copy of argv with the value of each secret option replaced by ***; argv itself is left unchanged.
 
@@ -132,10 +145,12 @@ def redact_argv(argv: Sequence[str]) -> list[str]:
 
 
 def _row_document(row: dict) -> dict:
-    """A stage row as written: its times in ISO 8601, the subjects object only when the stage reported counts."""
+    """A stage row as written: its times in ISO 8601, the unit object (progress_unit) only when the stage reported
+    counts."""
     document = {**row, "started_at": _iso(row["started_at"]), "ended_at": _iso(row["ended_at"])}
-    if "subjects" in row:
-        document["subjects"] = {**row["subjects"], "updated_at": _iso(row["subjects"]["updated_at"])}
+    unit = progress_unit(row["name"])
+    if unit in row:
+        document[unit] = {**row[unit], "updated_at": _iso(row[unit]["updated_at"])}
     return document
 
 
@@ -206,20 +221,26 @@ class RunStatusFile:
             row["exit_code"] = exit_code
             self._write()
 
-    def stage_subjects(self, name: str, *, total: int, done: int, failed: int, skipped: int) -> bool:
-        """Set the subjects object (subject counts and updated_at) of the stage's row and write the file; counts equal
-        to the row's current ones, or the run already ended: nothing written, False. A name with no row: ValueError."""
+    def stage_counts(self, name: str, *, total: int, done: int, failed: int, skipped: int) -> bool:
+        """Set the unit object (progress_unit(name): subjects, or folds for generate_embeddings; counts and updated_at)
+        of the stage's row and write the file; counts equal to the row's current ones, or the run already ended:
+        nothing written, False. A name with no row: ValueError."""
         counts = {"total": total, "done": done, "failed": failed, "skipped": skipped}
+        unit = progress_unit(name)
         with self._lock:
             if self._finished:
                 return False
             row = self._row(name)
-            current = row.get("subjects")
+            current = row.get(unit)
             if current is not None and {key: current[key] for key in counts} == counts:
                 return False
-            row["subjects"] = {**counts, "updated_at": self._clock()}
+            row[unit] = {**counts, "updated_at": self._clock()}
             self._write()
         return True
+
+    def stage_subjects(self, name: str, *, total: int, done: int, failed: int, skipped: int) -> bool:
+        """stage_counts under its former name."""
+        return self.stage_counts(name, total=total, done=done, failed=failed, skipped=skipped)
 
     def finish(self, exit_status: int) -> None:
         """Mark the pending stages skipped, set the run end time and exit status, and write the file; not opened, or
@@ -350,11 +371,11 @@ class ProgressPoll:
                 self._malformed_logged = True
                 logger.warning(
                     f"Stage progress file {self._folder / PROGRESS_FILE} is malformed ({error}); "
-                    f"subject counts of stage {self._stage} kept"
+                    f"counts of stage {self._stage} kept"
                 )
             return
         if counts is not None:
-            self._status.stage_subjects(self._stage, **counts.as_dict())
+            self._status.stage_counts(self._stage, **counts.as_dict())
 
     def _poll(self) -> None:
         """The thread body: one read per interval until stopped."""
