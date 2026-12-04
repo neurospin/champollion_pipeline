@@ -18,6 +18,7 @@ from champollion_pipeline.config import PipelineConfig
 from champollion_pipeline.file_indexer.pipeline_checks import SubjectEligibilityChecker
 from champollion_pipeline.file_indexer.scan_id import ScanId
 from champollion_pipeline.pipeline_stages import RunCorticalTilesStage
+from champollion_pipeline.utils.skeleton_qc import compute_cli_skeleton_suffix, compute_skeleton_requirement
 from tests.morphologist_layout_fixtures import (
     CLASSIC_SUBJECTS,
     CLI_SUBJECTS,
@@ -113,3 +114,20 @@ def test_report_names_the_classic_pattern_of_a_subject_with_t1mri(tmp_path):
     skeleton_texts = [text for text in missing if "skeleton" in text]
     assert [text.rsplit("/", 1)[1] for text in skeleton_texts] == ["Lskeleton*.nii.gz", "Rskeleton*.nii.gz"]
     assert not any("|" in text or "**" in text for text in skeleton_texts)
+
+
+def test_any_depth_skeleton_of_another_acquisition_does_not_satisfy_the_scan(tmp_path):
+    """DEF-SCANKEY-BDRABCZUK-7658E53B513E: a cli-named L skeleton inside aa01/t1mri/3TV1 leaves aa01/t1mri/3TV0 missing.
+
+    TASK-SCANKEY-BDRABCZUK-58D45191BC4B: the any-depth alternative is looked up inside the scan folder only.
+    """
+    (tmp_path / "aa01" / "t1mri" / "3TV0").mkdir(parents=True)
+    segmentation = tmp_path / "aa01" / "t1mri" / "3TV1" / "default_analysis" / "segmentation"
+    segmentation.mkdir(parents=True)
+    (segmentation / f"aa01{compute_cli_skeleton_suffix('L')}").touch()
+    checker = SubjectEligibilityChecker(str(tmp_path), [compute_skeleton_requirement("L", None)], bids=False)
+
+    report = checker.check_subject_patterns()
+
+    assert report.eligible == [ScanId("aa01", "3TV1")]
+    assert list(report.ineligible) == [ScanId("aa01", "3TV0")]

@@ -235,23 +235,16 @@ def _acquisition_narrowed(
     naming an acquisition narrows; else unchanged."""
     if not session and not any(choice.acquisitions for choice in choices.values()):
         return groups
-    names = kept_acquisitions(input_abs, session)
-    return {s: _in_acquisitions(input_abs, s, sided, names, choices) for s, sided in groups.items()}
+    names = kept_acquisitions(input_abs, session, lines={s: c.acquisitions for s, c in choices.items()})
+    return {s: _in_acquisitions(input_abs, s, sided, names) for s, sided in groups.items()}
 
 
-def _in_acquisitions(
-    input_abs: str,
-    subject: str,
-    sided: Sided,
-    names: Mapping[str, list[str]],
-    choices: Mapping[str, ScanChoice],
-) -> Sided:
-    """The paths of a classic subject folder whose acquisition folder ``names`` keeps (the acquisition folders on its
-    lines alone when its lines name some); a subject folder absent from ``names`` is not narrowed."""
+def _in_acquisitions(input_abs: str, subject: str, sided: Sided, names: Mapping[str, list[str]]) -> Sided:
+    """The paths of a classic subject folder whose acquisition folder ``names`` keeps (kept_acquisitions: --session,
+    then the acquisition folders its lines name); a subject folder absent from ``names`` is not narrowed."""
     if subject not in names:
         return sided
-    lined = choices.get(subject, _NO_CHOICE).acquisitions
-    kept = {name for name in names[subject] if not lined or name in lined}
+    kept = set(names[subject])
     subject_dir = os.path.join(input_abs, subject)
     return [(side, path) for side, path in sided if _acquisition_of(subject_dir, path) in kept]
 

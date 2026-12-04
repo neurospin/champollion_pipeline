@@ -125,6 +125,20 @@ def _decided_lines(
     }
 
 
+def selected_acquisitions(dataset: DatasetConfig, subjects_dir: str) -> dict[str, list[str]]:
+    """Each classic subject folder of ``subjects_dir`` -> the acquisition folder names stage 2 keeps, natural order.
+
+    Those --session keeps, narrowed to the ones its --scan-choices lines name, else to its --acquisition-default name
+    when it keeps several; no prompt, no write, no INFO. Raises ScanChoiceStop as choose_scans does.
+    """
+    _open, lines, defaulted = _find_open_acquisitions(dataset, subjects_dir)
+    selected = kept_acquisitions(
+        subjects_dir, dataset.session, lines={subject: choice.acquisitions for subject, choice in lines.items()}
+    )
+    selected.update({subject: [name] for subject, name in defaulted.items()})
+    return selected
+
+
 def _choose_acquisitions(config: PipelineConfig, subjects_dir: str) -> None:
     """The acquisition choice of each classic subject folder: --scan-choices lines, then --acquisition-default, then
     a non-empty --session (every acquisition folder it matches kept, stage 2 narrows), then prompts (NAME* answers

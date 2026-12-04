@@ -23,7 +23,7 @@ REASON_UNUSABLE_SKELETON_STEM = "unusable_skeleton_"  # + side
 CROP_QC_FILENAME = "crop_qc.tsv"
 CLI_SKELETON_SUFFIX = "_hemi-{side}_skeleton.nii.gz"  # morphologist-cli: <name>_hemi-<S>_skeleton.nii.gz
 SKELETON_ALTERNATIVE = "|"  # separator of the alternatives of one required pattern of the pre-check
-ANY_DEPTH_SEGMENT = "**/"  # leading segment of an alternative: any depth below the subject folder
+ANY_DEPTH_SEGMENT = "**/"  # leading segment of an alternative: any depth below the scan folder
 
 
 def compute_skeleton_pattern(side: str) -> str:
@@ -69,7 +69,7 @@ def compute_skeleton_requirement(side: str, classic_folder: str | None) -> str:
     """Pre-check pattern of the hemisphere ``side`` skeleton: the classic name or the morphologist-cli one.
 
     Two alternatives joined by SKELETON_ALTERNATIVE: ``<classic_folder>/<S>skeleton*.nii.gz`` and the cli name at any
-    depth below the subject folder; no ``classic_folder`` gives the cli alternative alone. Pure, O(1).
+    depth below the scan folder; no ``classic_folder`` gives the cli alternative alone. Pure, O(1).
     """
     cli = f"{ANY_DEPTH_SEGMENT}*{compute_cli_skeleton_suffix(side)}"
     if not classic_folder:

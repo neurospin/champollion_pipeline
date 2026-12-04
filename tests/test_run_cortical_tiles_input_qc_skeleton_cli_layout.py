@@ -115,18 +115,23 @@ def test_classic_skeleton_outside_path_sk_with_hull_still_missing(tmp_path):
 # ====== the pre-check of main.py takes both namings by the same rule as the input QC (user decision 2026-11-26) ======
 # The pre-check judges the scans <subject>/t1mri/<acquisition> (SubjectEligibilityChecker): a morphologist-cli tree
 # with no t1mri folder lists none, so these trees are classic subjects whose skeletons carry the cli names.
+# A cli-named skeleton counts for a scan only inside that scan's acquisition folder, at any depth (user decision
+# 2026-12-04, REQ-ARGDISC-BDRABCZUK-172988E4F038): SCAN_CLI_SK_FOLDER nests it four folders deep in the scan folder.
 
 CLASSIC_SUBJECT, OTHER_CLASSIC_SUBJECT = CLASSIC_SUBJECTS
+SCAN_CLI_SK_FOLDER = f"t1mri/default_acquisition/{CLI_SK_FOLDER}"
 
 
-def _classic_with_cli_skeletons(root: Path, subject: str, cli_sides: str = "LR", classic_sides: str = "") -> None:
+def _classic_with_cli_skeletons(
+    root: Path, subject: str, cli_sides: str = "LR", classic_sides: str = "", folder: str = SCAN_CLI_SK_FOLDER
+) -> None:
     """In the classic tree ``root``, ``subject`` keeps the classic skeleton of ``classic_sides`` and gains the cli-named
-    one of ``cli_sides`` below its own ses-1/run-0/ana-0/segmentation folder."""
+    one of ``cli_sides`` in ``folder`` below its subject folder (by default inside its scan folder)."""
     segmentation = root / subject / CLASSIC_SK_FOLDER
     for side in "LR":
         if side not in classic_sides:
             (segmentation / f"{side}skeleton_{subject}.nii.gz").unlink()
-    cli_folder = root / subject / CLI_SK_FOLDER
+    cli_folder = root / subject / folder
     cli_folder.mkdir(parents=True)
     for side in cli_sides:
         (cli_folder / CLI_SK_STEM.format(subject=subject, side=side)).touch()
@@ -149,7 +154,7 @@ def classic_tree(tmp_path) -> Path:
 
 
 def test_pre_check_accepts_cli_skeletons(classic_tree):
-    """REQ-ARGDISC-BDRABCZUK-172988E4F038: a cli-named skeleton below the subject folder counts."""
+    """REQ-ARGDISC-BDRABCZUK-172988E4F038: a cli-named skeleton at any depth inside the scan folder counts."""
     _classic_with_cli_skeletons(classic_tree, CLASSIC_SUBJECT)
 
     assert set(_pre_check(classic_tree)) == set()
@@ -181,13 +186,24 @@ def test_pre_check_names_an_absent_skeleton(classic_tree, side):
 
 
 def test_pre_check_ignores_a_skeleton_of_another_subject_folder(classic_tree):
-    """Same rule as the input QC: a skeleton file below a sibling subject folder does not count."""
+    """Same rule as the input QC: a skeleton file in the scan folder of a sibling subject folder does not count."""
     _classic_with_cli_skeletons(classic_tree, CLASSIC_SUBJECT, cli_sides="L")
-    stray_folder = classic_tree / OTHER_CLASSIC_SUBJECT / CLI_SK_FOLDER
+    stray_folder = classic_tree / OTHER_CLASSIC_SUBJECT / SCAN_CLI_SK_FOLDER
     stray_folder.mkdir(parents=True)
     (stray_folder / CLI_SK_STEM.format(subject=CLASSIC_SUBJECT, side="R")).touch()
 
     assert set(_pre_check(classic_tree)) == {CLASSIC_SUBJECT}
+
+
+def test_pre_check_ignores_a_cli_skeleton_outside_the_scan_folder(classic_tree):
+    """REQ-ARGDISC-BDRABCZUK-172988E4F038: a cli-named R skeleton below the subject folder but outside
+    t1mri/default_acquisition (here <subject>/ses-1/run-0/ana-0/segmentation) leaves the scan's R skeleton missing."""
+    _classic_with_cli_skeletons(classic_tree, CLASSIC_SUBJECT, cli_sides="R", classic_sides="L", folder=CLI_SK_FOLDER)
+
+    missing = _pre_check(classic_tree)
+
+    assert set(missing) == {CLASSIC_SUBJECT}
+    assert _missing_sides(missing[CLASSIC_SUBJECT]) == {"R"}
 
 
 def _missing_sides(patterns: list[str]) -> set[str]:

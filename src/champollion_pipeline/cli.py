@@ -28,6 +28,7 @@ Usage:
 """
 
 import argparse
+import functools
 import logging
 import os
 import sys
@@ -101,7 +102,7 @@ from champollion_pipeline.replay_config import write_replay_config
 from champollion_pipeline.run_cancel import raise_if_cancelled, run_cancellable
 from champollion_pipeline.run_masks import RegionMasksError, RunMasks, parse_given_region_masks, resolve_run_masks
 from champollion_pipeline.run_status import ProgressPoll, RunStatusFile, stage_state
-from champollion_pipeline.scan_choice import choose_scans
+from champollion_pipeline.scan_choice import choose_scans, selected_acquisitions
 from champollion_pipeline.scan_choice_graphs import choose_graphs
 from champollion_pipeline.streaming import StreamingSettings
 from champollion_pipeline.utils.cortical_tiles_config import compute_versioned_crops_dir as compute_versioned_crops_dir
@@ -340,6 +341,7 @@ def _default_stage_indexer(config: PipelineConfig) -> StageIndexer:
         config.dataset.bids,
         config.dataset.path_to_graph or "",
         filters=graph_selection_filters(config.dataset),
+        acquisition_selection=functools.partial(selected_acquisitions, config.dataset),
     )
 
 
