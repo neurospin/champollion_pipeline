@@ -138,11 +138,14 @@ class GenerateSnapshots(ScriptBuilder):
             self.add_optional_argument("--morphologist_dir", "Path to Morphologist output directory")
             .add_optional_argument(
                 "--subject",
-                "Subject folder name to visualize (e.g. sub_0001). When omitted the first subject found is used.",
+                "Subject folder name to narrow the scans to (e.g. sub_0001). "
+                "When omitted, every subject is considered.",
             )
             .add_optional_argument(
                 "--acquisition",
-                "Acquisition folder name to use (e.g. wk30, wk40). Required when a subject has multiple segmentations.",
+                "Acquisition folder name to narrow the scans to (e.g. wk30, wk40). "
+                "When omitted, the first scan, in natural order of "
+                "the scan keys, whose input QC row has qc 1 is rendered.",
             )
             .add_argument(
                 "--labelling_session",

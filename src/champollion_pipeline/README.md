@@ -34,6 +34,7 @@ Subpackages, each with its own README:
 | `generate_champollion_config.py` | Stage 3 script: writes the champollion_V1 dataset YAML configs for each region of the crops. |
 | `generate_embeddings.py` | Stage 4 script: runs champollion_V1's `evaluate.py` for each region model to write per-region embeddings. |
 | `generate_labelling_qc.py` | Writes a labelling QC TSV: per scan (per subject with `--path_to_graph`), whether both labelled hemisphere graphs that cortical_tiles needs exist. |
+| `generate_labelling_qc_rows.py` | The row builders of the labelling QC TSV: graph discovery, one row per subject or per selected scan, and the TSV writer. No command line. |
 | `generate_masks.py` | Builds sulcal mask files from manually labelled graphs, using the region list of `resources/sulci_regions_champollion_V1.json`. |
 | `generate_morphologist_graphs.py` | Stage 1 script: runs BrainVISA Morphologist on raw T1 scans to make the sulcal graphs. |
 | `generate_snapshots.py` | Stage 6 script: renders the sulcal mesh, the region map on the ICBM152 template and the UMAP scatter plot (headless Anatomist). |
