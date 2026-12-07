@@ -849,7 +849,9 @@ When the stage 2 input holds `qc/qc.tsv` (written by morphologist-cli), stage 2 
 Stage 2's skeleton check and the pre-check of `main.py` accept two names for the skeleton of each hemisphere `S` (`L` or `R`):
 
 - classic: `<subject>/t1mri/.../<S>skeleton*.nii.gz`, below the `--path_sk_with_hull` folder;
-- morphologist-cli: `<subject>_ses-1_run-0_hemi-<S>_skeleton.nii.gz`, at any depth below the subject folder of the graph; for a subject with a `t1mri` folder, the pre-check looks inside the scan's own `t1mri/<acquisition>` folder only. The file name must end in `_hemi-<S>_skeleton.nii.gz`; names and folders starting with a dot, and symbolic links to folders, are skipped.
+- morphologist-cli: `<subject>_ses-1_run-0_hemi-<S>_skeleton.nii.gz`, at any depth below the scan folder. The file name must end in `_hemi-<S>_skeleton.nii.gz`; names and folders starting with a dot, and symbolic links to folders, are skipped.
+
+Both names count for a scan only inside its scan folder: the `t1mri/<acquisition>` folder of the scan for a subject with a `t1mri` folder, else the subject folder of the graph. The pre-check and stage 2's skeleton check apply this rule alike, with or without `--bids`: a skeleton of another acquisition folder, or one lying elsewhere below the subject folder, does not count for the scan.
 
 A hemisphere with either name counts as found. When the pre-check reports a missing skeleton, it names the classic pattern if the subject has a `t1mri` folder, and the morphologist-cli pattern otherwise.
 
