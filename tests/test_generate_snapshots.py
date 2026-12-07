@@ -509,12 +509,12 @@ _LOAD_UMAP_MODEL = "champollion_pipeline.snapshot_types.umap.joblib.load"
 
 
 def _morphologist_subject(morph_dir, subject, graphs=("L", "R"), meshes=("L", "R")):
-    """Create one Morphologist subject with the given sulcal graph and white mesh sides."""
+    """Create one Morphologist subject with the given labelled sulcal graph (default_session_auto) and mesh sides."""
     analysis = Path(morph_dir) / subject / "t1mri" / "default_acquisition" / "0"
-    (analysis / "folds" / "3.1").mkdir(parents=True)
+    (analysis / "folds" / "3.1" / "default_session_auto").mkdir(parents=True)
     (analysis / "segmentation" / "mesh").mkdir(parents=True)
     for side in graphs:
-        (analysis / "folds" / "3.1" / f"{side}sulci_{subject}.arg").touch()
+        (analysis / "folds" / "3.1" / "default_session_auto" / f"{side}sulci_{subject}.arg").touch()
     for side in meshes:
         (analysis / "segmentation" / "mesh" / f"{subject}_{side}white.gii").touch()
 

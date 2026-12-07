@@ -128,8 +128,10 @@ def _second_left_graph_of_the_scan(temp_dir, subject="sub-01"):
 
     The scan then holds two left graphs and one right graph, so the left hemisphere is ambiguous within one scan.
     A graph of another acquisition would be another scan (TASK-SCANKEY-BDRABCZUK-76F87A66BBC2, user decision Q1).
+    The graph is labelled like _morphologist_subject's, so stage 2 keeps both in the left pool.
     """
-    folds = Path(temp_dir) / "morphologist" / subject / "t1mri" / "default_acquisition" / "1" / "folds" / "3.1"
+    analysis = Path(temp_dir) / "morphologist" / subject / "t1mri" / "default_acquisition" / "1"
+    folds = analysis / "folds" / "3.1" / "default_session_auto"
     folds.mkdir(parents=True)
     (folds / f"Lsulci_{subject}.arg").touch()
 

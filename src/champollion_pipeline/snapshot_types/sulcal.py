@@ -242,38 +242,6 @@ def list_sulcal_subjects(morphologist_dir, subject=None, items=None):
     return result
 
 
-def find_sulcal_graph_items_by_hemi(morphologist_dir, subject, acquisition=None, items=None):
-    """Return one subject's discovered graph items as ``{"left": [...], "right": [...]}``, in discovery order.
-
-    The subject's graphs are the items whose subject attribute equals ``subject``, whatever the folder names on their
-    paths. ``acquisition`` keeps the items with that folder name on their path. An item whose hemisphere attribute is
-    None goes in neither list and is reported by one WARNING naming its path.
-    """
-    if items is None:
-        items = discover_sulcal_graphs(morphologist_dir)
-    by_hemi = {hemi: [] for hemi in HEMISPHERES}
-    for item in items:
-        if item.attributes["subject"] != subject:
-            continue
-        if acquisition and f"/{acquisition}/" not in f"/{item.path}":
-            continue
-        side = SIDE_NAME.get(item.attributes["hemisphere"])
-        if side is None:
-            logger.warning(
-                f"Sulcal graph {graph_path(morphologist_dir, item)} has no hemisphere attribute "
-                "(hemi-L/hemi-R entity or leading L or R): left out of both hemisphere lists"
-            )
-            continue
-        by_hemi[side].append(item)
-    return by_hemi
-
-
-def find_sulcal_graphs_by_hemi(morphologist_dir, subject, acquisition=None, items=None):
-    """Return the lists of ``find_sulcal_graph_items_by_hemi`` as graph path strings."""
-    by_hemi = find_sulcal_graph_items_by_hemi(morphologist_dir, subject, acquisition, items)
-    return {hemi: [graph_path(morphologist_dir, item) for item in found] for hemi, found in by_hemi.items()}
-
-
 def choose_hemisphere_graphs(morphologist_dir, items, sessions, explicit):
     """Return the items of one hemisphere to render from: a labelling session's, else the labelled ones.
 

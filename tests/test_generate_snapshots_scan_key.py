@@ -7,6 +7,10 @@ while run_cortical_tiles.py keys each scan by its scan key and narrows graphs by
 USER DECISION 2026-12-04 17:42: rows are always stage 2's scans, narrowed to --subject and --acquisition when given
 (Q1); generate_snapshots takes --bids, --run and --analysis, forwarded by the batch stage (Q2); the sulcal snapshots
 come from the first qc 1 scan by scan key (Q3); a hemisphere with only an unlabelled graph gives qc 1, own row (Q4).
+
+USER DECISION 2026-12-07 (Q1 of the SCANKEY follow-up, TASK-SCANKEY-BDRABCZUK-9F232A76755F) replaces Q4: a hemisphere
+for which stage 2 graph selection keeps no labelled graph is missing (REQ-SCANKEY-BDRABCZUK-2645540071B8, supersedes
+REQ-SCANKEY-BDRABCZUK-DFB378DF53E7), as the stage 2 labelling QC reads its pools (missing_L, missing_R).
 """
 
 import os
@@ -187,21 +191,54 @@ def test_acquisition_narrows_rows_to_its_scans(temp_dir):
     assert set(_rows(os.path.join(temp_dir, "out"))) == {"sub-01_3TV2"}
 
 
+def _unlabelled_graphs(morph_dir, subject, acquisition, sides=("L", "R")):
+    """Create unlabelled sulcal graphs of one scan, directly in folds/3.1 (a folder name with no label)."""
+    folds = Path(morph_dir) / subject / "t1mri" / acquisition / "default_analysis" / "folds" / "3.1"
+    folds.mkdir(parents=True, exist_ok=True)
+    for side in sides:
+        (folds / f"{side}{subject}.arg").touch()
+
+
 def test_unlabelled_hemisphere_of_one_acquisition_gets_its_own_row(temp_dir):
-    """REQ scan rows, user decision Q4: a hemisphere whose only graph is unlabelled counts as present, own row, qc 1."""
+    """REQ scan rows and REQ-SCANKEY-BDRABCZUK-2645540071B8 (user decision Q1 2026-12-07, replaces Q4): a hemisphere
+    whose only graph is unlabelled is missing: qc 0, missing_sulcal_graph_left, in the scan's own row."""
     morph = os.path.join(temp_dir, "morphologist")
     _labelled_scan(morph, "sub-01", "3TV1", sides=("R",))
-    folds = Path(morph) / "sub-01" / "t1mri" / "3TV1" / "default_analysis" / "folds" / "3.1"
-    (folds / "Lsub-01.arg").touch()
+    _unlabelled_graphs(morph, "sub-01", "3TV1", sides=("L",))
     _labelled_scan(morph, "sub-01", "3TV2")
 
     _run(_sulcal_args(temp_dir, morph))
 
     rows = _rows(os.path.join(temp_dir, "out"))
     assert {key: (row["qc"], row["reason"]) for key, row in rows.items()} == {
-        "sub-01_3TV1": (1, ""),
+        "sub-01_3TV1": (0, "missing_sulcal_graph_left"),
         "sub-01_3TV2": (1, ""),
     }
+
+
+def test_scan_with_unlabelled_graphs_only_misses_both_hemispheres(temp_dir):
+    """REQ-SCANKEY-BDRABCZUK-2645540071B8: a subject folder with no labelled graph at all (stage 2 keeps its unlabelled
+    graphs) gives a qc 0 row naming both hemispheres."""
+    morph = os.path.join(temp_dir, "morphologist")
+    _unlabelled_graphs(morph, "sub-01", "3TV1")
+
+    _run(_sulcal_args(temp_dir, morph))
+
+    row = _rows(os.path.join(temp_dir, "out"))["sub-01_3TV1"]
+    assert (row["qc"], row["reason"]) == (0, "missing_sulcal_graph_left;missing_sulcal_graph_right")
+
+
+def test_graph_label_hemisphere_left_with_unlabelled_graph_is_missing(temp_dir):
+    """REQ-SCANKEY-BDRABCZUK-2645540071B8: with --graph_label manual, the right hemisphere holds no manual graph, so
+    stage 2 keeps its unlabelled graph: that hemisphere is missing."""
+    morph = os.path.join(temp_dir, "morphologist")
+    _labelled_scan(morph, "sub-01", "default_acquisition", sides=("L",), label="manual")
+    _unlabelled_graphs(morph, "sub-01", "default_acquisition", sides=("R",))
+
+    _run(_sulcal_args(temp_dir, morph, "--graph_label", "manual"))
+
+    row = _rows(os.path.join(temp_dir, "out"))["sub-01"]
+    assert (row["qc"], row["reason"]) == (0, "missing_sulcal_graph_right")
 
 
 def test_sulcal_and_embedding_rows_share_one_key(temp_dir):
@@ -281,6 +318,21 @@ def test_sulcal_snapshots_rendered_from_first_kept_scan(temp_dir):
 
     assert len(rendered) == 2
     assert [Path(path).relative_to(morph).parts[2] for path in rendered] == ["3TV2", "3TV2"]
+
+
+def test_sulcal_snapshots_skip_scan_with_unlabelled_hemisphere(temp_dir):
+    """REQ-SCANKEY-BDRABCZUK-2645540071B8 with REQ rendered scan (Q3): 3TV1's left graph is unlabelled (qc 0), so both
+    renders use 3TV2's labelled graphs."""
+    morph = os.path.join(temp_dir, "morphologist")
+    _labelled_scan(morph, "sub-01", "3TV1", sides=("R",))
+    _unlabelled_graphs(morph, "sub-01", "3TV1", sides=("L",))
+    _labelled_scan(morph, "sub-01", "3TV2")
+    script = GenerateSnapshots()
+    script.parse_args(_sulcal_args(temp_dir, morph))
+    with patch(_RENDER_SULCAL, side_effect=lambda graph_path, out, *a, **k: out) as render:
+        script.run()
+
+    assert [Path(call.args[0]).relative_to(morph).parts[2] for call in render.call_args_list] == ["3TV2", "3TV2"]
 
 
 def test_umap_file_not_expected_for_csv_of_excluded_scan(temp_dir):

@@ -5,18 +5,16 @@ Morphologist names a sulcal graph ``<L|R><subject>[_<session>].arg``
 from a ``_r``/``right`` substring elsewhere in the name (audit H4).
 TASK-PATTERNS-BDRABCZUK-C53583AE2653, TASK-ARGDISC-BDRABCZUK-AACEA4B5776D (white mesh by attributes); requirements
 named per class. Synthetic file names and empty files only.
-"""
 
-import logging
+TASK-SCANKEY-BDRABCZUK-9F232A76755F (user request 2026-12-07): the per-subject hemisphere lists
+(find_sulcal_graphs_by_hemi, find_sulcal_graph_items_by_hemi) are used by tests only since stage 6 reads its scans from
+scan_rows.list_scan_graphs; they are deleted with their tests.
+"""
 
 import pytest
 
-from champollion_pipeline.snapshot_types.sulcal import (
-    discover_sulcal_graphs,
-    find_sulcal_graphs_by_hemi,
-    find_white_mesh,
-    graph_path,
-)
+from champollion_pipeline.snapshot_types import sulcal
+from champollion_pipeline.snapshot_types.sulcal import discover_sulcal_graphs, find_white_mesh, graph_path
 
 SUBJECT = "sub_r001"
 
@@ -53,20 +51,6 @@ def _white_mesh(morphologist_dir, graph):
     return find_white_mesh(str(graph), item.attributes)
 
 
-class TestGroupingBySideLetter:
-    """REQ-PATTERNS-BDRABCZUK-FBD2685DECAC."""
-
-    @pytest.mark.parametrize("name", LEFT_NAMES)
-    def test_leading_l_is_left(self, tmp_path, name):
-        graph = _graph(tmp_path, name)
-        assert find_sulcal_graphs_by_hemi(str(tmp_path), SUBJECT) == {"left": [str(graph)], "right": []}
-
-    @pytest.mark.parametrize("name", RIGHT_NAMES)
-    def test_leading_r_is_right(self, tmp_path, name):
-        graph = _graph(tmp_path, name)
-        assert find_sulcal_graphs_by_hemi(str(tmp_path), SUBJECT) == {"left": [], "right": [str(graph)]}
-
-
 class TestWhiteMeshBySideLetter:
     """REQ-PATTERNS-BDRABCZUK-05B561EEB610."""
 
@@ -84,34 +68,7 @@ class TestWhiteMeshBySideLetter:
 
 
 class TestGraphWithoutSideLetter:
-    """REQ-PATTERNS-BDRABCZUK-1511DE259EA2, -C6CAEB2FB7C7, -80C80C99DA42."""
-
-    @pytest.mark.parametrize("name", NO_SIDE_NAMES)
-    def test_left_out_of_both_lists(self, tmp_path, name):
-        """REQ-PATTERNS-BDRABCZUK-1511DE259EA2."""
-        _graph(tmp_path, name)
-        assert find_sulcal_graphs_by_hemi(str(tmp_path), SUBJECT) == {"left": [], "right": []}
-
-    @pytest.mark.parametrize("name", NO_SIDE_NAMES)
-    def test_one_warning_names_the_graph(self, tmp_path, name, pipeline_caplog):
-        """REQ-PATTERNS-BDRABCZUK-C6CAEB2FB7C7."""
-        graph = _graph(tmp_path, name)
-        find_sulcal_graphs_by_hemi(str(tmp_path), SUBJECT)
-        warnings = [
-            r
-            for r in pipeline_caplog.records
-            if r.levelno == logging.WARNING
-            and r.name == "champollion_pipeline.snapshot_types.sulcal"
-            and str(graph) in r.getMessage()
-        ]
-        assert len(warnings) == 1
-
-    def test_sided_graph_gets_no_warning(self, tmp_path, pipeline_caplog):
-        """REQ-PATTERNS-BDRABCZUK-C6CAEB2FB7C7: the warning is for side-less names only."""
-        _graph(tmp_path, "Lsub_r001.arg")
-        _graph(tmp_path, "Rsub_r001.arg")
-        find_sulcal_graphs_by_hemi(str(tmp_path), SUBJECT)
-        assert not [r for r in pipeline_caplog.records if r.levelno == logging.WARNING]
+    """REQ-PATTERNS-BDRABCZUK-80C80C99DA42."""
 
     @pytest.mark.parametrize("name", NO_SIDE_NAMES)
     def test_white_mesh_is_none(self, tmp_path, name):
@@ -119,3 +76,15 @@ class TestGraphWithoutSideLetter:
         graph = _graph(tmp_path, name)
         _both_meshes(graph)
         assert _white_mesh(tmp_path, graph) is None
+
+
+class TestPerSubjectHemisphereListsRemoved:
+    """The per-subject hemisphere list functions are deleted (TASK-SCANKEY-BDRABCZUK-9F232A76755F)."""
+
+    def test_find_sulcal_graphs_by_hemi_is_not_defined(self):
+        """REQ: snapshot_types.sulcal defines no find_sulcal_graphs_by_hemi (user request 2026-12-07)."""
+        assert not hasattr(sulcal, "find_sulcal_graphs_by_hemi")
+
+    def test_find_sulcal_graph_items_by_hemi_is_not_defined(self):
+        """REQ: snapshot_types.sulcal defines no find_sulcal_graph_items_by_hemi (its only caller is deleted)."""
+        assert not hasattr(sulcal, "find_sulcal_graph_items_by_hemi")
