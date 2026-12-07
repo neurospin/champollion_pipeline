@@ -618,7 +618,7 @@ pixi run champollion-snapshots \
 
 ### Multiple acquisitions per subject
 
-If a subject has several Morphologist acquisitions (e.g. two time points), the script warns and uses the first one found. Specify the acquisition explicitly to avoid ambiguity:
+Stage 6 keeps the scans stage 2 keeps. A scan is keyed `<subject>_<acquisition>`, or by the bare folder name when it has no named acquisition (for example a subject with two time points gives two scans). The script renders the first scan, in natural order of the scan keys, whose `input_qc.tsv` row has `qc` 1. `--subject` and `--acquisition` narrow the scans considered, so name the acquisition to render a given time point:
 
 ```bash
 #    --subject sub-001 --acquisition wk40: acquisition label to disambiguate multiple time points
@@ -634,8 +634,8 @@ pixi run champollion-snapshots \
 | Option | Argument | Default | Effect |
 |---|---|---|---|
 | `--morphologist_dir` | `DIR` | none | Path to Morphologist output (for sulcal graph snapshots) |
-| `--subject` | `NAME` | the first subject found | Subject folder name to render (e.g. `sub_0001`) |
-| `--acquisition` | `NAME` | the first acquisition found, with a warning when a subject has several | Acquisition label when a subject has multiple segmentations (e.g. `wk30`, `wk40`) |
+| `--subject` | `NAME` | the first scan found | Subject folder name to narrow the scans to (e.g. `sub_0001`) |
+| `--acquisition` | `NAME` | all acquisitions: the first scan in natural order of the scan keys whose `input_qc.tsv` row has `qc` 1 | Acquisition label to narrow the scans to when a subject has several (e.g. `wk30`, `wk40`) |
 | `--cortical_tiles_dir` | `DIR` | none | Path to `crops/{masks_version}/2mm/` (for tiles mask snapshots) |
 | `--embeddings_dir` | `DIR` | none | Path to combined embeddings (for UMAP scatter plots) |
 | `--reference_data_dir` | `DIR` | none: the UMAP step is skipped with one warning | Path to pre-trained UMAP models and reference coordinates (not shipped in the repo, gitignored — obtain separately) |
