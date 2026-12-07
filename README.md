@@ -331,9 +331,9 @@ Installing the package provides these entry points, declared in
 | `champollion-combine` | `put_together_embeddings.py` | Step 5 — collect the per-region CSVs into one output directory |
 | `champollion-snapshots` | `generate_snapshots.py` | Step 6 — render UMAP visualization snapshots |
 | `champollion-train` | `train_champollion.py` | Optional — train a `champollion_V1` encoder for one sulcal region |
-| `champollion-prune` | `prune_failed_subjects.py` | Maintenance — delete cortical_tiles outputs for QC-failing subjects |
-| `champollion-purge` | `purge_subject.py` | Maintenance — delete all cortical_tiles derivatives for one subject |
-| `champollion-labelling-qc` | `generate_labelling_qc.py` | QC — flag subjects whose Morphologist labelled graphs (e.g. `deepcnn_session_auto`) are missing, so they will be left out of the whole-brain output |
+| `champollion-prune` | `prune_failed_subjects.py` | Maintenance — delete cortical_tiles outputs for QC-failing scans (crop ids) |
+| `champollion-purge` | `purge_subject.py` | Maintenance — delete all cortical_tiles derivatives for one subject folder or one crop id |
+| `champollion-labelling-qc` | `generate_labelling_qc.py` | QC — flag scans (subjects with `--path_to_graph`) whose Morphologist labelled graphs (e.g. `deepcnn_session_auto`) are missing, so they will be left out of the whole-brain output |
 | `champollion-pipeline` | `cli.py` | Pipeline — run the enabled stages in order, with one option per config field |
 
 `generate_masks.py` also ships in the package but declares no console script.

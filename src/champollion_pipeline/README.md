@@ -33,7 +33,7 @@ Subpackages, each with its own README:
 | `flag_aliases.py` | `add_kebab_argument`: declares a kebab-case flag with its underscore spelling as a deprecated alias; help and errors show the kebab spelling, the underscore one logs one WARNING per run. Standard library only. |
 | `generate_champollion_config.py` | Stage 3 script: writes the champollion_V1 dataset YAML configs for each region of the crops. |
 | `generate_embeddings.py` | Stage 4 script: runs champollion_V1's `evaluate.py` for each region model to write per-region embeddings. |
-| `generate_labelling_qc.py` | Writes a labelling QC TSV: per subject, whether both labelled hemisphere graphs that cortical_tiles needs exist. |
+| `generate_labelling_qc.py` | Writes a labelling QC TSV: per scan (per subject with `--path_to_graph`), whether both labelled hemisphere graphs that cortical_tiles needs exist. |
 | `generate_masks.py` | Builds sulcal mask files from manually labelled graphs, using the region list of `resources/sulci_regions_champollion_V1.json`. |
 | `generate_morphologist_graphs.py` | Stage 1 script: runs BrainVISA Morphologist on raw T1 scans to make the sulcal graphs. |
 | `generate_snapshots.py` | Stage 6 script: renders the sulcal mesh, the region map on the ICBM152 template and the UMAP scatter plot (headless Anatomist). |
@@ -45,7 +45,7 @@ Subpackages, each with its own README:
 | `pipeline_stages.py` | The six stage classes `cli.py` runs, one per stage script, and the paths each stage passes to its script. |
 | `process_setup.py` | Per-process logging setup: removes the root handlers champollion_V1 and cortical_tiles install, then installs the champollion_utils handlers. |
 | `profile_report.py` | Aggregates a `--profile` run directory (sidecars, cProfile dumps, tree samples) into `report.json` and merged profiles. |
-| `prune_failed_subjects.py` | Deletes the cortical_tiles outputs of subjects that failed QC or are absent from the QC file. |
+| `prune_failed_subjects.py` | Deletes the cortical_tiles outputs of the crop ids (one per scan) that failed QC or are absent from the QC file. |
 | `purge_subject.py` | Deletes every cortical_tiles output of one subject folder (all its acquisitions) or of one crop id `<folder>_<acquisition>`: crop files, per-subject folders and its rows in the aggregated arrays. A folder `F` also matches a separate folder named `F_<x>`. |
 | `put_together_embeddings.py` | Stage 5 script: checks each region's `full_embeddings.csv` and collects them into one output folder. |
 | `replay_config.py` | Writes the effective config of a run to `replay_<timestamp>.yaml` in the logs folder, so `--config` can run it again. |
