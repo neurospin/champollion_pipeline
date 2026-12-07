@@ -29,7 +29,7 @@ EXEMPTIONS: dict[tuple[str, str, str], str] = {
         "Path(config_path).rglob('*.yaml')",
     ): "each YAML file is read, rewritten and written on its own; only the count of patched files is logged",
     (
-        "src/champollion_pipeline/generate_labelling_qc.py",
+        "src/champollion_pipeline/generate_labelling_qc_rows.py",
         "fetch_subject_row",
         "os.listdir(session_dir)",
     ): "only len() of the entries is read (emptiness of the session folder)",
