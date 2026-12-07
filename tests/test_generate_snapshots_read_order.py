@@ -16,15 +16,16 @@ SNAPSHOTS_LOGGER = "champollion_pipeline.generate_snapshots"
 
 
 def _subject(morph_dir, subject, graphs=("L", "R")):
-    """Create one Morphologist subject with the given sulcal graph sides and both white meshes; return the graphs."""
+    """Create one Morphologist subject with the given labelled sulcal graph sides and both white meshes; return the
+    graphs (unlabelled graphs are missing for the input QC, REQ-SCANKEY-BDRABCZUK-2645540071B8)."""
     analysis = Path(morph_dir) / subject / "t1mri" / "default_acquisition" / "0"
-    (analysis / "folds" / "3.1").mkdir(parents=True)
+    (analysis / "folds" / "3.1" / "default_session_auto").mkdir(parents=True)
     (analysis / "segmentation" / "mesh").mkdir(parents=True)
     for side in ("L", "R"):
         (analysis / "segmentation" / "mesh" / f"{subject}_{side}white.gii").touch()
     paths = {}
     for side in graphs:
-        paths[side] = analysis / "folds" / "3.1" / f"{side}sulci_{subject}.arg"
+        paths[side] = analysis / "folds" / "3.1" / "default_session_auto" / f"{side}sulci_{subject}.arg"
         paths[side].touch()
     return {side: str(path) for side, path in paths.items()}
 

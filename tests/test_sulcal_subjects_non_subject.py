@@ -12,8 +12,10 @@ from champollion_pipeline.utils.subject_folders import list_morphologist_subject
 
 
 def _graph(subject_dir, name="Lsulci.arg"):
-    """Create an empty graph under ``subject_dir/t1mri/acq1/default_analysis/folds/3.1`` and return its path."""
-    folds = subject_dir / "t1mri" / "acq1" / "default_analysis" / "folds" / "3.1"
+    """Create an empty labelled graph under ``subject_dir/t1mri/acq1/default_analysis/folds/3.1/default_session_auto``
+    (and its right graph) and return its path: unlabelled graphs are missing for the input QC (REQ-SCANKEY-BDRABCZUK-
+    2645540071B8)."""
+    folds = subject_dir / "t1mri" / "acq1" / "default_analysis" / "folds" / "3.1" / "default_session_auto"
     folds.mkdir(parents=True, exist_ok=True)
     path = folds / name
     path.touch()

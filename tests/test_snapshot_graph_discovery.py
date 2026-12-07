@@ -12,11 +12,10 @@ from unittest.mock import patch
 from champollion_pipeline import generate_snapshots as gs
 from champollion_pipeline.generate_snapshots import GenerateSnapshots
 from champollion_pipeline.snapshot_types.input_qc import SnapshotsInputQC, check_sulcal_inputs
-from champollion_pipeline.snapshot_types.sulcal import find_sulcal_graphs_by_hemi, list_sulcal_subjects
+from champollion_pipeline.snapshot_types.sulcal import list_sulcal_subjects
 from tests.morphologist_layout_fixtures import build_mixed_tree, build_morphologist_cli_tree, build_senior_tree
 
 SNAPSHOTS_LOGGER = "champollion_pipeline.generate_snapshots"
-SULCAL_LOGGER = "champollion_pipeline.snapshot_types.sulcal"
 CLI_PREFIX = "sub-01_ses-1_run-0"
 CLI_ANALYSIS = Path("sub-01", "ses-1", "run-0", "ana-0")
 
@@ -223,7 +222,11 @@ class TestNoGraphFoundRow:
         build_morphologist_cli_tree(tmp_path)
         _touch(tmp_path, "sub-03/ses-V1/anat/sub-03_ses-V1_T1w.nii.gz")
         rows = _input_qc_rows(tmp_path, tmp_path)
-        assert rows == {"sub-01": ("1", ""), "sub-02": ("1", ""), "sub-03": ("0", "no graph found")}
+        assert rows == {
+            "sub-01": ("1", ""),
+            "sub-02": ("0", "missing_sulcal_graph_left;missing_sulcal_graph_right"),  # unlabelled graphs only
+            "sub-03": ("0", "no graph found"),
+        }
 
     def test_input_without_any_graph_has_one_failed_row_for_its_path(self, tmp_path):
         """User decision 2026-11-26 15:40: one failed row for the input path, no row per child folder."""
@@ -291,54 +294,6 @@ class TestLooseGraph:
         assert (qc, str(loose) in reason) == ("0", True)
 
 
-class TestGraphWithoutHemisphere:
-    """A discovered graph whose hemisphere attribute is None (no hemi-L/hemi-R entity, no leading L or R)."""
-
-    GRAPH = "sub-01/ana-0/sub-01_ses-1.arg"
-
-    def test_graph_is_in_neither_hemisphere_list(self, tmp_path):
-        """REQ-ARGDISC-BDRABCZUK-686A9DDDA471 (supersedes REQ-PATTERNS-BDRABCZUK-1511DE259EA2). Guard: passes now."""
-        _touch(tmp_path, self.GRAPH)
-        assert find_sulcal_graphs_by_hemi(str(tmp_path), "sub-01") == {"left": [], "right": []}
-
-    def test_graph_gets_one_warning(self, tmp_path, pipeline_caplog):
-        """REQ-ARGDISC-BDRABCZUK-0E9ED683BC6B (supersedes REQ-PATTERNS-BDRABCZUK-C6CAEB2FB7C7)."""
-        (graph,) = _touch(tmp_path, self.GRAPH)
-        find_sulcal_graphs_by_hemi(str(tmp_path), "sub-01")
-        warnings = [
-            r
-            for r in pipeline_caplog.records
-            if r.levelno == logging.WARNING and r.name == SULCAL_LOGGER and str(graph) in r.getMessage()
-        ]
-        assert len(warnings) == 1
-
-
-class TestSubjectGraphsByDiscovery:
-    """REQ-ARGDISC-BDRABCZUK-BFAAA28B57E1: a subject's graphs are the discovered .arg files, whatever the folders."""
-
-    def test_graph_outside_any_folds_or_sulci_folder_is_taken(self, tmp_path):
-        (graph,) = _touch(tmp_path, "sub-01/ana/Lsub-01.arg")
-        assert find_sulcal_graphs_by_hemi(str(tmp_path), "sub-01") == {"left": [str(graph)], "right": []}
-
-
-class TestHemisphereFromDiscovery:
-    """REQ-ARGDISC-BDRABCZUK-146BCB3D8C05 (supersedes REQ-PATTERNS-BDRABCZUK-FBD2685DECAC): the hemisphere lists follow
-    the discovery hemisphere attribute (hemi-L / hemi-R entity).
-    """
-
-    def test_cli_hemi_l_graphs_are_left(self, tmp_path):
-        build_morphologist_cli_tree(tmp_path)
-        by_hemi = find_sulcal_graphs_by_hemi(str(tmp_path), "sub-01")
-        assert sorted(by_hemi["left"]) == sorted(str(_cli_graph(tmp_path, "L", labelled)) for labelled in (False, True))
-
-    def test_cli_hemi_r_graphs_are_right(self, tmp_path):
-        build_morphologist_cli_tree(tmp_path)
-        by_hemi = find_sulcal_graphs_by_hemi(str(tmp_path), "sub-01")
-        assert sorted(by_hemi["right"]) == sorted(
-            str(_cli_graph(tmp_path, "R", labelled)) for labelled in (False, True)
-        )
-
-
 class TestWhiteMeshNames:
     """REQ-ARGDISC-BDRABCZUK-41423A43A2E2: a hemi-L_white.gii file is a left white mesh."""
 
@@ -380,7 +335,8 @@ class TestWhiteMeshNearestFolder:
         written = report.write(str(tmp_path / "out_qc"))
         with open(written, encoding="utf-8") as handle:
             header, *rows = [line.split("\t") for line in handle.read().splitlines()]
-        assert [(row[0], row[header.index("qc")]) for row in rows] == [("sub-01", "1"), ("sub-02", "1")]
+        # sub-02 holds unlabelled graphs only: missing graphs, qc 0 (REQ-SCANKEY-BDRABCZUK-2645540071B8), no mesh read.
+        assert [(row[0], row[header.index("qc")]) for row in rows] == [("sub-01", "1"), ("sub-02", "0")]
         assert "missing_white_mesh" not in header
 
     def test_mesh_above_the_subject_folder_is_not_taken(self, tmp_path):
