@@ -50,6 +50,8 @@ def list_subject_skeleton_files(subject_dir: str, side: str) -> list[str]:
 
     Names only: no file is opened. A dot-named entry and a symlinked folder are left out; a missing folder gives [].
     The subject folder is the one graph discovery assigns to the subject: no other subject-folder rule is applied.
+    The listing is the subject folder's; the input QC narrows it to the scan folder through compute_skeleton_reasons'
+    ``is_kept``.
     Complexity: O(entries below subject_dir).
     """
     suffix = compute_cli_skeleton_suffix(side)
@@ -95,7 +97,10 @@ def compute_skeleton_reasons(
 ) -> list[str]:
     """Input QC reasons of a subject's skeletons, L before R, at most one per side.
 
-    ``is_kept``, when given, keeps only the files (absolute paths) it accepts: a BIDS scan row reads its own skeletons.
+    ``is_kept``, when given, keeps only the files (absolute paths) it accepts: the input QC passes the scan folder
+    filter of a row, so a skeleton counts for a scan only inside that scan's folder (``<subject>/t1mri/<acquisition>``
+    for a classic-layout scan, else the subject folder), as for the pre-check. None keeps every file below
+    ``subject_dir``.
     """
     reasons = []
     for side in SKELETON_SIDES:

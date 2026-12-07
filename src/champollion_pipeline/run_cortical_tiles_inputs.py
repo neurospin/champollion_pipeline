@@ -9,7 +9,7 @@ from run_cortical_tiles.py, which no longer re-exports them.
 import csv
 import glob
 import os
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from os.path import isdir, join
 from pathlib import PurePath
 from typing import NamedTuple
@@ -17,7 +17,7 @@ from typing import NamedTuple
 from cortical_tiles.brainvisa.utils.skip_list import session_key
 from soma import aims
 
-from champollion_pipeline.file_indexer.pipeline_checks import T1MRI_DIR, natural_key
+from champollion_pipeline.file_indexer.pipeline_checks import T1MRI_DIR, acquisition_names, natural_key
 from champollion_pipeline.file_indexer.scan_id import scan_key
 from champollion_pipeline.run_cortical_tiles_graphs import GraphListing
 from champollion_pipeline.utils.graph_item import GraphItem
@@ -309,15 +309,19 @@ def fetch_input_qc_rows(  # noqa: PLR0913 - path_sk_with_hull and graphs optiona
     A scan has the graph of a side when ``graphs`` (graph discovery, no path_to_graph) lists one for its key, else
     when a folder of its key that ``path_to_graph`` matches holds a <side>*.arg file. In both modes the scan key is
     scan_key's (outside BIDS mode <subject>_<acquisition> for a named t1mri acquisition folder, else the folder name).
+    A skeleton counts for a row only inside the row's scan folder (list_row_scan_folders), in both modes; the subject
+    folder row of a folder with no graph reads every skeleton below the folder.
     """
     subjects = list_input_subjects(input_abs)
     rows: list[dict[str, object]] = []
     for subject in subjects:
-        scans = fetch_scan_graph_sides(input_abs, path_to_graph, subject, graphs, is_bids) or {subject: set()}
+        found = fetch_scan_graph_sides(input_abs, path_to_graph, subject, graphs, is_bids)
+        scans = found or {subject: set()}
         for row_id in sorted(scans):
             reasons = [f"{REASON_MISSING_GRAPH_STEM}{side}" for side in GRAPH_SIDES if side not in scans[row_id]]
             if path_sk_with_hull is not None:
-                reasons += _compute_row_skeleton_reasons(input_abs, path_sk_with_hull, subject, row_id, is_bids)
+                is_kept = _fetch_row_skeleton_filter(input_abs, subject, row_id, is_bids) if found else None
+                reasons += _compute_row_skeleton_reasons(input_abs, path_sk_with_hull, subject, is_kept)
             sk_qc_reason = compute_sk_qc_reason(row_id, sk_qc, is_refused, subject)
             if sk_qc_reason:
                 reasons.append(sk_qc_reason)
@@ -407,14 +411,47 @@ def _find_first_side_graph(subject_dir: str, rels: list[str], side: str) -> str 
     return min(found) if found else None
 
 
+def list_row_scan_folders(input_abs: str, subject: str, row_id: str, is_bids: bool) -> list[str]:
+    """The absolute scan folders of the input_qc.tsv row ``row_id`` of the subject folder ``subject``.
+
+    Each ``<input_abs>/<subject>/t1mri/<acquisition>`` folder, in acquisition_names' order, whose scan key (the folder
+    read with a trailing separator) is ``row_id``; several when several give that key. None gives the subject folder
+    (no t1mri acquisition folder: a morphologist-cli or morphologist-bids subject folder). The input QC owner of the
+    rule the pre-check applies: a skeleton counts for a scan only inside its scan folder. Folder names only, no file
+    opened; O(acquisition folders).
+    """
+    subject_dir = join(input_abs, subject)
+    acquisitions = (join(subject_dir, T1MRI_DIR, name) for name in acquisition_names(subject_dir))
+    folders = [folder for folder in acquisitions if scan_key(subject, join(folder, ""), is_bids) == row_id]
+    result = folders or [subject_dir]
+    assert result and all(folder.startswith(subject_dir) for folder in result), "list_row_scan_folders post"
+    return result
+
+
+def _fetch_row_skeleton_filter(input_abs: str, subject: str, row_id: str, is_bids: bool) -> Callable[[str], bool]:
+    """The ``is_kept`` of the row ``row_id``: a skeleton path counts only inside one of the row's scan folders
+    (list_row_scan_folders, listed once) and, for a scan row (``row_id`` other than ``subject``), only when its scan
+    key is ``row_id``. O(scan folders) per path."""
+    prefixes = tuple(
+        os.path.normpath(folder) + os.sep for folder in list_row_scan_folders(input_abs, subject, row_id, is_bids)
+    )
+    is_scan_row = row_id != subject
+
+    def is_kept(path: str) -> bool:
+        if not os.path.normpath(path).startswith(prefixes):
+            return False
+        return not is_scan_row or scan_key(subject, path, is_bids) == row_id
+
+    return is_kept
+
+
 def _compute_row_skeleton_reasons(
-    input_abs: str, path_sk_with_hull: str, subject: str, row_id: str, is_bids: bool
+    input_abs: str, path_sk_with_hull: str, subject: str, is_kept: Callable[[str], bool] | None
 ) -> list[str]:
-    """Skeleton reasons of the row ``row_id`` of the subject folder ``subject``: a subject folder row (``row_id`` equal
-    to ``subject``, in both modes) reads every skeleton of the folder; any other row (a classic
-    <subject>_<acquisition> row included) reads the skeletons of its own scan."""
+    """Skeleton reasons of a row of the subject folder ``subject``: the matches of ``path_sk_with_hull`` and the cli
+    skeletons below the folder, counting only the files ``is_kept`` keeps (the row's scan folder filter; None, for the
+    subject folder row of a folder with no graph, keeps every file)."""
     folders = resolve_graph_paths(input_abs, path_sk_with_hull, subject)
-    is_kept = None if row_id == subject else (lambda path: scan_key(subject, path, is_bids) == row_id)
     return compute_skeleton_reasons(join(input_abs, subject), folders, aims.read, is_kept)
 
 
