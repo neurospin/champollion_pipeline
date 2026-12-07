@@ -13,11 +13,8 @@ REQ-RCTSPLIT-BDRABCZUK-113F898C51D3 (each 3039b13 module-level name importable f
 REQ-RCTSPLIT-BDRABCZUK-C2EAC9EA65F3 (each listed helper returns the 3039b13 value for equal arguments).
 """
 
-import importlib.util
-import json
 import os
 import string
-import subprocess
 import tempfile
 from pathlib import Path
 
@@ -28,8 +25,8 @@ from hypothesis import strategies as st
 import champollion_pipeline.run_cortical_tiles as current
 import champollion_pipeline.run_cortical_tiles_inputs as inputs
 import champollion_pipeline.run_cortical_tiles_whole_brain as whole_brain
+from tests.refactor_guard_helpers import load_reference_module, measure_source_lines
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
 SOURCE_PATH = "src/champollion_pipeline/run_cortical_tiles.py"
 REFERENCE_COMMIT = "3039b13e36a62ccb0feaa1f2847372f831e6efa7"
 MAX_SOURCE_LINES = 750
@@ -99,16 +96,8 @@ texts = st.text(alphabet=string.ascii_letters + string.digits + "/_-*.", max_siz
 @pytest.fixture(scope="module")
 def reference(tmp_path_factory):
     """run_cortical_tiles.py at REFERENCE_COMMIT, read with git show and loaded as a separate module."""
-    shown = subprocess.run(
-        ["git", "show", f"{REFERENCE_COMMIT}:{SOURCE_PATH}"], cwd=REPO_ROOT, capture_output=True, text=True, check=False
-    )
-    assert shown.returncode == 0, f"reference {REFERENCE_COMMIT} not readable: {shown.stderr}"
-    path = tmp_path_factory.mktemp("reference") / "run_cortical_tiles_reference.py"
-    path.write_text(shown.stdout, encoding="utf-8")
-    spec = importlib.util.spec_from_file_location("run_cortical_tiles_reference", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    directory = tmp_path_factory.mktemp("reference")
+    return load_reference_module(directory, REFERENCE_COMMIT, SOURCE_PATH, "run_cortical_tiles_reference")
 
 
 def _make_folders(root: str, names: list[str]) -> None:
@@ -118,11 +107,7 @@ def _make_folders(root: str, names: list[str]) -> None:
 
 def test_run_cortical_tiles_source_at_most_750_lines():
     """run_cortical_tiles.py has at most 750 lines; the count goes to $ALM_MEASURES."""
-    lines = len((REPO_ROOT / SOURCE_PATH).read_text(encoding="utf-8").splitlines())
-    measures = os.environ.get("ALM_MEASURES")
-    if measures:
-        with open(measures, "a", encoding="utf-8") as handle:
-            handle.write(json.dumps({MEASURE: lines}) + "\n")
+    lines = measure_source_lines(SOURCE_PATH, MEASURE)
     assert lines <= MAX_SOURCE_LINES, f"{SOURCE_PATH} has {lines} lines, over {MAX_SOURCE_LINES}"
 
 

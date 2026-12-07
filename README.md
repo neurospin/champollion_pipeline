@@ -312,7 +312,8 @@ champollion_pipeline/
 │       ├── run_masks.py             # Resolves the run's per-region Mask version map once before stage 1 (--region-masks)
 │       ├── mask_version_checks.py   # Stops champollion-pipeline before stage 1 when a Mask version contradicts the local model set (--allow-version-mismatch)
 │       ├── _stage_base.py           # Template base class of the pipeline stages of champollion-pipeline
-│       └── generate_labelling_qc.py
+│       ├── generate_labelling_qc.py
+│       └── generate_labelling_qc_rows.py # Row builders of the labelling QC TSV: graph discovery, subject and scan rows, TSV writer
 ├── data/                       # Created by install-all; not committed
 └── pixi.toml
 ```
