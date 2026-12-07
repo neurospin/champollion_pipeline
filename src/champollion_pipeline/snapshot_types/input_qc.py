@@ -1,8 +1,8 @@
 """Stage 6 input QC: per-scan checks of the snapshot inputs, run once before any render.
 
-Sulcal scans, keyed and selected as stage 2 keeps them (scan_rows), are checked for one sulcal graph per hemisphere
-(and a white mesh, reported but not excluding); embeddings IDs for a finite row in every
-selected CSV. Results go to ``input_qc.tsv`` in the snapshots folder through the shared QC
+Sulcal scans, keyed and selected as stage 2 keeps them (scan_rows), are checked for one labelled sulcal graph per
+hemisphere (and a white mesh on the first labelled graph, reported but not excluding); embeddings IDs for a finite row
+in every selected CSV. Results go to ``input_qc.tsv`` in the snapshots folder through the shared QC
 report writer. Region-level gaps (UMAP reference files, crop masks, region
 graphs) are reported as single warning lines and never give a row.
 """
@@ -81,8 +81,11 @@ class SnapshotsInputQC:
 
 
 def check_sulcal_inputs(report, morphologist_dir, args=None, items=None, scans=None) -> None:
-    """Record a missing sulcal graph per hemisphere of each stage 2 scan (qc 0), missing white meshes (column only)
-    and graph-less subjects.
+    """Record a missing labelled sulcal graph per hemisphere of each stage 2 scan (qc 0), missing white meshes (column
+    only) and graph-less subjects.
+
+    A hemisphere whose stage 2 pool holds only graphs with no labelling_set attribute counts as missing, as in the
+    stage 2 labelling QC.
 
     ``items`` is the discover_graphs result and ``scans`` the list_scan_graphs result when the caller holds them, else
     they are computed now. With no subject and no graph anywhere, one row for ``morphologist_dir`` holds the reason
@@ -108,13 +111,17 @@ def check_sulcal_inputs(report, morphologist_dir, args=None, items=None, scans=N
 
 
 def _check_scan(report, morphologist_dir, key, by_hemi) -> None:
-    """Register scan ``key``: a reason per hemisphere with no graph, the white mesh of each hemisphere's first graph."""
+    """Register scan ``key``: a reason per hemisphere with no labelled graph, the white mesh of its first labelled one.
+
+    A graph is labelled when its labelling_set attribute is not None; the pool order is kept.
+    """
     report.add_subject(key)
     missing_mesh = []
     for hemi in HEMISPHERES:
-        if not by_hemi[hemi]:
+        labelled = [item for item in by_hemi[hemi] if item.attributes["labelling_set"] is not None]
+        if not labelled:
             report.add_reason(key, f"missing_sulcal_graph_{hemi}")
-        elif find_white_mesh(graph_path(morphologist_dir, by_hemi[hemi][0]), by_hemi[hemi][0].attributes) is None:
+        elif find_white_mesh(graph_path(morphologist_dir, labelled[0]), labelled[0].attributes) is None:
             missing_mesh.append(hemi)
     if missing_mesh:
         report.set_missing_white_mesh(key, missing_mesh)
