@@ -92,7 +92,7 @@ both in the Option column; a list option takes one or more values.
 | `--model` | `MODEL` | empty: every model id | `dataset.model` | Model id that stages 5 and 6 keep |
 | `--regions` | `REGIONS [REGIONS ...]` | empty: all 56 regions | `dataset.regions` | Regions that stages 2, 4 and 5 process |
 | `--classifier-name` | `CLASSIFIER_NAME` | `svm` | `dataset.classifier_name` | Config file field, read by no stage and not by champollion-train; kept so existing YAML files load |
-| `--overwrite`, `--no-overwrite` | - | `false` | `dataset.overwrite` | On: stage 4 overwrites existing embeddings |
+| `--overwrite`, `--no-overwrite` | - | `false` | `dataset.overwrite` | On: stages 1, 2 and 4 recompute existing outputs (stages 3, 5 and 6 rewrite theirs on every run) |
 | `--embeddings-only`, `--no-embeddings-only` | - | `false` | `dataset.embeddings_only` | On: inference only, no training; streaming mode requires it |
 | `--checkpoint-epoch` | `CHECKPOINT_EPOCH` | `80` | `dataset.checkpoint_epoch` | Checkpoint epoch of the models in stage 4 |
 | `--checkpoint-epochs` | `CHECKPOINT_EPOCHS [CHECKPOINT_EPOCHS ...]` | empty | `dataset.checkpoint_epochs` | One `<id>=N` entry per model id: the checkpoint epoch of that model id in stage 4 |
@@ -182,6 +182,7 @@ pixi run champollion-morphologist /data/myproject/sourcedata /data/myproject/ --
 | `--parallel` | - | off: subjects run one after the other | Pass `--swf` to Morphologist: soma-workflow schedules the subjects in parallel |
 | `--enable-sulcal-recognition` | - | off: no sulcal recognition | Run Morphologist's sulcal recognition, which labels the graphs; adds 10-20 min per subject and is not needed by the embeddings pipeline |
 | `--bids` | - | off | Input is BIDS-named: morphologist-cli gets subject `sub-<label>` and, as acquisition folder, the file name text between `sub-<label>` and `_T1w` (`default_acquisition` when none) |
+| `--overwrite` | - | off: input files whose two Morphologist graphs exist are left out | Recompute the Morphologist graphs of input files whose graphs already exist |
 | `--log` | `PATH` (optional) | none: no run log | Copy the run output (stdout, stderr, child processes) into a run-log file at `PATH`; a bare `--log` writes it in the stage's default folder (see [Run logs](#run-logs)) |
 | `--profile` | `DIR` | none: no profiling | Profile this run and its Python children into `DIR` (same as `CHAMPOLLION_PROFILE=DIR`) |
 | `--profile-mode` | `cpu` or `light` | `cpu` | Profiling mode; requires `--profile` |

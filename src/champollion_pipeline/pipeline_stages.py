@@ -95,6 +95,8 @@ class GenerateMorphologistGraphsStage(PipelineStage):
             args.append("--bids")
         if self.config.parallel:
             args.append("--parallel")
+        if self.config.dataset.overwrite:
+            args.append("--overwrite")
         return args
 
     def create_script(self) -> ScriptBuilder:
@@ -149,6 +151,8 @@ class RunCorticalTilesStage(PipelineStage):
             args.append("--bids")
         if self.config.dataset.allow_prefix_ids:
             args.append("--allow-prefix-ids")
+        if self.config.dataset.overwrite:
+            args.append("--overwrite")
 
         if self.config.dataset.regions:
             args.extend(["--regions", *self.config.dataset.regions])

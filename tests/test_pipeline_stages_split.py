@@ -14,7 +14,8 @@ REQ-CLISPLIT-BDRABCZUK-38095C750F40 (importing pipeline_stages adds no toolchain
 REQ-CLISPLIT-BDRABCZUK-7ED02864B6B7 (build_args equals the 5911c7a class's when dataset.hf_enabled is true or
   models_path is non-empty; supersedes A6FA35DCCAA2, narrowed by TASK-MODELSRC-BDRABCZUK-EFFEE1006BFE; the
   generate_snapshots argv is compared without the stage 2 selection arguments of REQ-SCANKEY-BDRABCZUK-8FB3B826B148,
-  TASK-SCANKEY-BDRABCZUK-76F87A66BBC2),
+  TASK-SCANKEY-BDRABCZUK-76F87A66BBC2; the stage 1 and 2 argv without the --overwrite of REQ-OVERWRITE-BDRABCZUK-
+  C7407129E8AA and -CC323610F4A5, TASK-OVERWRITE-BDRABCZUK-483718D21D07),
 REQ-CLISPLIT-BDRABCZUK-795D691CF5B9 (output_dir equals the 5911c7a class's for every stage class other than
   GenerateMorphologistGraphsStage; supersedes AFFE25E4DDE2, user decision 2026-12-03),
 REQ-RUNSTATUS-BDRABCZUK-3874CB78D44D (stage 1 output folder is <datasets_root>/derivatives/morphologist-6.0;
@@ -168,15 +169,28 @@ def _explicit_models_source(config):
 _SNAPSHOTS_SELECTION_PREFIXES = ("--graph_label=", "--session=", "--run=", "--analysis=", "--scan-choices=")
 
 
-def _without_snapshots_selection(name, outcome):
-    """The generate_snapshots argv without the stage 2 selection arguments; any other outcome unchanged.
+# Stages that pass --overwrite since TASK-OVERWRITE-BDRABCZUK-483718D21D07 (REQ-OVERWRITE-BDRABCZUK-C7407129E8AA,
+# stage 1; REQ-OVERWRITE-BDRABCZUK-CC323610F4A5, stage 2), which 5911c7a lacks. Stage 4 passed it already in 5911c7a.
+_OVERWRITE_ADDED_STAGES = ("generate_morphologist_graphs", "run_cortical_tiles")
+_OVERWRITE = "--overwrite"
 
-    Only the snapshots stage is narrowed: every other stage's argv is compared in full.
+
+def _without_later_args(name, outcome):
+    """The argv without the arguments added after 5911c7a; any other outcome unchanged.
+
+    The generate_snapshots argv loses --bids and the stage 2 selection arguments, the stage 1 and 2 argv lose
+    --overwrite; every other stage's argv, and every other argument, is compared in full.
     """
-    if name != "generate_snapshots" or outcome[0] != "returned":
+    if outcome[0] != "returned":
         return outcome
-    kept = [arg for arg in outcome[1] if arg != "--bids" and not arg.startswith(_SNAPSHOTS_SELECTION_PREFIXES)]
-    return ("returned", kept)
+    if name == "generate_snapshots":
+        return (
+            "returned",
+            [arg for arg in outcome[1] if arg != "--bids" and not arg.startswith(_SNAPSHOTS_SELECTION_PREFIXES)],
+        )
+    if name in _OVERWRITE_ADDED_STAGES:
+        return ("returned", [arg for arg in outcome[1] if arg != _OVERWRITE])
+    return outcome
 
 
 def _unchanged(name, outcome):
@@ -233,13 +247,14 @@ def test_stage_build_args_equal_reference(reference_cli):
 
     Only configs whose models source is explicit (hf_enabled true or models_path non-empty) are compared
     (REQ-MODELSRC-BDRABCZUK-74BDF84B5789). The generate_snapshots argv is compared without --bids and the stage 2
-    graph selection arguments that REQ-SCANKEY-BDRABCZUK-8FB3B826B148 adds; every other stage's argv in full.
+    graph selection arguments that REQ-SCANKEY-BDRABCZUK-8FB3B826B148 adds, the stage 1 and 2 argv without the
+    --overwrite that REQ-OVERWRITE-BDRABCZUK-C7407129E8AA and -CC323610F4A5 add; every other stage's argv in full.
     """
     _assert_same_as_reference(
         reference_cli,
         "build_args",
         pipeline_configs().filter(_explicit_models_source),
-        normalise=_without_snapshots_selection,
+        normalise=_without_later_args,
     )
 
 
