@@ -33,7 +33,14 @@ from champollion_pipeline.file_indexer.pipeline_checks import (
     kept_acquisitions,
     natural_key,
 )
-from champollion_pipeline.input_kind_choice import InputChoiceError, LooseGraphInput, is_terminal, read_answer
+from champollion_pipeline.input_kind_choice import (
+    InputChoiceError,
+    LooseGraphInput,
+    auto_pick,
+    is_auto,
+    is_terminal,
+    read_answer,
+)
 from champollion_pipeline.pipeline_stages import _compute_morphologist_subjects_dir
 from champollion_pipeline.replay_config import logs_folder
 from champollion_pipeline.utils.graph_item import LooseGraphError
@@ -50,6 +57,8 @@ ANSWER_DEFAULT_SUFFIX = "*"  # NAME*: NAME for every undecided subject folder ho
 CORTICAL_TILES_STAGE = "run_cortical_tiles"
 BIDS_ENTITIES = (("session", "ses-"), ("run", "run-"), ("analysis", "ana-"))  # GRAPH_SELECTION_FIELDS order
 _STAMP_FORMAT = "%Y%m%d-%H%M%S"
+_ACQUISITION_CHOICE = "Acquisition folders of {subject}"  # head of the acquisition question, --auto pick record
+_BIDS_CHOICE = "{prefix} folders to keep"  # head of the BIDS filter question, --auto pick record
 
 logger = logging.getLogger(__name__)
 
@@ -141,15 +150,22 @@ def selected_acquisitions(dataset: DatasetConfig, subjects_dir: str) -> dict[str
 
 def _choose_acquisitions(config: PipelineConfig, subjects_dir: str) -> None:
     """The acquisition choice of each classic subject folder: --scan-choices lines, then --acquisition-default, then
-    a non-empty --session (every acquisition folder it matches kept, stage 2 narrows), then prompts (NAME* answers
-    included) or a stop. Any subject folder decided here gets its lines in the answers file."""
+    a non-empty --session (every acquisition folder it matches kept, stage 2 narrows), then the first acquisition
+    folder with --auto, else prompts (NAME* answers included) or a stop. Any subject folder decided here gets its
+    lines in the answers file."""
     dataset = config.dataset
     open_, lines, defaulted = _find_open_acquisitions(dataset, subjects_dir)
     _log_given("Acquisition default", defaulted)
     open_ = _open_after_session(dataset, open_)
-    if open_ and not is_terminal():
+    if open_ and is_auto():
+        answers = {
+            subject: (auto_pick(_ACQUISITION_CHOICE.format(subject=subject), names),)
+            for subject, names in open_.items()
+        }
+    elif open_ and not is_terminal():
         raise ScanChoiceStop(_several_acquisitions_text(open_))
-    answers = _ask_open(dataset, open_) if open_ else {}
+    else:
+        answers = _ask_open(dataset, open_) if open_ else {}
     if defaulted or answers:
         write_answers(config, _decided_lines(lines, defaulted, answers))
 
@@ -277,7 +293,8 @@ def _ask_acquisition(dataset: DatasetConfig, subject: str, names: list[str]) -> 
     header = f"{subject} holds {len(names)} {T1MRI_DIR} acquisition folders{keeps}:"
     answer = read_answer(
         [header, *(f"  {name}" for name in names)],
-        f"Acquisition folders of {subject} (names as listed, separated by commas, {ANSWER_EVERY} for every one, or "
+        f"{_ACQUISITION_CHOICE.format(subject=subject)} (names as listed, separated by commas, {ANSWER_EVERY} for "
+        "every one, or "
         f"NAME{ANSWER_DEFAULT_SUFFIX} to give NAME to every undecided subject folder holding it, for example "
         f"{names[0]}{ANSWER_DEFAULT_SUFFIX}): ",
         f"No acquisition folder was read for {subject}.",
@@ -324,8 +341,9 @@ def write_answers(config: PipelineConfig, choices: Mapping[str, ScanChoice]) -> 
 
 
 def _choose_bids_filters(dataset: DatasetConfig, subjects_dir: str) -> None:
-    """On a terminal, one prompt per empty --session, --run or --analysis with several folders to choose among."""
-    if not is_terminal():
+    """On a terminal, one prompt per empty --session, --run or --analysis with several folders to choose among; with
+    --auto, the first of those folders in natural order (regex-escaped, followed by $), no prompt."""
+    if not is_auto() and not is_terminal():
         return
     pending = [(field, prefix) for field, prefix in BIDS_ENTITIES if getattr(dataset, field) == ""]
     if not pending:
@@ -343,10 +361,13 @@ def _choose_bids_filters(dataset: DatasetConfig, subjects_dir: str) -> None:
         names = sorted({item.attributes[field] for item in graph_only} - {None}, key=natural_key)
         if len(names) <= 1:  # nothing to choose
             continue
+        if is_auto():
+            setattr(dataset, field, re.escape(auto_pick(_BIDS_CHOICE.format(prefix=prefix), names)) + "$")
+            continue
         answer = read_answer(
             [f"Subject folders without a {T1MRI_DIR} folder hold {len(names)} {prefix} folders:"]
             + [f"  {name}" for name in names],
-            f"{prefix} folders to keep (names as listed, separated by commas, or * for every one): ",
+            f"{_BIDS_CHOICE.format(prefix=prefix)} (names as listed, separated by commas, or * for every one): ",
             f"No {field} was read for {subjects_dir}.",
         )
         setattr(dataset, field, "|".join(re.escape(name) + "$" for name in selected_names(answer, names)))
