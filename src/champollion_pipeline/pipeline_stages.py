@@ -25,6 +25,7 @@ from champollion_pipeline.derivatives_layout import (
     compute_region_model_names,
     compute_snapshots_dir,
 )
+from champollion_pipeline.input_kind_choice import is_auto
 from champollion_pipeline.models.fetch import HF_FALLBACK_REPO_ID, resolve_models_source
 from champollion_pipeline.run_masks import compute_crops_versions
 from champollion_pipeline.utils.cortical_tiles_config import compute_versioned_crops_dir
@@ -513,6 +514,8 @@ class GenerateSnapshotsStage(PipelineStage):
             args.append("--bids")
         if dataset.model:
             args.append(f"--model={dataset.model}")
+        if is_auto():
+            args.append("--auto")
         return args
 
     def create_script(self) -> ScriptBuilder:

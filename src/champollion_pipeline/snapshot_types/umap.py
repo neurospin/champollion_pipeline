@@ -1,5 +1,6 @@
 """UMAP snapshots: embedding CSV discovery and the matplotlib scatter plots."""
 
+import argparse
 import glob
 import logging
 import os
@@ -13,8 +14,20 @@ import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from champollion_utils.script_builder import ScriptBuilder
 
 logger = logging.getLogger(__name__)
+
+MODEL_HELP = (
+    "Model id whose combined embeddings folder <embeddings_dir>/<id> the UMAP step renders. "
+    "Without it a flat folder or the only model id folder is used; several model id folders are refused "
+    "unless --auto is given."
+)
+AUTO_HELP = (
+    "Without --model, when --embeddings_dir holds two or more model id folders, render the first model id folder "
+    "in sorted order and log the pick at INFO"
+)
+AUTO_MODEL_PICK = "Model id folder picked by --auto: --model {pick} (candidates: {candidates})"
 
 # Embeddings CSV names accepted by UMAP discovery, tried in order (first match wins).
 _EMBEDDING_CSV_PATTERNS = (
@@ -86,11 +99,32 @@ def list_model_id_folders(embeddings_dir):
     return sorted(ids)
 
 
-def resolve_umap_embeddings_dir(embeddings_dir, model_id=None):
+def add_umap_model_options(script: ScriptBuilder) -> None:
+    """Register --model and --auto, the UMAP step's model id folder options, on the stage 6 parser."""
+    script.add_optional_argument("--model", MODEL_HELP).add_flag("--auto", AUTO_HELP)
+
+
+def choose_umap_embeddings_dir(args: argparse.Namespace) -> str | None:
+    """Point args.embeddings_dir at the chosen model id folder; return the refusal message when none can be.
+
+    A missing or non-existing --embeddings_dir leaves args unchanged and returns None (nothing to choose).
+    """
+    embeddings_dir = args.embeddings_dir
+    if not (embeddings_dir and osp.isdir(embeddings_dir)):
+        return None
+    chosen, refusal = resolve_umap_embeddings_dir(embeddings_dir, args.model, auto=args.auto)
+    if refusal:
+        return refusal
+    args.embeddings_dir = chosen
+    return None
+
+
+def resolve_umap_embeddings_dir(embeddings_dir, model_id=None, auto=False):
     """Return (folder to render, None), or (None, refusal message) when the model id folder cannot be chosen.
 
     With ``model_id``: ``<embeddings_dir>/<model_id>``. Without it: the flat folder when it holds CSV files itself, else
-    the only model id folder; several model id folders are refused, naming each one.
+    the only model id folder; several model id folders are refused, naming each one, unless ``auto`` is set: then the
+    first model id folder in sorted order is returned and one INFO record names it and every candidate.
     """
     ids = list_model_id_folders(embeddings_dir)
     listing = ", ".join(ids) if ids else "none"
@@ -102,6 +136,9 @@ def resolve_umap_embeddings_dir(embeddings_dir, model_id=None):
     if _holds_embedding_csvs(embeddings_dir) or not ids:
         return embeddings_dir, None
     if len(ids) == 1:
+        return osp.join(embeddings_dir, ids[0]), None
+    if auto:
+        logger.info(AUTO_MODEL_PICK.format(pick=ids[0], candidates=listing))
         return osp.join(embeddings_dir, ids[0]), None
     return None, f"{len(ids)} model id folders in {embeddings_dir}, choose one with --model: {listing}"
 
