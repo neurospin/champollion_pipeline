@@ -31,7 +31,7 @@ from champollion_pipeline.file_indexer.pipeline_checks import (
     kept_acquisitions,
     natural_key,
 )
-from champollion_pipeline.input_kind_choice import LooseGraphInput, is_terminal, read_answer
+from champollion_pipeline.input_kind_choice import LooseGraphInput, auto_pick, is_auto, is_terminal, read_answer
 from champollion_pipeline.pipeline_stages import _compute_morphologist_subjects_dir
 from champollion_pipeline.scan_choice import (
     ANSWER_DEFAULT_SUFFIX,
@@ -47,6 +47,9 @@ from champollion_pipeline.utils.scan_choices import ScanChoice
 GRAPH_LABEL_OPTION = "--graph-label"
 GRAPH_LABEL_COLUMN = "graph_label"
 GRAPH_FOLDER_COLUMN = "graph_folder"
+# The words opening the prompt questions, also naming the choice in the --auto INFO record.
+_LABEL_CHOICE = "Labelling set of {}"
+_FOLDER_CHOICE = "Graph folder of {}"
 
 logger = logging.getLogger(__name__)
 
@@ -56,8 +59,9 @@ OpenScans = dict[str, tuple[str, list[str]]]  # entry key -> (subject folder, it
 def choose_graphs(config: PipelineConfig) -> None:  # noqa: V103 - used by cli.py
     """Make, in place, the labelling set and graph folder choices of a batch run on graph discovery.
 
-    Sets dataset.scan_choices to a new answers file when a prompt answered. Raises ScanChoiceStop (exit 2),
-    InputChoiceError (exit 1: unlisted item, end of input, answers file not written), LooseGraphInput (exit 2).
+    Sets dataset.scan_choices to a new answers file when a prompt answered or --auto picked. Raises ScanChoiceStop
+    (exit 2), InputChoiceError (exit 1: unlisted item, end of input, answers file not written), LooseGraphInput
+    (exit 2).
     """
     assert config is not None, 'graph_choice.choose_graphs pre: params["config"] is not None'
     dataset = config.dataset
@@ -68,20 +72,40 @@ def choose_graphs(config: PipelineConfig) -> None:  # noqa: V103 - used by cli.p
         return
     lines = read_lines(dataset)
     plan = _plan(dataset, subjects_dir, lines)
-    if plan.undecided and not is_terminal():
-        raise ScanChoiceStop(_several_labels_text(plan.undecided))
-    label_answers = _ask_labels(plan.undecided) if plan.undecided else {}
+    label_answers = _label_answers(plan)
     if label_answers:
         lines = _with_labels(dataset, subjects_dir, lines, label_answers)
         plan = _plan(dataset, subjects_dir, lines)
-    open_ = _find_open_scans(plan, subjects_dir)
-    if open_ and not is_terminal():
-        raise ScanChoiceStop(_several_graphs_text(plan, subjects_dir, open_))
-    folder_answers = _ask_folders(open_) if open_ else {}
+    folder_answers = _folder_answers(plan, subjects_dir)
     if folder_answers:
         lines = _with_folders(dataset, subjects_dir, lines, plan, folder_answers)
     if label_answers or folder_answers:
         write_answers(config, lines)
+
+
+def _label_answers(plan: GraphPlan) -> dict[str, str]:
+    """Subject folder -> labelling set for each undecided subject folder: picked with --auto, asked on a terminal,
+    else ScanChoiceStop (exit 2)."""
+    if not plan.undecided:
+        return {}
+    if is_auto():
+        return _auto_labels(plan.undecided)
+    if not is_terminal():
+        raise ScanChoiceStop(_several_labels_text(plan.undecided))
+    return _ask_labels(plan.undecided)
+
+
+def _folder_answers(plan: GraphPlan, subjects_dir: str) -> dict[str, str]:
+    """Entry key -> graph folder for each open scan: picked with --auto, asked on a terminal, else ScanChoiceStop
+    (exit 2)."""
+    open_ = _find_open_scans(plan, subjects_dir)
+    if not open_:
+        return {}
+    if is_auto():
+        return _auto_folders(open_)
+    if not is_terminal():
+        raise ScanChoiceStop(_several_graphs_text(plan, subjects_dir, open_))
+    return _ask_folders(open_)
 
 
 def _plan(dataset: DatasetConfig, subjects_dir: str, lines: dict[str, ScanChoice]) -> GraphPlan:
@@ -141,6 +165,16 @@ def _several_graphs_text(plan: GraphPlan, subjects_dir: str, open_: OpenScans) -
     )
 
 
+def _auto_labels(undecided: dict[str, tuple[str, ...]]) -> dict[str, str]:
+    """--auto: each undecided subject folder takes its first labelling set, one INFO record per pick."""
+    return {subject: auto_pick(_LABEL_CHOICE.format(subject), labels) for subject, labels in undecided.items()}
+
+
+def _auto_folders(open_: OpenScans) -> dict[str, str]:
+    """--auto: each open scan takes its first graph folder, one INFO record per pick."""
+    return {key: auto_pick(_FOLDER_CHOICE.format(scan), folders) for key, (scan, folders) in open_.items()}
+
+
 def _ask_labels(undecided: dict[str, tuple[str, ...]]) -> dict[str, str]:
     """Ask each undecided subject folder in order; a NAME* answer gives NAME to each later one holding it, unasked."""
     result: dict[str, str] = {}
@@ -152,8 +186,8 @@ def _ask_labels(undecided: dict[str, tuple[str, ...]]) -> dict[str, str]:
             "last underscore of its graph folder name):"
         )
         question = (
-            f"Labelling set of {subject} (one name as listed, or NAME{ANSWER_DEFAULT_SUFFIX} to give NAME to every "
-            f"undecided subject folder holding it, for example {labels[0]}{ANSWER_DEFAULT_SUFFIX}): "
+            f"{_LABEL_CHOICE.format(subject)} (one name as listed, or NAME{ANSWER_DEFAULT_SUFFIX} to give NAME to "
+            f"every undecided subject folder holding it, for example {labels[0]}{ANSWER_DEFAULT_SUFFIX}): "
         )
         on_eof = f"No labelling set was read for {subject}."
         name, cascades = _ask_one(subject, header, list(labels), question, on_eof, "labelling sets")
@@ -173,8 +207,8 @@ def _ask_folders(open_: OpenScans) -> dict[str, str]:
             continue
         header = f"{scan} holds more than one graph of one hemisphere in {len(folders)} graph folders:"
         question = (
-            f"Graph folder of {scan} (one folder as listed, or FOLDER{ANSWER_DEFAULT_SUFFIX} to give FOLDER to every "
-            f"undecided scan holding it, for example {folders[0]}{ANSWER_DEFAULT_SUFFIX}): "
+            f"{_FOLDER_CHOICE.format(scan)} (one folder as listed, or FOLDER{ANSWER_DEFAULT_SUFFIX} to give FOLDER "
+            f"to every undecided scan holding it, for example {folders[0]}{ANSWER_DEFAULT_SUFFIX}): "
         )
         on_eof = f"No graph folder was read for {scan}."
         folder, cascades = _ask_one(scan, header, folders, question, on_eof, "graph folders")
