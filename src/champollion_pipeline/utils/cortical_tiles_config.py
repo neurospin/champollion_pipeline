@@ -1,8 +1,9 @@
+import glob
 import json
 import logging
 import os
 import shutil
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Container, Iterable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any
@@ -13,6 +14,13 @@ from champollion_pipeline.derivatives_layout import (
     compute_region_model_name,
     compute_region_model_names,
 )
+from champollion_pipeline.utils.qc_report import (
+    CROP_FILE_STEMS,
+    CROP_MASK_FOLDER,
+    compute_participant_id,
+    read_crop_subjects,
+    select_qc_row,
+)
 from champollion_pipeline.utils.region_masks import REGION_MODEL_NAMES
 
 CROPS_DIRNAME = "crops"
@@ -21,6 +29,7 @@ INPUT_TYPES_DEFAULT = ("skeleton", "foldlabel")
 CROP_MARKER_FILENAME = "crops_complete.marker"
 CROP_PASS_SIDES = ("L", "R")  # side of each of HEMISPHERES, in its order
 RESOURCES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources")
+_CROPPED = "_cropped_"  # separates the subject key from the kind in a cropped file name
 _MARKER_ORDER = {name: index for index, name in enumerate(REGION_MODEL_NAMES)}
 
 
@@ -139,17 +148,27 @@ def plan_unmapped_crop(names: Iterable[str], regions: Sequence[str]) -> tuple[li
     return (cropped if is_partial else None), compute_region_model_names(cropped)
 
 
-def check_version_crops(
+def check_version_crops(  # noqa: PLR0913 - lacking added beside the five arguments of earlier calls
     derivatives_dir: str,
     crops: CorticalTilesConfig,
     wanted: Sequence[str],
     is_overwrite: bool,
     stage_logger: logging.Logger,
+    lacking: Sequence[str] = (),
 ) -> list[str]:
     """Names of ``wanted`` to crop into the ``crops`` folder (Mask version, voxel size): all when it holds nothing,
-    else those its marker does not list (all under ``is_overwrite``); one WARNING when crops are already there."""
+    else those its marker does not list (all under ``is_overwrite``); one WARNING when crops are already there.
+
+    ``lacking``: the scans that passed the input QC and lack a crop there; without ``is_overwrite``, a non-empty
+    ``lacking`` crops all of ``wanted`` with one INFO record instead of a WARNING.
+    """
     version = crops.masks_version
     if not versioned_crops_exist(derivatives_dir, version, crops.out_voxel_size):
+        return list(wanted)
+    if lacking and not is_overwrite:
+        stage_logger.info(
+            f"Crops for mask version '{version}' lack {len(lacking)} scan(s) that passed the input QC: cropping them."
+        )
         return list(wanted)
     prior = read_marker_names(compute_versioned_crops_dir(derivatives_dir, version, crops.out_voxel_size))
     missing = compute_missing_hemispheres(wanted, prior, is_overwrite)
@@ -268,3 +287,123 @@ def write_crop_config(path: str, input_abs: str, derivatives_abs: str, args: Any
     config.pop("skip_distbottom", None)
     with open(path, "w") as f:
         json.dump(config, f, indent=3)
+
+
+def list_target_hemispheres(names: Sequence[str], regions: Sequence[str]) -> list[tuple[str, str]]:
+    """(Sulcal region, side) of ``regions`` (run order, once) x (L, R) whose region model name is in ``names``."""
+    wanted = set(names)
+    return [
+        (region, side)
+        for region in dict.fromkeys(regions)
+        for hemisphere, side in zip(HEMISPHERES, CROP_PASS_SIDES, strict=True)
+        if compute_region_model_name(region, hemisphere) in wanted
+    ]
+
+
+def list_crop_units(names: Sequence[str], regions: Sequence[str], is_mapped: bool) -> list[list[tuple[str, str]]]:
+    """Units of list_target_hemispheres(names, regions): one per hemisphere when ``is_mapped`` (--region-masks),
+    else one per Sulcal region holding its hemispheres."""
+    hemispheres = list_target_hemispheres(names, regions)
+    if is_mapped:
+        return [[cell] for cell in hemispheres]
+    return [[cell for cell in hemispheres if cell[0] == region] for region in dict.fromkeys(r for r, _ in hemispheres)]
+
+
+def _judging_row(key: str, row_ids: Container[str], is_bids: bool) -> str | None:
+    """The QC row id judging the subject key ``key`` (a Subject cell or the <key> of a cropped file), as the output QC
+    matches it: its own row, else with ``is_bids`` the row of its participant_id."""
+    return select_qc_row(key, row_ids, compute_participant_id(key, is_bids) if is_bids else None)
+
+
+def _subject_csv(crops_dir: str, region: str, side: str, kind: str) -> str:
+    """Path of the <side><stem>_subject.csv of ``kind`` in the mask folder of ``region``."""
+    return os.path.join(crops_dir, region, CROP_MASK_FOLDER, f"{side}{CROP_FILE_STEMS.get(kind, kind)}_subject.csv")
+
+
+def list_unskipped_passing_scans(rows: Mapping[str, int], skipped: Iterable[str], is_bids: bool) -> list[str]:
+    """Row ids of ``rows`` with qc 1, in order, except each row judging a subject key of ``skipped`` (the subjects the
+    skip lists of the output name, matched like the output QC): a scan named in a skip list counts as handled."""
+    handled = {_judging_row(key, rows, is_bids) for key in skipped}
+    return [scan for scan, qc in rows.items() if qc == 1 and scan not in handled]
+
+
+def find_scans_lacking_crops(
+    crops_dir: str,
+    units: Sequence[Sequence[tuple[str, str]]],
+    kinds: Sequence[str],
+    scans: Iterable[str],
+    is_bids: bool,
+) -> list[str]:
+    """Scans of ``scans`` (qc 1 row ids), sorted, once each, that name no key having a crop in some (region, side) cell
+    of some unit: the subject CSV of each of ``kinds`` lists such a key. Read-only; an absent file holds no crop."""
+    scans = list(dict.fromkeys(scans))
+    row_ids = set(scans)
+    lacking: set[str] = set()
+    for unit in units:
+        for region, side in unit:
+            judged = [
+                {
+                    _judging_row(key, row_ids, is_bids)
+                    for key in read_crop_subjects(_subject_csv(crops_dir, region, side, kind))
+                }
+                for kind in kinds
+            ]
+            covered = set.intersection(*judged) if judged else row_ids
+            lacking |= row_ids - covered
+    result = sorted(lacking)
+    assert set(result) <= set(scans), "crops_match_input_qc.find_scans_lacking_crops post: set(result) <= set(scans)"
+    return result
+
+
+def _list_scope(crops_dir: str, hemispheres: Sequence[tuple[str, str]] | None) -> list[tuple[str, str]]:
+    """``hemispheres``, or with None each Sulcal region folder of ``crops_dir`` holding a mask folder, sides L and R."""
+    if hemispheres is not None:
+        return list(hemispheres)
+    if not os.path.isdir(crops_dir):
+        return []
+    regions = sorted(
+        name for name in os.listdir(crops_dir) if os.path.isdir(os.path.join(crops_dir, name, CROP_MASK_FOLDER))
+    )
+    return [(region, side) for region in regions for side in CROP_PASS_SIDES]
+
+
+def remove_scan_crop_files(
+    crops_dir: str,
+    scans: Collection[str],
+    rows: Mapping[str, int],
+    is_bids: bool,
+    hemispheres: Sequence[tuple[str, str]] | None = None,
+) -> list[str]:
+    """Delete each <region>/mask/<side>*/<key>_cropped_<kind>.nii.gz (and its .minf) whose judging row of ``rows`` is
+    in ``scans``, over ``hemispheres`` (None: every Sulcal region folder, L and R); return the paths removed, sorted.
+    Subject CSVs and arrays are left as they are."""
+    removed = []
+    for region, side in _list_scope(crops_dir, hemispheres):
+        pattern = os.path.join(
+            glob.escape(os.path.join(crops_dir, region, CROP_MASK_FOLDER)), f"{side}*", "*_cropped_*.nii.gz"
+        )
+        for path in sorted(glob.glob(pattern)):
+            key = os.path.basename(path).partition(_CROPPED)[0]
+            if _judging_row(key, rows, is_bids) in scans:
+                for name in (path, f"{path}.minf"):
+                    with suppress(FileNotFoundError):
+                        os.remove(name)
+                removed.append(path)
+    return sorted(removed)
+
+
+def find_failing_crop_keys(
+    crops_dir: str, rows: Mapping[str, int], is_bids: bool, hemispheres: Sequence[tuple[str, str]] | None = None
+) -> list[tuple[str, str, list[str]]]:
+    """(region, side, keys) per hemisphere of the scope (``hemispheres``; None: every Sulcal region folder, L and R)
+    whose subject CSVs list keys judged by a qc 0 row of ``rows``; keys sorted, never empty. Read-only."""
+    result = []
+    for region, side in _list_scope(crops_dir, hemispheres):
+        folder = os.path.join(crops_dir, region, CROP_MASK_FOLDER)
+        listed: set[str] = set()
+        for path in sorted(glob.glob(os.path.join(glob.escape(folder), f"{side}*_subject.csv"))):
+            listed |= read_crop_subjects(path)
+        keys = sorted(key for key in listed if rows.get(_judging_row(key, rows, is_bids)) == 0)
+        if keys:
+            result.append((region, side, keys))
+    return result

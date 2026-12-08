@@ -38,9 +38,9 @@ from unittest.mock import patch
 
 import pytest
 
-from champollion_pipeline.derivatives_layout import DEFAULT_MASKS_VERSION
+from champollion_pipeline.derivatives_layout import DEFAULT_MASKS_VERSION, DEFAULT_REGIONS
 from champollion_pipeline.generate_champollion_config import FAILED_STATUS, GenerateChampollionConfig
-from champollion_pipeline.utils.cortical_tiles_config import compute_versioned_crops_dir
+from champollion_pipeline.utils.cortical_tiles_config import INPUT_TYPES_DEFAULT, compute_versioned_crops_dir
 from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER
 from tests.stage2_layout import (
     GRAPH_DIR,
@@ -81,7 +81,6 @@ STALE_REFERENCE = "left_by: an earlier failed run\n"
 
 STAGE2_INPUT_QC_FAILED = 1
 STAGE2_OUTPUT_QC_PASSED = 0
-MARKED_REGION = "S.C.-sylv."
 
 needs_refused_write = pytest.mark.skipif(
     os.geteuid() == 0, reason="root ignores file modes: the write under test is never refused"
@@ -295,10 +294,14 @@ def test_stage2_input_qc_failure_leaves_read_only_copy(tmp_path, mode):
 
 @each_read_only_mode
 def test_stage2_marked_crops_leave_read_only_copy(tmp_path, mode):
-    """Marked crops make _preflight_check return False: stage 2 stops before the copy site, so the copy stays."""
+    """Marked crops make _preflight_check return False: stage 2 stops before the copy site, so the copy stays.
+
+    The crops cover the passing scan in each of the 28 Sulcal regions and each input type of the run: a scan lacking
+    a crop would start the crop step (REQ-CTFAIL-BDRABCZUK-22D41D7F4AF1).
+    """
     input_dir, output_dir, copy, text = _stage2_over_read_only_copy(tmp_path, mode)
     crops_dir = compute_versioned_crops_dir(str(output_dir / DERIVATIVES_FOLDER), DEFAULT_MASKS_VERSION)
-    add_crops(crops_dir, [SUBJECT], [MARKED_REGION])
+    add_crops(crops_dir, [SUBJECT], DEFAULT_REGIONS, INPUT_TYPES_DEFAULT)
     add_crop_marker(crops_dir)
     assert _run_stage2_to_its_stop(input_dir, output_dir) == STAGE2_OUTPUT_QC_PASSED
     _assert_left_as_found(copy, text, mode)
