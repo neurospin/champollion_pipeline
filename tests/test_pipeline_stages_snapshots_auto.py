@@ -5,12 +5,10 @@ Task TASK-AUTO-BDRABCZUK-FE2B960A6612 (epic TASK-AUTO-BDRABCZUK-B262DBBB83BD). R
 Harness: tests/main_input_autodetect_harness.py; the stage 6 script is a mock recording its command line.
 """
 
-from unittest.mock import patch
-
 import pytest
 
-from tests.main_input_autodetect_harness import _batch, _exit_status, _main_module_under_test, _stop_config
-from tests.main_stage_helpers import fake_script, make_morphologist_input
+from tests import main_input_autodetect_harness
+from tests.main_stage_helpers import mocked_stage_argv
 
 pytestmark = pytest.mark.unit  # noqa: V107
 
@@ -19,26 +17,25 @@ STAGE6 = "generate_snapshots"
 SNAPSHOTS_SCRIPT = "champollion_pipeline.generate_snapshots.GenerateSnapshots"
 
 
-@pytest.fixture
-def main_module(monkeypatch, tmp_path):
-    return _main_module_under_test(monkeypatch, tmp_path)
-
-
-def _stage6_argv(main_module, monkeypatch, tmp_path, *args: str) -> list[str]:
-    """Run main() with stage 6 only and its script mocked; return the stage 6 command line."""
-    _batch(monkeypatch)
-    config = _stop_config(main_module, tmp_path, make_morphologist_input(tmp_path))
+def _existing_embeddings(config, tmp_path) -> None:
     embeddings = tmp_path / "embeddings"  # stage 6 validation needs an existing embeddings folder
     embeddings.mkdir()
     config.dataset.embeddings_path = str(embeddings)  # noqa: V101
-    argv: dict[str, list[str]] = {}
-    with patch(SNAPSHOTS_SCRIPT, fake_script(argv, STAGE6)):
-        status = _exit_status(main_module, monkeypatch, config, "--stages", STAGE6, *args)
-    assert STAGE6 in argv, f"stage 6 did not run (exit status {status})"
-    return argv[STAGE6]
 
 
-def test_auto_stage6_command_line_holds_auto(main_module, monkeypatch, tmp_path):
+def _stage6_argv(monkeypatch, tmp_path, *args: str) -> list[str]:
+    """Run main() with stage 6 only and its script mocked; return the stage 6 command line."""
+    return mocked_stage_argv(
+        main_input_autodetect_harness,
+        monkeypatch,
+        tmp_path,
+        (STAGE6, SNAPSHOTS_SCRIPT),
+        *args,
+        configure=_existing_embeddings,
+    )
+
+
+def test_auto_stage6_command_line_holds_auto(monkeypatch, tmp_path):
     """main.py --auto: the stage 6 command line holds --auto (REQ-AUTO-BDRABCZUK-58C05C5B2514)."""
-    argv = _stage6_argv(main_module, monkeypatch, tmp_path, AUTO_OPTION)
+    argv = _stage6_argv(monkeypatch, tmp_path, AUTO_OPTION)
     assert AUTO_OPTION in argv, argv

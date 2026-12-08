@@ -10,12 +10,17 @@ Requirements (area EMBSPLIT, recorded by requirement:red for this Task):
 - generate_embeddings.py at most 500 lines (budget generate_embeddings_source_lines);
 - each module-level name defined at 1d3f723 importable from champollion_pipeline.generate_embeddings;
 - each method of GenerateEmbeddings at 1d3f723 still a callable attribute of the class;
-- parser help text equal to the reference;
-- parse_args outcome (parsed values, exit status, error message) equal to the reference;
+- parser help text equal to the reference, the --auto option left out;
+- parse_args outcome (parsed values, exit status, error message) equal to the reference for argv without --auto, the
+  auto value left out.
+
+--auto (TASK-AUTO-BDRABCZUK-6393BD9C177B, user decision 2026-12-08) is the only stage 4 option added since 1d3f723
+that the comparison ignores.
 - a failed evaluate.py run leaves no full_embeddings.csv (pin, uncovered before this Task);
 - --subjects emits its FutureWarning (pin, uncovered before this Task).
 """
 
+import argparse
 import ast
 import contextlib
 import importlib.util
@@ -41,6 +46,9 @@ SOURCE_PATH = "src/champollion_pipeline/generate_embeddings.py"
 REFERENCE_COMMIT = "1d3f7232de90e4b652712778a7eb26cb41a404e9"
 MAX_SOURCE_LINES = 500
 MEASURE = "generate_embeddings_source_lines"
+# The one option added after the reference 1d3f723 that the help and parse comparisons leave out.
+AUTO_OPTION = "--auto"
+AUTO_DEST = "auto"
 
 # Names defined (not imported) at module level in generate_embeddings.py at REFERENCE_COMMIT, in file order.
 REFERENCE_NAMES = (
@@ -136,15 +144,31 @@ def _class_method_names(source: str, class_name: str) -> tuple[str, ...]:
 
 
 def _parse_outcome(module, argv: list[str]):
-    """("ok", vars of the namespace) or ("exit", SystemExit code, stderr text) of module's parser on argv."""
+    """("ok", vars of the namespace without the auto value) or ("exit", SystemExit code, stderr text) of module's
+    parser on argv, the --auto option removed first so that a parse error's usage line leaves it out."""
     stderr = io.StringIO()
     script = module.GenerateEmbeddings()
+    _without_auto_option(script.parser)
     try:
         with contextlib.redirect_stderr(stderr):
             parsed = script.parse_args(argv)
     except SystemExit as exc:
         return ("exit", exc.code, stderr.getvalue())
-    return ("ok", vars(parsed))
+    values = dict(vars(parsed))
+    values.pop(AUTO_DEST, None)
+    return ("ok", values)
+
+
+def _without_auto_option(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
+    """parser with the --auto action removed from its actions, its option strings and its groups (no-op without it)."""
+    for action in [action for action in parser._actions if AUTO_OPTION in action.option_strings]:
+        parser._remove_action(action)
+        for option_string in action.option_strings:
+            parser._option_string_actions.pop(option_string, None)
+        for group in [*parser._action_groups, *parser._mutually_exclusive_groups]:
+            if action in group._group_actions:
+                group._group_actions.remove(action)
+    return parser
 
 
 def test_generate_embeddings_source_at_most_500_lines():
@@ -176,9 +200,9 @@ def test_reference_methods_on_generate_embeddings(reference_source):
 
 
 def test_help_text_matches_reference(reference):
-    """The parser help text is the 1d3f723 one, character for character."""
+    """The parser help text without the --auto option is the 1d3f723 one, character for character."""
     expected = reference.GenerateEmbeddings().parser.format_help()
-    assert current.GenerateEmbeddings().parser.format_help() == expected
+    assert _without_auto_option(current.GenerateEmbeddings().parser).format_help() == expected
 
 
 @settings(max_examples=150, deadline=None)
@@ -187,7 +211,8 @@ def test_help_text_matches_reference(reference):
     fragments=st.lists(st.sampled_from(ARGV_FRAGMENTS), max_size=6),
 )
 def test_parse_args_matches_reference(reference, models_path, fragments):
-    """parse_args gives the 1d3f723 parsed values, or the 1d3f723 exit status and error message."""
+    """For argv without --auto, parse_args gives the 1d3f723 parsed values (auto left out), or the 1d3f723 exit
+    status and error message."""
     argv = [models_path, "/datasets", *(token for fragment in fragments for token in fragment)]
     assert _parse_outcome(current, argv) == _parse_outcome(reference, argv)
 

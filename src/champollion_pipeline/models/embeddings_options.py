@@ -11,6 +11,12 @@ from champollion_pipeline.models.epoch_spec import parse_epoch_specs
 from champollion_pipeline.utils.lib import CORTICAL_TILES_VERSION
 from champollion_pipeline.utils.region_masks import add_region_masks_option
 
+AUTO_HELP = (
+    "When the models source is not found, download the --model-version subfolder of the Hugging Face fallback "
+    "repository (the whole repository without --model-version) instead of asking for a local copy, and log the "
+    "download at INFO"
+)
+
 
 class CheckpointEpochAction(argparse.Action):
     """Repeatable --checkpoint-epoch [<id>=]N: sets checkpoint_epoch (the default) and checkpoint_epochs_by_id.
@@ -40,7 +46,8 @@ def add_embeddings_arguments(builder: ScriptBuilder) -> ScriptBuilder:
 
 
 def _add_run_arguments(builder: ScriptBuilder) -> ScriptBuilder:
-    """Declare models_path, datasets_root, --overwrite, --cpu, --profiling, --run-cka and --no-cache on builder."""
+    """Declare models_path, datasets_root, --overwrite, --cpu, --profiling, --run-cka, --no-cache and --auto on
+    builder."""
     return (
         builder.add_argument("models_path", type=str, help="Path to the directory containing per-region model folders.")
         .add_argument(
@@ -53,6 +60,7 @@ def _add_run_arguments(builder: ScriptBuilder) -> ScriptBuilder:
         .add_flag("--profiling", "Enable Python profiling (cProfile).")
         .add_flag("--run-cka", "Run CKA coherence test after embeddings.")
         .add_flag("--no-cache", "Force re-extraction of archive (ignore cache).")
+        .add_flag("--auto", AUTO_HELP)
     )
 
 

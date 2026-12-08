@@ -469,6 +469,7 @@ In a pipeline Config file the cache directory is the key `dataset.models_cache`,
 | `--per-model-folders` | - | off | Write the embeddings of each model with a model id to the folder `<region>/<model id>/`, even a single model of its region (by default only a region holding two or more models does). Pipeline config: `dataset.per_model_folders`. |
 | `--overwrite` | - | off: existing embeddings are kept | Recompute embeddings that already exist on disk |
 | `--no-cache` | - | off: the cache is reused | Force re-extraction of the archive (ignore cache) |
+| `--auto` | - | off: a models source that is not found asks for a local copy | When the models source is not found, download the `--model-version` subfolder of the Hugging Face repository `neurospin/Champollion_V1` (the whole repository without `--model-version`) with no prompt, and log the download at INFO. `champollion-pipeline --auto` passes this option to stage 4. |
 | `--models-cache` | `DIR` | `{datasets_root}/derivatives/champollion_V1/models_cache/` | Directory for downloaded and extracted models. A relative path resolves against the current working directory. Pipeline config: `dataset.models_cache`. |
 | `--run-cka` | - | off | Run CKA coherence test after embeddings |
 | `--cortical_version` | `NAME` | `cortical_tiles-2026` | Override the cortical tiles derivatives folder name; crops are read from `<datasets_root>/derivatives/<cortical_version>/crops/<masks>/2mm` |

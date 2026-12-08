@@ -24,6 +24,13 @@ logger = logging.getLogger(__name__)
 
 HF_FALLBACK_REPO_ID = "neurospin/Champollion_V1"
 
+# The one INFO record of a --auto download in place of the local copy prompt; {what} names the subfolder or the whole
+# repository.
+AUTO_DOWNLOAD_RECORD = (
+    "Local copy picked by --auto: no (candidates: no, yes); models source not found: {source}; "
+    "downloading {what} of the Hugging Face fallback repository {repo_id}"
+)
+
 
 class ModelFetchStrategy(ABC):
     """Abstract base class for model fetching strategies."""
@@ -282,6 +289,23 @@ class InteractiveFallbackStrategy(ModelFetchStrategy):
         return extract_archive(archive_path, extract_to, top_level=True)
 
 
+class AutoDownloadFallbackStrategy(ModelFetchStrategy):
+    """Fallback strategy of --auto: download from the Hugging Face fallback repository, with no prompt."""
+
+    def __init__(self, model_version: str | None) -> None:
+        self.model_version = model_version
+
+    def can_handle(self, models_path: str) -> bool:
+        """This strategy handles all cases as a fallback."""
+        return True
+
+    def fetch(self, models_path: str, extract_to: str, no_cache: bool = False) -> str:
+        """Log one INFO record, then download HF_FALLBACK_REPO_ID (the model_version subfolder, else all of it)."""
+        what = f"the {self.model_version} subfolder" if self.model_version else "the whole repository"
+        logger.info(AUTO_DOWNLOAD_RECORD.format(source=models_path, what=what, repo_id=HF_FALLBACK_REPO_ID))
+        return HuggingFaceStrategy(subfolder=self.model_version).fetch(HF_FALLBACK_REPO_ID, extract_to, no_cache)
+
+
 def _cascade_entry(models_cache: str, masks: str) -> str:
     """The folder HuggingFaceStrategy leaves for the model set masks: <models_cache>/Champollion_V1_<masks>/<masks>."""
     repo_name = HF_FALLBACK_REPO_ID.split("/")[-1]
@@ -322,11 +346,14 @@ def resolve_models_source(models_path: str, root_path: str, models_cache: str, m
     return result
 
 
-def fetch_model_set(models_path: str, extract_to: str, model_version: str | None, no_cache: bool) -> tuple[str, dict]:
+def fetch_model_set(
+    models_path: str, extract_to: str, model_version: str | None, no_cache: bool, *, auto: bool = False
+) -> tuple[str, dict]:
     """Fetch the model set with the first strategy that succeeds and return (local path, models source).
 
     Hugging Face and remote archive URLs are tried first on the original path (path resolution would destroy their
-    patterns), then a local path or archive, then the interactive fallback.
+    patterns), then a local path or archive, then the fallback: the interactive one, or with auto (stage 4 --auto) a
+    download from the Hugging Face fallback repository with no prompt.
     """
     hf_strategy = HuggingFaceStrategy(subfolder=model_version)
     if hf_strategy.can_handle(models_path):
@@ -365,6 +392,10 @@ def fetch_model_set(models_path: str, extract_to: str, model_version: str | None
         except Exception as e:
             logger.warning(f"Local path strategy failed: {e}", exc_info=True)
             # Continue to fallback
+
+    if auto:
+        fetched = AutoDownloadFallbackStrategy(model_version).fetch(resolved_path, extract_to, no_cache)
+        return fetched, {"type": "huggingface", "repo_id": HF_FALLBACK_REPO_ID, "subfolder": model_version}
 
     # Fallback: ask user interactively
     fallback_strategy = InteractiveFallbackStrategy()

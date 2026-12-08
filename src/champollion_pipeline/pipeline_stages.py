@@ -345,6 +345,8 @@ class GenerateEmbeddingsStage(PipelineStage):
         if dataset.regions:
             args.extend(["--regions", *compute_region_model_names(dataset.regions)])
         args.extend(_compute_region_masks_args(dataset))
+        if is_auto():
+            args.append("--auto")
         return args
 
     def create_script(self) -> ScriptBuilder:
