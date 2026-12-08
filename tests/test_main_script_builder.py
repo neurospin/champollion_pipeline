@@ -105,7 +105,8 @@ GOLDEN_COMMAND_LINES = [
 
 # main.py --help at commit cbe51d7 (Python 3.11 argparse, COLUMNS=100); the --mode and --worker-timeout
 # entries carry the texts of TASK-STREAMING-BDRABCZUK-7CD70A508D2E; the --describe-options entry after --dry-run
-# is TASK-GUI-BDRABCZUK-0FB186EB96A9's and the --plan entry after it TASK-GUI-BDRABCZUK-126B74E46CA4's
+# is TASK-GUI-BDRABCZUK-0FB186EB96A9's, the --plan entry after it TASK-GUI-BDRABCZUK-126B74E46CA4's and the --auto
+# entry after --plan TASK-AUTO-BDRABCZUK-C7506867BC58's
 # (REQ-REFACTOR-BDRABCZUK-375DD3838DB0; usage lines are not compared).
 CBE51D7_HELP = """\
 usage: main.py [-h] [--config CONFIG]
@@ -151,6 +152,9 @@ options:
   --plan                Print the input kind, paths, stages, subjects and input QC of this run as
                         one JSON object (schema_version 1) without running any stage or writing
                         any file, then exit (sequential mode only)
+  --auto                At each choice the run would otherwise ask at a prompt or stop on, take
+                        the first candidate in sorted read order and log the pick; a choice an
+                        option, a --scan-choices line or the config file decides stays decided
 
 Examples:
   # Run with default config
