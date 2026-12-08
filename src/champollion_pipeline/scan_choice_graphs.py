@@ -22,6 +22,7 @@ stage 2 and any replay read that one file and find nothing left to choose.
 
 import logging
 import os
+from collections.abc import Mapping
 
 from champollion_pipeline.config import DatasetConfig, PipelineConfig, graph_selection_filters
 from champollion_pipeline.file_indexer.graph_plan import GraphPlan, compute_graph_folder, compute_graph_plan
@@ -64,13 +65,42 @@ def choose_graphs(config: PipelineConfig) -> None:  # noqa: V103 - used by cli.p
     (exit 2).
     """
     assert config is not None, 'graph_choice.choose_graphs pre: params["config"] is not None'
-    dataset = config.dataset
-    if not config.stages.get(CORTICAL_TILES_STAGE) or dataset.path_to_graph is not None:
+    subjects_dir = _graph_subjects_dir(config)
+    if subjects_dir is None:
         return
-    subjects_dir = _compute_morphologist_subjects_dir(dataset)
+    lines = _answer_lines(config.dataset, subjects_dir, read_lines(config.dataset))
+    if lines is not None:
+        write_answers(config, lines)
+
+
+def plan_graphs(  # noqa: V103 - used by plan_mode
+    config: PipelineConfig, lines: Mapping[str, ScanChoice] | None
+) -> dict[str, ScanChoice] | None:
+    """--plan --auto: the lines choose_graphs would write with --auto, in memory; None without --auto, without graph
+    discovery or with nothing picked. No prompt, no stdin read, no write. Raises as choose_graphs."""
+    if not is_auto():
+        return None
+    subjects_dir = _graph_subjects_dir(config)
+    if subjects_dir is None:
+        return None
+    base = read_lines(config.dataset) if lines is None else dict(lines)
+    return _answer_lines(config.dataset, subjects_dir, base)
+
+
+def _graph_subjects_dir(config: PipelineConfig) -> str | None:
+    """The stage 2 subjects folder; None when run_cortical_tiles is off, path_to_graph is set or it is no folder."""
+    if not config.stages.get(CORTICAL_TILES_STAGE) or config.dataset.path_to_graph is not None:
+        return None
+    subjects_dir = _compute_morphologist_subjects_dir(config.dataset)
     if not subjects_dir or not os.path.isdir(subjects_dir):
-        return
-    lines = read_lines(dataset)
+        return None
+    return subjects_dir
+
+
+def _answer_lines(
+    dataset: DatasetConfig, subjects_dir: str, lines: dict[str, ScanChoice]
+) -> dict[str, ScanChoice] | None:
+    """``lines`` with the labelling set and graph folder answers; None when nothing was answered. Writes nothing."""
     plan = _plan(dataset, subjects_dir, lines)
     label_answers = _label_answers(plan)
     if label_answers:
@@ -79,8 +109,7 @@ def choose_graphs(config: PipelineConfig) -> None:  # noqa: V103 - used by cli.p
     folder_answers = _folder_answers(plan, subjects_dir)
     if folder_answers:
         lines = _with_folders(dataset, subjects_dir, lines, plan, folder_answers)
-    if label_answers or folder_answers:
-        write_answers(config, lines)
+    return lines if label_answers or folder_answers else None
 
 
 def _label_answers(plan: GraphPlan) -> dict[str, str]:

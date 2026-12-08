@@ -2,7 +2,9 @@
 
 build_plan assembles the plan from read-only entry points of other modules: the run's input kind, its path fields,
 the stages it would execute, the input QC rows of its first stage (stage 1 or stage 2 only), the subjects passing them
-and the open acquisition choices. It writes no file, runs no stage and reads no standard input.
+and the open acquisition choices. It writes no file, runs no stage and reads no standard input. With --auto the
+acquisition choices are the picks --auto makes, and the input QC rows follow the acquisition, BIDS filter, labelling
+set and graph folder picks of the --auto run.
 
 cli.py adds the option right after --describe-options, refuses it in streaming mode (StreamingPlanError, exit 2),
 resolves the run configuration as the command without --plan does inside prompts_off() and planning_stdout(), then
@@ -21,6 +23,7 @@ from typing import TextIO
 from champollion_pipeline._stage_base import PipelineStage
 from champollion_pipeline.config import PipelineConfig
 from champollion_pipeline.scan_choice import plan_acquisitions
+from champollion_pipeline.scan_choice_graphs import plan_graphs
 from champollion_pipeline.utils.input_kind import InputKind
 from champollion_pipeline.utils.scan_choices import ScanChoice
 
@@ -131,7 +134,9 @@ def build_plan(
 ) -> dict[str, object]:
     """The plan: schema_version, input_kind, paths, stages, input_qc, subjects, acquisition_choices."""
     acquisitions = plan_acquisitions(config)
-    input_qc = compute_input_qc(config, stages, registry, acquisitions.choices)
+    graph_lines = plan_graphs(config, acquisitions.choices)
+    choices = acquisitions.choices if graph_lines is None else graph_lines
+    input_qc = compute_input_qc(config, stages, registry, choices)
     result: dict[str, object] = {
         "schema_version": SCHEMA_VERSION,
         "input_kind": None if kind is None else kind.value,

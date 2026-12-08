@@ -158,16 +158,26 @@ def _tree_state(root: Path) -> dict[str, tuple[bool, int, int]]:
     return state
 
 
-def _stage2_written_rows(main_module, monkeypatch, config, tmp_path: Path, *args: str) -> list[dict]:
+def _stage2_written_rows(
+    main_module, monkeypatch, config, tmp_path: Path, *args: str, same_output: bool = False
+) -> list[dict]:
     """The input_qc.tsv rows the real run_cortical_tiles writes on the stage 2 argv of the command without --plan
-    (``args`` added to its command line)."""
+    (``args`` added to its command line).
+
+    run_cortical_tiles writes to a fresh folder below tmp_path; with ``same_output``, to the output folder of that argv
+    instead, which must be an existing folder (the oracle takes the paths as valid, so it would hide an output the run
+    stops on)."""
     argv: dict[str, list[str]] = {}
     _batch(monkeypatch)
     with patch(TILES_SCRIPT, fake_script(argv, STAGE2)):
         status = _exit_status(main_module, monkeypatch, config, "--stages", STAGE2, *args)
     assert status == 0, f"run without --plan: exit status {status}"
-    output = tmp_path / "stage2_oracle"
-    output.mkdir()
+    if same_output:
+        output = Path(argv[STAGE2][1])
+        assert argv[STAGE2][1] and output.is_dir(), f"stage 2 output {argv[STAGE2][1]!r} is not an existing folder"
+    else:
+        output = tmp_path / "stage2_oracle"
+        output.mkdir()
     script = RunCorticalTiles()
     script.parse_args([argv[STAGE2][0], str(output), *argv[STAGE2][2:]])
     _run(script)

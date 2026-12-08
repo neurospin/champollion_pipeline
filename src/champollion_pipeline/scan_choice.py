@@ -91,8 +91,10 @@ def choose_scans(config: PipelineConfig) -> None:  # noqa: V103 - used by main.p
 class AcquisitionPlan(NamedTuple):
     """The acquisition choices of a batch run for --plan.
 
-    open_choices: each subject folder still undecided, mapped to its acquisition folder names (natural order).
-    choices: the lines choose_scans would write with no prompt answer; None when it would write no file.
+    open_choices: each subject folder still undecided, mapped to its acquisition folder names (natural order); with
+    --auto, to a one-item list holding the acquisition folder --auto picks.
+    choices: the lines choose_scans would write with no prompt answer (with --auto: with its picks); None when it would
+    write no file.
     """
 
     open_choices: dict[str, list[str]]
@@ -100,22 +102,40 @@ class AcquisitionPlan(NamedTuple):
 
 
 def plan_acquisitions(config: PipelineConfig) -> AcquisitionPlan:  # noqa: V103 - used by plan_mode
-    """choose_scans' acquisition steps for --plan: no prompt, no stdin read, no INFO record, no write.
+    """choose_scans' acquisition steps for --plan: no prompt, no stdin read, no write; no INFO record without --auto.
 
     AcquisitionPlan({}, None) when run_cortical_tiles is off, in BIDS mode, or when the stage 2 subjects folder is no
     folder. Else open_choices: each classic subject folder holding more than one acquisition folder --session keeps,
     named on no --scan-choices line and given no --acquisition-default name ({} with a non-empty --session); choices:
     the lines choose_scans would write when --acquisition-default decides a subject folder, else None. An open choice
     is listed, never asked and never a stop. Raises ScanChoiceStop as choose_scans does.
+
+    With --auto it plans the picks choose_scans makes, in memory: each open subject folder maps to a one-item list of
+    its first acquisition folder and choices holds the picks (one INFO record each); in BIDS mode the BIDS filter
+    picks are set on config.dataset, as the run sets them, and the result stays AcquisitionPlan({}, None).
     """
-    if not config.stages.get(CORTICAL_TILES_STAGE) or config.dataset.bids:
+    if not config.stages.get(CORTICAL_TILES_STAGE):
         return AcquisitionPlan({}, None)
     subjects_dir = _compute_morphologist_subjects_dir(config.dataset)
     if not subjects_dir or not os.path.isdir(subjects_dir):
         return AcquisitionPlan({}, None)
+    if config.dataset.bids:
+        if is_auto():
+            _choose_bids_filters(config.dataset, subjects_dir)  # the run's own BIDS picks, on the in-memory config
+        return AcquisitionPlan({}, None)
     open_, lines, defaulted = _find_open_acquisitions(config.dataset, subjects_dir)
-    choices = _decided_lines(lines, defaulted, {}) if defaulted else None
-    return AcquisitionPlan(_open_after_session(config.dataset, open_), choices)
+    open_ = _open_after_session(config.dataset, open_)
+    answers = _auto_answers(open_) if open_ and is_auto() else {}
+    choices = _decided_lines(lines, defaulted, answers) if defaulted or answers else None
+    picked = {subject: list(names) for subject, names in answers.items()}
+    return AcquisitionPlan(picked if answers else open_, choices)
+
+
+def _auto_answers(open_: Mapping[str, list[str]]) -> dict[str, tuple[str, ...]]:
+    """--auto: each open subject folder -> (its first acquisition folder,), one auto_pick INFO record each."""
+    return {
+        subject: (auto_pick(_ACQUISITION_CHOICE.format(subject=subject), names),) for subject, names in open_.items()
+    }
 
 
 def _open_after_session(dataset: DatasetConfig, open_: dict[str, list[str]]) -> dict[str, list[str]]:
@@ -158,10 +178,7 @@ def _choose_acquisitions(config: PipelineConfig, subjects_dir: str) -> None:
     _log_given("Acquisition default", defaulted)
     open_ = _open_after_session(dataset, open_)
     if open_ and is_auto():
-        answers = {
-            subject: (auto_pick(_ACQUISITION_CHOICE.format(subject=subject), names),)
-            for subject, names in open_.items()
-        }
+        answers = _auto_answers(open_)
     elif open_ and not is_terminal():
         raise ScanChoiceStop(_several_acquisitions_text(open_))
     else:
