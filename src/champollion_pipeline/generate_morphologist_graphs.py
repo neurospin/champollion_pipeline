@@ -9,7 +9,7 @@ import os
 import stat
 import threading
 import time
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from datetime import datetime
 from os import getcwd
 from os.path import basename, join
@@ -136,14 +136,17 @@ def _compute_graph_paths(subjects_dir: str, row: Mapping[str, object], is_bids: 
     return left, right
 
 
-def _compute_subject_counts(rows: Sequence[Mapping[str, object]], done: int, is_finished: bool) -> SubjectCounts:
+def _compute_subject_counts(
+    rows: Sequence[Mapping[str, object]], done: int, is_finished: bool, n_left_out: int = 0
+) -> SubjectCounts:
     """Subject counts of the input_qc.tsv rows with ``done`` kept scans done. No I/O.
 
-    total = rows, skipped = rows with qc 0; failed = kept rows not done once morphologist-cli has exited, else 0.
+    total = rows, skipped = rows with qc 0 plus the ``n_left_out`` qc 1 rows left out of morphologist-cli;
+    failed = kept rows handed to morphologist-cli and not done once it has exited, else 0.
     """
-    skipped = sum(1 for row in rows if row["qc"] == 0)
+    skipped = sum(1 for row in rows if row["qc"] == 0) + n_left_out
     kept = sum(1 for row in rows if row["qc"] == 1)
-    failed = kept - done if is_finished else 0
+    failed = kept - n_left_out - done if is_finished else 0
     return SubjectCounts(total=len(rows), done=done, failed=failed, skipped=skipped)
 
 
@@ -169,11 +172,20 @@ class _SubjectProgress:
     counts change (failed 0), and written once more after morphologist-cli exits (failed = kept scans not done).
     """
 
-    def __init__(self, subjects_dir: str, rows: Sequence[Mapping[str, object]], is_bids: bool, run_start: float):
+    def __init__(
+        self,
+        subjects_dir: str,
+        rows: Sequence[Mapping[str, object]],
+        is_bids: bool,
+        run_start: float,
+        left_out: Collection[tuple[str, str]] = frozenset(),
+    ):
         self._subjects_dir = subjects_dir
         self._rows = list(rows)
         self._run_start = run_start
-        self._kept_graphs = [_compute_graph_paths(subjects_dir, row, is_bids) for row in self._rows if row["qc"] == 1]
+        kept_graphs = [_compute_graph_paths(subjects_dir, row, is_bids) for row in self._rows if row["qc"] == 1]
+        self._kept_graphs = [paths for paths in kept_graphs if paths not in left_out]
+        self._n_left_out = len(kept_graphs) - len(self._kept_graphs)
         self._last_saved: SubjectCounts | None = None
         self._stop = threading.Event()
 
@@ -186,7 +198,11 @@ class _SubjectProgress:
 
     def save_start(self) -> bool:
         """Write the counts of the input QC (done and failed 0); True when the file was written."""
-        return self._save(_compute_subject_counts(self._rows, 0, False))
+        return self._save(_compute_subject_counts(self._rows, 0, False, self._n_left_out))
+
+    def save_final(self) -> bool:
+        """Write the final counts of a run that starts no morphologist-cli; True when the file was written."""
+        return self._save(_compute_subject_counts(self._rows, 0, True, self._n_left_out))
 
     def _count_done(self) -> int:
         """Number of kept scans whose two graphs were written during this run."""
@@ -194,7 +210,7 @@ class _SubjectProgress:
 
     def _save_if_changed(self) -> None:
         """Write the running counts only when they differ from the last write (a failed write is retried)."""
-        counts = _compute_subject_counts(self._rows, self._count_done(), False)
+        counts = _compute_subject_counts(self._rows, self._count_done(), False, self._n_left_out)
         if counts != self._last_saved:
             self._save(counts)
 
@@ -217,7 +233,7 @@ class _SubjectProgress:
         finally:
             self._stop.set()
             thread.join()
-            self._save(_compute_subject_counts(self._rows, self._count_done(), True))
+            self._save(_compute_subject_counts(self._rows, self._count_done(), True, self._n_left_out))
 
 
 class GenerateMorphologistGraphs(ScriptBuilder):
@@ -246,6 +262,11 @@ class GenerateMorphologistGraphs(ScriptBuilder):
                 "--bids",
                 "Input is BIDS-named: morphologist-cli gets subject sub-<label> and, as acquisition folder, the file "
                 "name text between sub-<label> and _T1w (default_acquisition when none).",
+            )
+            .add_flag(
+                "--overwrite",
+                "Recompute the Morphologist graphs of input files whose two graphs already exist "
+                "(default: leave those files out of morphologist-cli).",
             )
         )
         # The input_qc.tsv rows of the last input QC, read by the subject progress of run().
@@ -331,6 +352,27 @@ class GenerateMorphologistGraphs(ScriptBuilder):
             logger.fail("no input file passed the input QC, see %s", qc_path)
         return [name for name in input_files if name in kept]
 
+    def _find_left_out(self, kept: list[str]) -> dict[str, tuple[str, str]]:
+        """Kept files whose two graphs exist, mapped to their graph paths; {} under --overwrite.
+
+        Logs one [SKIP] record per file left out, naming its participant_id and acquisition folder.
+        """
+        if self.args.overwrite:
+            return {}
+        subjects_dir = stage1_subjects_dir(self.args.output)
+        left_out: dict[str, tuple[str, str]] = {}
+        for name in kept:
+            key = self._input_key(basename(name))
+            row = {"participant_id": key.participant_id, ACQUISITION_COLUMN: key.acquisition}
+            paths = _compute_graph_paths(subjects_dir, row, self.args.bids)
+            if _has_fresh_graphs(paths, float("-inf")):
+                left_out[name] = paths
+                folder = key.acquisition if self.args.bids else DEFAULT_ACQUISITION
+                logger.trace(
+                    "[SKIP] %s/%s: Morphologist graphs exist (--overwrite to recompute)", key.participant_id, folder
+                )
+        return left_out
+
     def compute_input_qc_rows(self) -> list[dict[str, object]]:  # noqa: V103 - used by plan_mode
         """The rows the input QC of run() would write to input_qc.tsv; [] when run() stops before it. Writes nothing."""
         if not self.validate_paths([self.args.input, self.args.output]):
@@ -356,12 +398,21 @@ class GenerateMorphologistGraphs(ScriptBuilder):
 
         input_files = self._get_input_files()
         kept = self._run_input_qc(input_files)
+        left_out = self._find_left_out(kept)
+        to_run = [name for name in kept if name not in left_out]
         progress = _SubjectProgress(
-            stage1_subjects_dir(self.args.output), self._input_qc_rows, self.args.bids, run_start
+            stage1_subjects_dir(self.args.output),
+            self._input_qc_rows,
+            self.args.bids,
+            run_start,
+            frozenset(left_out.values()),
         )
         progress.save_start()
         if not kept:
             return 1
+        if not to_run:
+            progress.save_final()
+            return 0
 
         # Build command
         # Nonoverlap is the format with a t1mri folder, with or without --bids: left alone, morphologist-cli
@@ -370,14 +421,14 @@ class GenerateMorphologistGraphs(ScriptBuilder):
         io_format = "morphologist-auto-nonoverlap-1.0"
         cmd = [
             "morphologist-cli",
-            *kept,
+            *to_run,
             self.args.output,
             "--",
             "--if",
             io_format,
             "--of",
             io_format,
-            *self._attribute_args(kept),
+            *self._attribute_args(to_run),
         ]
 
         # Add parallel processing flag (capsul options come first)

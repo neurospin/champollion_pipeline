@@ -257,7 +257,11 @@ def test_graphs_found_under_row_acquisition_with_bids(dirs):
 
 @pytest.mark.usefixtures("fast_search")
 def test_graphs_older_than_run_start_not_counted(three_rows):
-    """REQ-RUNSTATUS-BDRABCZUK-981838AC18D4: sub-a's graphs predate the run, so sub-a is not done but failed."""
+    """REQ-RUNSTATUS-BDRABCZUK-981838AC18D4: sub-a's graphs predate the run, so sub-a is not done but failed.
+
+    --overwrite hands sub-a to morphologist-cli although its graphs exist: without it sub-a is left out and counts
+    as skipped (TASK-OVERWRITE-BDRABCZUK-483718D21D07, user decision 2026-12-08).
+    """
     input_dir, output_dir = three_rows
     hour_ago = time.time() - 3600
     for path in _write_graphs(output_dir, "sub-a"):
@@ -269,7 +273,7 @@ def test_graphs_older_than_run_start_not_counted(three_rows):
         seen.append(_read_counts(output_dir))
         return 0
 
-    _run(input_dir, output_dir, fake_cli)
+    _run(input_dir, output_dir, fake_cli, extra_args=("--overwrite",))
 
     assert seen == [_counts(3, 0, 0, 1)]
     assert _read_counts(output_dir) == _counts(3, 0, 2, 1)

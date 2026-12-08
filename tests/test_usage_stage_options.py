@@ -172,3 +172,42 @@ def test_table_rows_have_no_empty_cell(command: str) -> None:
         f"the Stage {_stage_number(command)} options table of docs/usage.md leaves an Option, Argument, "
         f"Default or Effect cell empty (or has the wrong number of cells) in rows: {incomplete}"
     )
+
+
+# --- --overwrite rows (TASK-OVERWRITE-BDRABCZUK-483718D21D07) -----------------------------------------------------
+
+REFERENCE_SECTION = "champollion-pipeline reference"
+REFERENCE_TABLE_HEADER = ["Option", "Argument", "Default", "Config key", "Effect"]
+_STAGE_LIST = re.compile(r"\b[Ss]tages?\s+(\d+(?:\s*(?:,|and|or)\s*\d+)*)")
+
+
+def _reference_overwrite_effect() -> str:
+    """Effect cell of the --overwrite row in the options table of the champollion-pipeline reference section."""
+    body: list[str] = []
+    inside = False
+    for line in md_prose_lines(read_text(USAGE)):
+        heading = MD_HEADING_RE.match(line)
+        if heading and len(heading.group(1)) <= 2:
+            inside = len(heading.group(1)) == 2 and heading.group(2).strip() == REFERENCE_SECTION
+        elif inside:
+            body.append(line)
+    tables = [rows[1:] for rows in _table_rows(body) if rows[0] == REFERENCE_TABLE_HEADER]
+    assert len(tables) == 1, f"the {REFERENCE_SECTION} section of docs/usage.md holds {len(tables)} options tables"
+    rows = [row for row in tables[0] if "--overwrite" in _OPTION_STRING.findall(row[0])]
+    assert len(rows) == 1, f"the {REFERENCE_SECTION} options table holds {len(rows)} --overwrite rows, expected 1"
+    return rows[0][-1]
+
+
+def test_stage1_table_names_overwrite() -> None:
+    """REQ-DOCS-BDRABCZUK-BEA4A04F2229: the Stage 1 options table has a --overwrite row."""
+    assert "--overwrite" in _documented_options("champollion-morphologist"), (
+        "the Stage 1 options table of docs/usage.md has no --overwrite row"
+    )
+
+
+def test_reference_overwrite_row_names_recomputing_stages() -> None:
+    """The reference --overwrite row names stages 1, 2 and 4, the stages it makes recompute existing outputs."""
+    effect = _reference_overwrite_effect()
+    named = {int(number) for match in _STAGE_LIST.findall(effect) for number in re.findall(r"\d+", match)}
+    missing = sorted({1, 2, 4} - named)
+    assert not missing, f"the --overwrite Effect cell names no stage {missing}: {effect!r}"
