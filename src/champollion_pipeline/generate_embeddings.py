@@ -166,25 +166,15 @@ class GenerateEmbeddings(ScriptBuilder):
         return parsed
 
     def fetch_models(self, models_path):
-        """
-        Fetch models using strategy pattern.
-
-        Tries strategies in order:
-        1. LocalPathStrategy - Use if path exists locally
-        2. HuggingFaceStrategy - Try if it looks like HF repo ID
-        3. RemoteArchiveStrategy - Try if it's a URL to an archive
-        4. InteractiveFallbackStrategy - Ask user for local copy
-
-        Args:
-            models_path: Path, URL, or HF repo ID for the models
-
-        Returns:
-            Local path to the models
-        """
+        """Fetch the model set with fetch_model_set (models/fetch.py) and keep its models source for provenance."""
         extract_to = ensure_models_cache_dir(self._compute_extract_dir())
         self._models_source = None
         fetched, self._models_source = fetch_model_set(
-            models_path, extract_to, getattr(self.args, "model_version", None), getattr(self.args, "no_cache", False)
+            models_path,
+            extract_to,
+            getattr(self.args, "model_version", None),
+            getattr(self.args, "no_cache", False),
+            auto=getattr(self.args, "auto", False),
         )
         return fetched
 

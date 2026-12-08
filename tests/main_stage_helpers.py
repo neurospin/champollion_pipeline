@@ -268,3 +268,24 @@ def make_morphologist_input(tmp_path, name="morphset", with_t1=False):
         (root / "sub-01.nii.gz").write_bytes(b"synthetic")
     assert detect_input_kind(str(root)) is (InputKind.BOTH if with_t1 else InputKind.MORPHOLOGIST)
     return root
+
+
+def mocked_stage_argv(harness, monkeypatch, tmp_path, stage_script, *args: str, configure=None) -> list[str]:
+    """Run main() with one stage only and its script class mocked; return the command line of that stage.
+
+    ``harness`` is the tests.main_input_autodetect_harness module, passed in by the caller because it imports this
+    module. ``stage_script`` is (stage name, dotted path of its script class). main.py is loaded in tmp_path/cwd by
+    the harness, on a batch terminal, with a Morphologist input; ``configure`` gets the PipelineConfig and tmp_path
+    before the run. Shared by the --auto stage tests.
+    """
+    stage, script_path = stage_script
+    main_module = harness._main_module_under_test(monkeypatch, tmp_path)
+    harness._batch(monkeypatch)
+    config = harness._stop_config(main_module, tmp_path, make_morphologist_input(tmp_path))
+    if configure is not None:
+        configure(config, tmp_path)
+    argv: dict[str, list[str]] = {}
+    with patch(script_path, fake_script(argv, stage)):
+        status = harness._exit_status(main_module, monkeypatch, config, "--stages", stage, *args)
+    assert stage in argv, f"{stage} did not run (exit status {status})"
+    return argv[stage]
