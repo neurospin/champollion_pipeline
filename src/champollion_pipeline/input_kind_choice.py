@@ -8,7 +8,7 @@ module only decides and asks.
 
 import logging
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 
@@ -26,13 +26,18 @@ from champollion_pipeline.utils.input_kind import (
 
 INPUT_KINDS: tuple[str, ...] = (InputKind.T1.value, InputKind.MORPHOLOGIST.value)
 
-_KIND_QUESTION = "Input kind (t1 or morphologist): "
-_FOLDER_QUESTION = "Subjects folder (one path as listed): "
+# The words of each choice prompt question, also the choice name of its --auto pick record.
+_KIND_CHOICE = "Input kind"
+_FOLDER_CHOICE = "Subjects folder"
+_KIND_QUESTION = f"{_KIND_CHOICE} (t1 or morphologist): "
+_FOLDER_QUESTION = f"{_FOLDER_CHOICE} (one path as listed): "
 
 logger = logging.getLogger(__name__)
 
 # Set while a prompts_off() block runs (--plan): no choice is asked, each stops or keeps as without a terminal.
 _PROMPTS_OFF: ContextVar[bool] = ContextVar("prompts_off", default=False)
+# Set while an auto_choices() block runs (--auto): each open choice takes its first candidate, logged, with no prompt.
+_AUTO: ContextVar[bool] = ContextVar("auto_choices", default=False)
 
 
 class InputChoiceError(ValueError):
@@ -123,8 +128,15 @@ def choose_subjects_folder(dataset: DatasetConfig) -> str | None:  # noqa: V103 
 
 
 def _undecided_kind(input_path: str, scan: InputScan) -> str | None:
-    """The answer of the input kind prompt for both kinds or sourcedata T1 files; None when nothing is ambiguous."""
+    """The answer of the input kind prompt for both kinds or sourcedata T1 files; None when nothing is ambiguous.
+
+    With --auto (is_auto()), the pick is made before any terminal check: morphologist for both kinds, t1 for
+    sourcedata T1 files (no graph, so morphologist is not available).
+    """
+    kinds = tuple(sorted(INPUT_KINDS))
     if scan.kind is InputKind.BOTH:
+        if is_auto():
+            return auto_pick(_KIND_CHOICE, kinds)
         lines = [
             f"{input_path} holds both kinds of input:",
             f"  t1: T1 files, e.g. {scan.first_t1}",
@@ -139,6 +151,8 @@ def _undecided_kind(input_path: str, scan: InputScan) -> str | None:
         found = sourcedata_t1_files(input_path) if scan.kind is InputKind.T1 else []
         if not found:
             return None
+        if is_auto():
+            return auto_pick(_KIND_CHOICE, kinds, pick=InputKind.T1.value)
         lines = [
             f"{input_path} holds T1 files below a sourcedata folder, e.g. {found[0]}:",
             "  t1: run Morphologist on every T1 file, sourcedata included",
@@ -199,7 +213,9 @@ def _no_subjects_folder_text(input_path: str, first_t1: str | None) -> str:
 
 
 def _ask_subjects_folder(error: AmbiguousSubjectsFolders) -> str:
-    """The subjects folder, among error.candidates, read at a terminal prompt."""
+    """The subjects folder, among error.candidates (sorted), read at a terminal prompt; the first one with --auto."""
+    if is_auto():
+        return auto_pick(_FOLDER_CHOICE, error.candidates)
     if not _is_terminal():
         raise SeveralSubjectsFolders(
             f"{error.path} holds several Morphologist subjects folders: {', '.join(error.candidates)}; "
@@ -218,6 +234,31 @@ def prompts_off() -> Iterator[None]:  # noqa: V103 - used by main.py
         yield
     finally:
         _PROMPTS_OFF.reset(token)
+
+
+@contextmanager
+def auto_choices() -> Iterator[None]:  # noqa: V103 - used by main.py
+    """While the block runs, is_auto() is True: each open choice takes a candidate without a prompt. Reset on exit."""
+    token = _AUTO.set(True)
+    try:
+        yield
+    finally:
+        _AUTO.reset(token)
+
+
+def is_auto() -> bool:  # noqa: V103 - used by the scan and graph choices of later AUTO Tasks
+    """Whether an auto_choices() block runs, read at call time."""
+    return _AUTO.get()
+
+
+def auto_pick(choice: str, candidates: Sequence[str], pick: str | None = None) -> str:  # noqa: V103
+    """The --auto pick of a choice: pick, or the first of candidates (sorted read order) when pick is None.
+
+    Logs one INFO record naming the choice (the words of its prompt question), the pick and the candidates.
+    """
+    chosen = candidates[0] if pick is None else pick
+    logger.info("%s picked by --auto: %s (candidates: %s)", choice, chosen, ", ".join(candidates))
+    return chosen
 
 
 def is_terminal() -> bool:  # noqa: V103 - used by scan_choice.py

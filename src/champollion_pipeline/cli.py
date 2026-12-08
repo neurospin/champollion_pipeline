@@ -70,6 +70,7 @@ from champollion_pipeline.env_file import EnvFileError, add_env_argument, apply_
 from champollion_pipeline.file_indexer.pipeline_checks import FileIndexStageIndexer
 from champollion_pipeline.input_kind_choice import (
     InputChoiceError,
+    auto_choices,
     check_input_kind_value,
     choose_input_kind,
     choose_subjects_folder,
@@ -123,6 +124,11 @@ _USAGE_ERROR_STATUS = 2
 # Stage 4's Mask version checks: their logger, and the text of each accepted-mismatch WARNING record.
 _STAGE4_CHECKS_LOGGER = "champollion_pipeline.models.version_options"
 _STAGE4_ACCEPTED_TEXT = "running anyway (--allow-version-mismatch)"
+# Help text of --auto.
+AUTO_HELP = (
+    "At each choice the run would otherwise ask at a prompt or stop on, take the first candidate in sorted read "
+    "order and log the pick; a choice an option, a --scan-choices line or the config file decides stays decided"
+)
 
 SCRIPT_NAME = "champollion_pipeline"
 SCRIPT_DESCRIPTION = "Champollion Pipeline Orchestrator"
@@ -678,6 +684,7 @@ class ChampollionPipeline(ScriptBuilder):
         )
         add_describe_option(self.parser)
         add_plan_option(self.parser)
+        self.parser.add_argument("--auto", action="store_true", help=AUTO_HELP)
         add_config_arguments(self.parser)
         add_path_arguments(self.parser)
         add_env_argument(self.parser)
@@ -741,7 +748,7 @@ class ChampollionPipeline(ScriptBuilder):
     def _exit_status(self) -> int:
         """The exit status of _run_pipeline, its expected refusals mapped to their exit statuses."""
         try:
-            with planning_stdout() if self.args.plan else nullcontext():
+            with planning_stdout() if self.args.plan else nullcontext(), _auto_mode(self.args):
                 return self._run_pipeline(self.args)
         except InputChoiceError as error:
             logger.error(str(error))
@@ -817,6 +824,11 @@ def _resolve_batch_config(
     accepted = _check_run_masks(config, run_masks)
     _apply_run_masks(config, run_masks, inferred=configless_input)
     return config, kind, accepted
+
+
+def _auto_mode(args: argparse.Namespace) -> AbstractContextManager[None]:
+    """auto_choices() with --auto, else a context that changes nothing."""
+    return auto_choices() if args.auto else nullcontext()
 
 
 def _print_plan(config: PipelineConfig, args: argparse.Namespace, is_map_dropped: bool) -> int:
