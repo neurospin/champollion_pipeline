@@ -74,12 +74,18 @@ from champollion_pipeline.utils.cortical_tiles_config import (
     compute_crop_targets,
     compute_missing_hemispheres,
     compute_versioned_crops_dir,
+    find_failing_crop_keys,
+    find_scans_lacking_crops,
+    list_crop_units,
+    list_target_hemispheres,
+    list_unskipped_passing_scans,
     merge_skip_lists,
     migrate_legacy_crops,
     plan_crop_passes,
     plan_unmapped_crop,
     read_marker_names,
     remove_marker,
+    remove_scan_crop_files,
     write_crop_config,
     write_marker_names,
 )
@@ -219,6 +225,8 @@ class RunCorticalTiles(ScriptBuilder):
         add_region_masks_option(self)
         self.parser.set_defaults(labelling_session_explicit=False)
         self._graphs_file: str | None = None  # the --graphs file of the crop command (graph discovery runs only)
+        self._lacking: dict[str, list[str]] = {}  # Mask version -> scans passing the input QC that lack its crops
+        self._input_rows: dict[str, int] = {}  # participant_id -> qc of the input QC rows of the run
 
     def parse_args(self, args: list[str] | None = None) -> argparse.Namespace:
         """Parse; exit 2 on --masks beside --region-masks, or on a hemisphere of the run the map gives no version."""
@@ -273,7 +281,30 @@ class RunCorticalTiles(ScriptBuilder):
         """Names of ``wanted`` to crop with ``version`` (check_version_crops in the run's derivatives folder)."""
         crops = CorticalTilesConfig(version, CorticalTilesConfigFactory.from_args(self.args).out_voxel_size)
         derivatives = join(output_abs, DERIVATIVES_FOLDER)
-        return check_version_crops(derivatives, crops, wanted, self.args.overwrite, logger)
+        lacking = self._lacking.get(version, ())  # set by _plan_crops
+        return check_version_crops(derivatives, crops, wanted, self.args.overwrite, logger, lacking=lacking)
+
+    def _find_lacking_scans(self, output_abs: str, version: str, names: list[str], skipped: set[str]) -> list[str]:
+        """Qc 1 scans outside ``skipped`` lacking a crop of ``names`` in ``version``'s folder; [] under --overwrite."""
+        scans = list_unskipped_passing_scans(self._input_rows, skipped, self.args.bids)
+        if self.args.overwrite or not scans:
+            return []
+        units = list_crop_units(names, self._list_run_regions(), self.args.region_mask_versions is not None)
+        crops_dir = self._compute_crops_dir(output_abs, version)
+        return find_scans_lacking_crops(crops_dir, units, self._list_input_types(), scans, self.args.bids)
+
+    def _compute_scope(self, version: str) -> list[tuple[str, str]] | None:
+        """Hemispheres of ``version``'s folder a removal or a drop reaches; None (all) without a map."""
+        if self.args.region_mask_versions is None:
+            return None
+        return list_target_hemispheres(self._compute_crop_targets().get(version, []), self._list_run_regions())
+
+    def _drop_failing_scans(self, output_abs: str) -> None:
+        """Drop the scans a qc 0 input QC row judges from every stack of each Mask version (exclude_empty_crops)."""
+        for version in () if self.args.overwrite else self._compute_crop_targets():
+            crops_dir, scope = self._compute_crops_dir(output_abs, version), self._compute_scope(version)
+            for region, side, keys in find_failing_crop_keys(crops_dir, self._input_rows, self.args.bids, scope):
+                exclude_empty_crops([join(crops_dir, region, CROP_MASK_FOLDER)], keys, [side])
 
     def _migrate_legacy_crops(self, output_abs: str, config_path: str) -> bool:
         """Move crops/<vox>/, written before the versioned path, under its masks version; False on a conflict."""
@@ -298,10 +329,16 @@ class RunCorticalTiles(ScriptBuilder):
     def _plan_crops(self, output_abs: str, config_path: str) -> dict[str, list[str]] | None:
         """Mask version -> region model names this run crops with it; None when the crop step is skipped."""
         targets = self._compute_crop_targets()
+        skipped = {entry.subject for entries in self._read_skip_lists(output_abs).values() for entry in entries}
+        self._lacking = {
+            version: self._find_lacking_scans(output_abs, version, names, skipped) for version, names in targets.items()
+        }
         if self.args.region_mask_versions is None:
             if not self._preflight_check(output_abs, config_path):
                 return None
             ((version, wanted),) = targets.items()
+            if self._lacking[version]:
+                return {version: wanted}
             prior = read_marker_names(self._compute_crops_dir(output_abs, version))
             return {version: compute_missing_hemispheres(wanted, prior, self.args.overwrite) or wanted}
         if not self._migrate_legacy_crops(output_abs, config_path):
@@ -337,6 +374,7 @@ class RunCorticalTiles(ScriptBuilder):
         rows = self._fetch_input_qc_rows(input_abs, sk_qc_abs, graphs)
         qc_path = join(output_abs, DERIVATIVES_FOLDER, INPUT_QC_FILENAME)
         write_qc_tsv(qc_path, rows)
+        self._input_rows = {str(row["participant_id"]): int(row["qc"]) for row in rows}
         for row in rows:
             if row["qc"] == 0:
                 log = logger.warning if row["reason"] == REASON_EXCLUDED_BY_SK_QC else logger.error
@@ -529,6 +567,9 @@ class RunCorticalTiles(ScriptBuilder):
         """Delete the marker of each version to crop, run the crop subprocess(es) (one without a map, one per crop
         pass with one, up to a status outside (0, 3)), then drop empty-crop subjects; return the crop status, merged
         skip lists and, per version cropped, the names its marker lists after a passed output QC."""
+        for version in (version for version, names in to_crop.items() if names and self._lacking.get(version)):
+            crops_dir, scope = self._compute_crops_dir(output_abs, version), self._compute_scope(version)
+            remove_scan_crop_files(crops_dir, self._lacking[version], self._input_rows, self.args.bids, scope)
         # Before the first crop subprocess: a run stopping in any pass leaves no marker listing a name it crops.
         priors = {v: remove_marker(self._compute_crops_dir(output_abs, v)) for v, names in to_crop.items() if names}
         script_dir = dirname(script_path)  # the script runs from its own directory
@@ -636,6 +677,7 @@ class RunCorticalTiles(ScriptBuilder):
         to_crop = self._plan_crops(output_abs, config_file_path)
         if to_crop is None:
             save_config_skel_qc(config_file_path, crop_qc.path)
+            self._drop_failing_scans(output_abs)
             status = self._apply_output_qc(output_abs, 0, self._read_skip_lists(output_abs))
             return compute_end_status(status, crop_qc.is_partial)
 
@@ -663,6 +705,7 @@ class RunCorticalTiles(ScriptBuilder):
 
         with self._open_graphs_file(graphs):
             result, skips, markers = self._run_crop_passes(script_path, crop_sk_qc, output_abs, to_crop)
+        self._drop_failing_scans(output_abs)
         if result not in (0, CROP_STATUS_PARTIAL):
             return result
 

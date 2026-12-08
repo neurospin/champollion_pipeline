@@ -618,6 +618,15 @@ class TestSkipReasons:
         assert run.crop_runs == []
         assert _Skip().reason() in self._reasons(run)
 
+    def test_rerun_never_recrops_a_scan_skipped_on_each_side(self, temp_dir):
+        """A scan the skip lists name on both sides, so absent from every subject CSV, is handled: no crop step.
+
+        User decision 2026-12-08, REQ-CTFAIL-BDRABCZUK-22D41D7F4AF1 (except a scan named in a skip list).
+        """
+        run = _run_stage(temp_dir, _COHORT, skips=(_Skip(), _Skip(side="R")), has_existing_crops=True)
+
+        assert run.crop_runs == []
+
     def test_skip_reason_replaces_the_missing_crop_reasons_of_the_side(self, temp_dir):
         run = _run_stage(temp_dir, _COHORT, skips=(_Skip(),))
 
