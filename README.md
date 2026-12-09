@@ -352,6 +352,23 @@ What the pinned `champollion_V1` does when `champollion-train` runs it:
 - **Model summary.** The `torchinfo` summary is printed without a forward pass, except for a single-region ConvNet, the only case where the summary runs one. A ResNet backbone, or a run over several regions, prints the layer table only.
 - **Evaluation messages.** `evaluate.py` reports its progress (for example `Model weights loaded`) through the champollion_V1 logger, not `print`; only the final `Saved embeddings to ...` line is still printed.
 
+### Comparing embeddings with CKA (`src/run_cka.py`)
+
+`src/run_cka.py` compares two sets of embeddings (`--path_a`, `--path_b`) with the champollion_V1 CKA module, in single-pair, flat-directory or nested-directory mode. By default it pairs subjects by exact ID in the `--subject_column` column. To compare two acquisitions of the same subjects (for example `aa0001_3TV0` against `aa0001_3TV1`), pair them by a subject key instead:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--id-regex` | none | Python regular expression with exactly one capture group. It is searched anywhere in each `--subject_column` value, and the subject key is the text of the group. |
+| `--id-regex-a` | none | Expression used in place of `--id-regex` for the `--path_a` embeddings. |
+| `--id-regex-b` | none | Expression used in place of `--id-regex` for the `--path_b` embeddings. |
+| `--min-common` | `10` | With a regex option only: a pair whose two files share fewer subject keys fails. |
+
+A side without an expression keeps its subject IDs as keys. Keys are read as text, so leading zeros are kept. For each pair, run_cka writes `pairing.tsv` (columns `key`, `id_a`, `id_b`, one row per shared key in ascending order) and two copies of the CSV files with each subject ID replaced by its key (`subject_keys_a.csv`, `subject_keys_b.csv`) in the pair's output directory, and the CKA module reads these copies.
+
+An invalid expression, or one without exactly one capture group, exits with status 2. A pair fails when a file is a `.pt` file, cannot be read as UTF-8 CSV text, lacks the `--subject_column` column, holds a subject ID the expression does not match, an empty ID or an empty key, holds two rows with the same key, shares fewer keys than `--min-common`, cannot have its copies written, or when the CKA module exits non-zero. In single-pair mode a failing pair exits with status 2. In directory mode, an ERROR names the region and both files, the other pairs still run, and the run exits with status 2 at the end. A region present on one side only gets a WARNING and does not change the exit status. Without a regex option, run_cka behaves as before.
+
+Known limit: the CKA module reads the copies with pandas, so keys that are equal as numbers (`01` and `1`) may be merged there.
+
 ## Testing
 
 ```bash
