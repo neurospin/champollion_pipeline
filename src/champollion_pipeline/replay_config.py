@@ -11,15 +11,15 @@ Inputs:
     Working directory of main.py: the anchor of relative path fields.
 
 Outputs:
-    <log_dir>/replay_<YYYYmmdd-HHMMSS>.yaml, else <outputs_path>/logs/replay_<YYYYmmdd-HHMMSS>.yaml: the replay
-    file, read back by main.py --config through ConfigLoader.load_from_yaml. When it cannot be written, one warning
-    names its path and the error and the run goes on.
+    <log_dir>/replay_<YYYYmmdd-HHMMSS>.yaml, else ./.log/replay_<YYYYmmdd-HHMMSS>.yaml in the working directory: the
+    replay file, read back by main.py --config through ConfigLoader.load_from_yaml. When it cannot be written, one
+    warning names its path and the error and the run goes on.
 
 ```mermaid
 flowchart LR
     main[main.py] -.calls.-> this[replay_config.py]
     cfg[(effective PipelineConfig)] --> this
-    this --> replay[(logs/replay_YYYYmmdd-HHMMSS.yaml)]
+    this --> replay[(log_dir or ./.log/replay_YYYYmmdd-HHMMSS.yaml)]
     replay --> rerun[main.py --config replay file]
 ```
 """
@@ -31,6 +31,7 @@ from datetime import datetime
 from pathlib import Path
 
 from champollion_pipeline.config import ConfigLoader, PipelineConfig
+from champollion_pipeline.derivatives_layout import RUN_LOG_DIRNAME
 
 logger = logging.getLogger(__name__)
 
@@ -68,8 +69,12 @@ _STAMP_FORMAT = "%Y%m%d-%H%M%S"
 
 
 def logs_folder(config: PipelineConfig) -> Path:
-    """The logs folder of the run: config.log_dir, else <outputs_path>/logs, made absolute against the working dir."""
-    return Path(os.path.abspath(config.log_dir or os.path.join(config.outputs_path, "logs")))
+    """The logs folder of the run: config.log_dir, else ./.log of the working dir, made absolute; creates nothing.
+
+    The single default of pipeline.log, the replay file, the scan choices file and the streaming logs: ./.log is also
+    the folder of main.py's own run log (./.log/champollion_pipeline_<stamp>.log).
+    """
+    return Path(os.path.abspath(config.log_dir or RUN_LOG_DIRNAME))
 
 
 def write_replay_config(config: PipelineConfig) -> str:  # noqa: V103 - used by main.py

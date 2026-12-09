@@ -43,6 +43,7 @@ from champollion_utils.process import active_profiling, start_profiling
 from champollion_utils.script_builder import ScriptBuilder
 from champollion_utils.update_check import check_for_updates
 
+from champollion_pipeline import replay_config
 from champollion_pipeline._stage_base import PARTIAL_STATUS, PipelineStage, StageIndexer
 from champollion_pipeline._stage_base import StageResult as StageResult
 from champollion_pipeline._stage_base import existing_dir as existing_dir
@@ -187,7 +188,7 @@ class PipelineOrchestrator:
 
         # File handler
         if self.config.log_to_file:
-            log_dir = Path(self.config.log_dir) if self.config.log_dir else Path(self.config.outputs_path) / "logs"
+            log_dir = replay_config.logs_folder(self.config)
             log_dir.mkdir(parents=True, exist_ok=True)
             file_handler = logging.FileHandler(log_dir / "pipeline.log")
             file_handler.setLevel(logging.DEBUG)
