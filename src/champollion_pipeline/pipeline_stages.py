@@ -99,6 +99,8 @@ class GenerateMorphologistGraphsStage(PipelineStage):
             args.append("--parallel")
         if self.config.dataset.overwrite:
             args.append("--overwrite")
+        # Processes of the stage 1 input NIfTI check; the stage 1 parser refuses a value below 1.
+        args.append(f"--njobs={self.config.dataset.njobs}")
         return args
 
     def create_script(self) -> ScriptBuilder:

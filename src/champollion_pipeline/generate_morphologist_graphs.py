@@ -3,6 +3,7 @@
 Script to generate graphs with morphologist from the user's raw data.
 """
 
+import argparse
 import contextlib
 import logging
 import os
@@ -10,6 +11,7 @@ import stat
 import threading
 import time
 from collections.abc import Collection, Iterator, Mapping, Sequence
+from concurrent.futures.process import BrokenProcessPool
 from datetime import datetime
 from os import getcwd
 from os.path import basename, join
@@ -27,7 +29,7 @@ from champollion_pipeline.file_indexer.scan_id import SCAN_KEY_PARTS
 from champollion_pipeline.process_setup import init_pipeline_process
 from champollion_pipeline.stage_progress import SubjectCounts, write_progress
 from champollion_pipeline.utils.input_kind import T1_SUFFIXES, find_t1_files, stage1_subjects_dir
-from champollion_pipeline.utils.nifti_check import check_nifti_input
+from champollion_pipeline.utils.nifti_check import check_nifti_inputs
 from champollion_pipeline.utils.qc_report import ACQUISITION_COLUMN, write_qc_tsv
 
 INPUT_QC_FILENAME = "input_qc.tsv"
@@ -51,6 +53,17 @@ def _participant_id(name: str) -> str:
         if name.endswith(suffix):
             return name[: -len(suffix)] or name
     return name
+
+
+def _parse_njobs(text: str) -> int:
+    """Value of --njobs: an integer of at least 1; anything else is an argparse error (exit status 2)."""
+    try:
+        value = int(text)
+    except ValueError:
+        value = 0
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"must be an integer of at least 1, got {text!r}")
+    return value
 
 
 def _is_ascii_alnum(text: str) -> bool:
@@ -268,6 +281,12 @@ class GenerateMorphologistGraphs(ScriptBuilder):
                 "Recompute the Morphologist graphs of input files whose two graphs already exist "
                 "(default: leave those files out of morphologist-cli).",
             )
+            .add_optional_argument(
+                "--njobs",
+                "Number of processes of the input NIfTI check (default: the CPU count; at most one per input file).",
+                default=None,
+                type_=_parse_njobs,
+            )
         )
         # The input_qc.tsv rows of the last input QC, read by the subject progress of run().
         self._input_qc_rows: list[dict[str, object]] = []
@@ -309,28 +328,43 @@ class GenerateMorphologistGraphs(ScriptBuilder):
                 index.setdefault((scan[0], _compute_entity_key(scan[1])), []).append(scan)
         return {scan for scans in index.values() if len(scans) > 1 for scan in scans}
 
-    def _compute_scan_reasons(self, files: list[tuple[str, str]], collides: bool) -> tuple[str, ...]:
-        """QC reasons of one scan from its (relative path, refusal) files; empty when it is kept."""
+    @staticmethod
+    def _compute_scan_refusal(files: list[tuple[str, str]], collides: bool) -> tuple[str, ...] | None:
+        """QC reasons of one scan from its (relative path, refusal) files without reading them; None when its one
+        file needs the header check."""
         if len(files) > 1 or collides:
             return (DUPLICATE_SUBJECT,)
-        name, refusal = files[0]
+        refusal = files[0][1]
         if refusal:
             return (refusal,)
-        return tuple(check_nifti_input(join(self.args.input, name)))
+        return None
 
     def _compute_input_qc(self, input_files: list[str]) -> tuple[list[dict[str, object]], set[str]]:
         """The input_qc.tsv rows of input_files (participant_id, qc an int, reason, acquisition under --bids) and the
-        kept relative paths. Writes nothing and logs nothing (check_nifti_input only reads)."""
+        kept relative paths. Writes nothing and logs nothing (check_nifti_inputs only reads).
+
+        The scans left for the header check are checked in one check_nifti_inputs call over --njobs processes; the
+        rows follow the sorted scans whatever order the checks finish in.
+        """
         groups: dict[tuple[str, str], list[tuple[str, str]]] = {}
         for name in input_files:
             key = self._input_key(basename(name))
             groups.setdefault((key.participant_id, key.acquisition), []).append((name, key.refusal))
         colliding = self._find_colliding_scans(groups) if self.args.bids else set()
 
+        scans = sorted(groups.items())
+        refusals = [self._compute_scan_refusal(files, scan in colliding) for scan, files in scans]
+        to_check = [
+            join(self.args.input, files[0][0])
+            for (_, files), refused in zip(scans, refusals, strict=True)
+            if refused is None
+        ]
+        checked = iter(check_nifti_inputs(to_check, self.args.njobs))
+
         rows: list[dict[str, object]] = []
         kept = set()
-        for scan, files in sorted(groups.items()):
-            reasons = self._compute_scan_reasons(files, scan in colliding)
+        for (scan, files), refused in zip(scans, refusals, strict=True):
+            reasons = tuple(next(checked)) if refused is None else refused
             row: dict[str, object] = {"participant_id": scan[0], "qc": 0 if reasons else 1, "reason": ";".join(reasons)}
             if self.args.bids:
                 row[ACQUISITION_COLUMN] = scan[1]
@@ -397,7 +431,13 @@ class GenerateMorphologistGraphs(ScriptBuilder):
             raise ValueError("generate_morphologist_graphs.py: Please input valid paths.")
 
         input_files = self._get_input_files()
-        kept = self._run_input_qc(input_files)
+        try:
+            kept = self._run_input_qc(input_files)
+        except BrokenProcessPool as error:
+            logger.error(
+                "stage 1 input NIfTI check failed: BrokenProcessPool, a check worker process ended abruptly (%s)", error
+            )
+            return 1
         left_out = self._find_left_out(kept)
         to_run = [name for name in kept if name not in left_out]
         progress = _SubjectProgress(
