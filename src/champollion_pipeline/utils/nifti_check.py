@@ -1,16 +1,22 @@
-"""Header-level QC of one raw NIfTI input file, standard library only.
+"""Header-level QC of raw NIfTI input files, one file or a batch over processes, standard library only.
 
 check_nifti_input reads the NIfTI-1 or NIfTI-2 header (plain or gzip, either
 byte order) and reports which checks fail: unreadable header, not a 3-D
 volume, invalid geometry, or truncated voxel data. No nibabel, numpy or soma
-import, so it runs in every pixi environment.
+import, so it runs in every pixi environment. check_nifti_inputs runs that check
+over a list of files in spawned worker processes and returns the results in
+input order.
 """
 
 import gzip
 import math
+import multiprocessing
 import os
+import signal
 import struct
 import zlib
+from collections.abc import Sequence
+from concurrent.futures import ProcessPoolExecutor
 from typing import BinaryIO
 
 UNREADABLE_HEADER = "unreadable_header"
@@ -22,6 +28,10 @@ _GZIP_MAGIC = b"\x1f\x8b"
 _HEADER_SIZE = 540
 _CHUNK_SIZE = 1 << 20
 _READ_ERRORS = (OSError, EOFError, zlib.error, struct.error)
+# Spawned, not forked, workers: the parent may hold logging locks or threads; a worker imports only this module.
+_SPAWN_CONTEXT = multiprocessing.get_context("spawn")
+# One file per pool task: a file costs about 187 ms, so the IPC is negligible and no large file queues behind another.
+_CHUNK_FILES = 1
 
 
 def _read_up_to(stream: BinaryIO, size: int) -> bytes:
@@ -123,3 +133,52 @@ def check_nifti_input(path: str | os.PathLike) -> tuple[str, ...]:
     except _READ_ERRORS:
         return (UNREADABLE_HEADER,)
     return _reasons(dim, pixdim, expected, available)
+
+
+def compute_input_check_workers(njobs: int | None, n_files: int) -> int:
+    """Number of processes of an input check of ``n_files`` files.
+
+    Args:
+        njobs: requested number of processes; None takes the CPU count (1 when it is unknown).
+        n_files: number of files to check.
+
+    Returns:
+        min(n_files, njobs). O(1).
+    """
+    requested = njobs if njobs is not None else (os.cpu_count() or 1)
+    return min(n_files, requested)
+
+
+def _ignore_sigint() -> None:
+    """Worker initializer: Ctrl-C reaches only the parent, which shuts the pool down."""
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+
+
+def _check_in_pool(paths: Sequence[str | os.PathLike], workers: int) -> list[tuple[str, ...]]:
+    """check_nifti_input of each path over ``workers`` spawned processes, in ``paths`` order.
+
+    The pool is shut down in ``finally``, cancelling the files not started yet, so an interrupt or a broken pool
+    propagates once the files in flight are done; nothing is returned then.
+    """
+    pool = ProcessPoolExecutor(max_workers=workers, mp_context=_SPAWN_CONTEXT, initializer=_ignore_sigint)
+    try:
+        return list(pool.map(check_nifti_input, paths, chunksize=_CHUNK_FILES))
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
+
+
+def check_nifti_inputs(paths: Sequence[str | os.PathLike], njobs: int | None = None) -> list[tuple[str, ...]]:
+    """Return check_nifti_input of each path, in ``paths`` order, over parallel processes.
+
+    Args:
+        paths: the files to check.
+        njobs: requested number of processes (None: the CPU count); see compute_input_check_workers.
+
+    Returns:
+        One reason tuple per path, in ``paths`` order. One worker (or none) checks in the calling process, without a
+        pool. A worker ended from outside raises concurrent.futures.process.BrokenProcessPool. O(len(paths)) checks.
+    """
+    workers = compute_input_check_workers(njobs, len(paths))
+    if workers <= 1:
+        return [check_nifti_input(path) for path in paths]
+    return _check_in_pool(paths, workers)
