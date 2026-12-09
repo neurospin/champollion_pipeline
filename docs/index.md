@@ -24,5 +24,6 @@ migration
 internals
 workflow
 api
+scaling_benchmark
 
 ```
