@@ -1,13 +1,17 @@
 """Model set fetch strategies (local path, Hugging Face, remote archive, interactive fallback) and their order."""
 
+import argparse
 import logging
 import os
 import sys
 import urllib.request
 import warnings
 from abc import ABC, abstractmethod
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from os.path import abspath, exists, join
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlparse
 
 try:
@@ -401,3 +405,33 @@ def fetch_model_set(
     fallback_strategy = InteractiveFallbackStrategy()
     fetched = fallback_strategy.fetch(resolved_path, extract_to, no_cache)
     return fetched, {"type": "local", "path": os.path.abspath(fetched)}
+
+
+def fetch_model_set_for_args(
+    models_path: str,
+    extract_to: str,
+    args: argparse.Namespace,
+    fetch: Callable[..., tuple[str, dict]] = fetch_model_set,
+) -> tuple[str, dict]:
+    """``fetch`` (fetch_model_set) with the --model-version, --no-cache and --auto values of the stage 4 ``args``."""
+    return fetch(
+        models_path,
+        extract_to,
+        getattr(args, "model_version", None),
+        getattr(args, "no_cache", False),
+        auto=getattr(args, "auto", False),
+    )
+
+
+@contextmanager
+def recording_fetch_failure(holder: Any) -> Iterator[None]:
+    """Set ``holder.models_fetch_failed``: True when the block raises an Exception (re-raised), else False.
+
+    KeyboardInterrupt and SystemExit are not Exceptions: they propagate and leave it False.
+    """
+    holder.models_fetch_failed = False
+    try:
+        yield
+    except Exception:
+        holder.models_fetch_failed = True
+        raise

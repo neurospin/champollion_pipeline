@@ -13,8 +13,8 @@ Requirements pinned here:
 * REQ-MODELSRC-BDRABCZUK-12EB03CDC1DD (stakeholder) - a run without a model source option obtains its model set.
 * REQ-MODELSRC-BDRABCZUK-74BDF84B5789 (system) - GenerateEmbeddingsStage passes the cascade's source.
 * REQ-MODELSRC-BDRABCZUK-867178EFF7A0 (system) - validate() accepts a missing default models folder.
-* REQ-MODELSRC-BDRABCZUK-2F35B98A4C14 (system) - a failed Hugging Face fallback logs one ERROR naming --models-path
-  and the models cache folder.
+* REQ-MODELSRC-BDRABCZUK-2F35B98A4C14 (system) - superseded by REQ-MODELSRC-BDRABCZUK-164640EADD09 (the ERROR fires
+  only when the fetch failed), tested in tests/test_pipeline_stages_models_fetch_error.py.
 * REQ-MODELSRC-BDRABCZUK-10AE61B5046B (system) - the replay file of such a run keeps models_path empty.
 * REQ-MODELSRC-BDRABCZUK-9B3315506639 (system) - docs/usage.md Model sources lists the cascade order.
 * REQ-HFVALID-BDRABCZUK-F8B6064B543E (system, narrowed) - a missing explicit models_path fails validate().
@@ -43,11 +43,10 @@ from champollion_pipeline.config import PipelineConfig
 from champollion_pipeline.pipeline_stages import GenerateEmbeddingsStage
 from champollion_pipeline.replay_config import write_replay_config
 from champollion_pipeline.streaming import runner as streaming_runner
+from tests.models_source_helpers import cli_config as _cli_config
 from tests.test_models_source_resolver import (
     HF_REPO,
-    MASKS,
     make_cache_entry,
-    make_checkout,
     make_default_models,
     refuse_hub,
 )
@@ -64,21 +63,6 @@ def _no_network(monkeypatch):
     refuse_hub(monkeypatch)
 
 
-def _cli_config(tmp_path: Path, *argv: str) -> PipelineConfig:
-    """The PipelineConfig main.py builds for argv, its checkout moved to tmp_path/checkout, its cache under tmp_path."""
-    args = cli.ChampollionPipeline().parse_args(list(argv))
-    config = cli._load_config(args)
-    cli._apply_cli_overrides(config, args, from_default=not args.config)
-    config.root_path = str(make_checkout(tmp_path))  # noqa: V101
-    config.outputs_path = str(tmp_path / "outputs")  # noqa: V101
-    dataset = config.dataset
-    dataset.datasets_root = str(tmp_path / "data" / "DS")  # noqa: V101
-    dataset.models_cache = str(tmp_path / "models_cache")  # noqa: V101
-    dataset.masks_version = MASKS  # noqa: V101
-    dataset.hf_enabled = False  # noqa: V101
-    return config
-
-
 def _stage(config: PipelineConfig) -> GenerateEmbeddingsStage:
     return GenerateEmbeddingsStage("generate_embeddings", config, logging.getLogger(STAGE_LOGGER))
 
@@ -86,13 +70,6 @@ def _stage(config: PipelineConfig) -> GenerateEmbeddingsStage:
 def _models_source(config: PipelineConfig) -> str:
     """The models source GenerateEmbeddingsStage passes generate_embeddings: its first argument."""
     return _stage(config).build_args()[0]
-
-
-class _FailedScript:
-    """A stage 4 script whose run exits with status 1, as generate_embeddings does when no model set is reachable."""
-
-    def run(self) -> int:
-        return 1
 
 
 class TestNominalRun:
@@ -159,23 +136,6 @@ class TestStageValidate:
 
         assert _stage(config).validate() is False, "validate() accepted a missing explicit --models-path"
         assert _models_source(config) == str(typo), "a missing explicit --models-path was replaced by a fallback"
-
-
-class TestOfflineMessage:
-    """REQ-MODELSRC-BDRABCZUK-2F35B98A4C14."""
-
-    def test_failed_fallback_error_names_option_and_cache(self, tmp_path, pipeline_caplog):
-        config = _cli_config(tmp_path)
-        stage = _stage(config)
-        assert stage.build_args()[0] == HF_REPO, "precondition: the Hugging Face fallback is the models source"
-
-        status = stage.run_script(_FailedScript())
-
-        assert status != 0
-        cache = config.dataset.models_cache
-        errors = [r.getMessage() for r in pipeline_caplog.records if r.levelno >= logging.ERROR]
-        naming = [m for m in errors if "--models-path" in m and cache in m]
-        assert len(naming) == 1, f"expected one ERROR naming --models-path and {cache}; ERROR records: {errors!r}"
 
 
 class _TokenProbe:
