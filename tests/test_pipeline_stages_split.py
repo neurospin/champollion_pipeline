@@ -15,11 +15,15 @@ REQ-CLISPLIT-BDRABCZUK-7ED02864B6B7 (build_args equals the 5911c7a class's when 
   models_path is non-empty; supersedes A6FA35DCCAA2, narrowed by TASK-MODELSRC-BDRABCZUK-EFFEE1006BFE; the
   generate_snapshots argv is compared without the stage 2 selection arguments of REQ-SCANKEY-BDRABCZUK-8FB3B826B148,
   TASK-SCANKEY-BDRABCZUK-76F87A66BBC2; the stage 1 and 2 argv without the --overwrite of REQ-OVERWRITE-BDRABCZUK-
-  C7407129E8AA and -CC323610F4A5, TASK-OVERWRITE-BDRABCZUK-483718D21D07),
+  C7407129E8AA and -CC323610F4A5, TASK-OVERWRITE-BDRABCZUK-483718D21D07; superseded by
+  REQ-CLISPLIT-BDRABCZUK-B3A14E3B263D: the stage 1 argv gains a last --njobs=<dataset.njobs>,
+  TASK-NTUI-BDRABCZUK-716A6391875C),
 REQ-CLISPLIT-BDRABCZUK-795D691CF5B9 (output_dir equals the 5911c7a class's for every stage class other than
   GenerateMorphologistGraphsStage; supersedes AFFE25E4DDE2, user decision 2026-12-03),
 REQ-RUNSTATUS-BDRABCZUK-3874CB78D44D (stage 1 output folder is <datasets_root>/derivatives/morphologist-6.0;
-  moved here from tests/test_morphologist_subject_progress.py, TASK-GUI-BDRABCZUK-1B4ABEEE0014).
+  moved here from tests/test_morphologist_subject_progress.py, TASK-GUI-BDRABCZUK-1B4ABEEE0014),
+REQ-NTUI-BDRABCZUK-2E28B5218487 (stage 1 build_args includes --njobs=<dataset.njobs>; moved here from
+  tests/test_generate_morphologist_graphs_input_qc_parallel.py, TASK-NTUI-BDRABCZUK-716A6391875C).
 """
 
 import copy
@@ -39,6 +43,7 @@ from hypothesis import strategies as st
 
 from champollion_pipeline._stage_base import PipelineStage
 from champollion_pipeline.config import DatasetConfig, PipelineConfig
+from champollion_pipeline.generate_morphologist_graphs import GenerateMorphologistGraphs
 from champollion_pipeline.pipeline_stages import GenerateMorphologistGraphsStage
 from tests.test_lazy_import_checkpoint_epoch import _toolchain_modules_added_by_import
 
@@ -53,7 +58,8 @@ REFERENCE_COMMIT = "5911c7a"
 REFERENCE_PATH = "src/champollion_pipeline/cli.py"
 REFERENCE_MODULE = "_cli_reference_5911c7a"
 STAGE_COUNT = 6
-LOGGER = logging.getLogger("test_pipeline_stages_split")
+LOGGER_NAME = "test_pipeline_stages_split"
+LOGGER = logging.getLogger(LOGGER_NAME)
 
 # Path values chosen so find_dataset_folder sometimes finds the dataset name ("DS") and sometimes does not.
 _PATHS = st.sampled_from(
@@ -174,6 +180,10 @@ _SNAPSHOTS_SELECTION_PREFIXES = ("--graph_label=", "--session=", "--run=", "--an
 _OVERWRITE_ADDED_STAGES = ("generate_morphologist_graphs", "run_cortical_tiles")
 _OVERWRITE = "--overwrite"
 
+# The stage that passes --njobs=<dataset.njobs> last since TASK-NTUI-BDRABCZUK-716A6391875C
+# (REQ-NTUI-BDRABCZUK-2E28B5218487), which 5911c7a lacks.
+_NJOBS_ADDED_STAGE = "generate_morphologist_graphs"
+
 
 def _without_later_args(name, outcome):
     """The argv without the arguments added after 5911c7a; any other outcome unchanged.
@@ -193,9 +203,25 @@ def _without_later_args(name, outcome):
     return outcome
 
 
-def _unchanged(name, outcome):
-    """The outcome as returned: no normalisation."""
-    return outcome
+def _unchanged(name, moved, reference, config):
+    """The (moved, reference) outcomes as returned: no normalisation."""
+    return moved, reference
+
+
+def _with_stage1_njobs(name, outcome, config):
+    """The reference outcome, with a last --njobs=<dataset.njobs> in the stage 1 argv.
+
+    Stage 1 passes --njobs since TASK-NTUI-BDRABCZUK-716A6391875C (REQ-NTUI-BDRABCZUK-2E28B5218487), which 5911c7a
+    lacks; any other outcome unchanged.
+    """
+    if name != _NJOBS_ADDED_STAGE or outcome[0] != "returned":
+        return outcome
+    return ("returned", [*outcome[1], f"--njobs={config.dataset.njobs}"])
+
+
+def _build_args_compared(name, moved, reference, config):
+    """The moved argv without the arguments added after 5911c7a, and the reference argv with stage 1's --njobs."""
+    return _without_later_args(name, moved), _with_stage1_njobs(name, reference, config)
 
 
 def _assert_same_as_reference(reference, method, configs=None, skip_classes=(), normalise=_unchanged):
@@ -206,8 +232,10 @@ def _assert_same_as_reference(reference, method, configs=None, skip_classes=(), 
     @given(config=configs if configs is not None else pipeline_configs())
     def check(config):
         for name, reference_cls, moved_cls in pairs:
-            expected = _outcome(reference_cls, name, config, method)
-            assert normalise(name, _outcome(moved_cls, name, config, method)) == expected, (name, method)
+            moved, expected = normalise(
+                name, _outcome(moved_cls, name, config, method), _outcome(reference_cls, name, config, method), config
+            )
+            assert moved == expected, (name, method)
 
     check()
 
@@ -243,18 +271,20 @@ def test_pipeline_stages_import_adds_no_toolchain_module():
 
 
 def test_stage_build_args_equal_reference(reference_cli):
-    """REQ-CLISPLIT-BDRABCZUK-7ED02864B6B7: each moved stage class builds the argv of its 5911c7a class.
+    """REQ-CLISPLIT-BDRABCZUK-B3A14E3B263D: each moved stage class builds the argv of its 5911c7a class.
 
     Only configs whose models source is explicit (hf_enabled true or models_path non-empty) are compared
     (REQ-MODELSRC-BDRABCZUK-74BDF84B5789). The generate_snapshots argv is compared without --bids and the stage 2
     graph selection arguments that REQ-SCANKEY-BDRABCZUK-8FB3B826B148 adds, the stage 1 and 2 argv without the
-    --overwrite that REQ-OVERWRITE-BDRABCZUK-C7407129E8AA and -CC323610F4A5 add; every other stage's argv in full.
+    --overwrite that REQ-OVERWRITE-BDRABCZUK-C7407129E8AA and -CC323610F4A5 add; the stage 1 argv against the
+    reference list plus a last --njobs=<dataset.njobs> (REQ-NTUI-BDRABCZUK-2E28B5218487); every other stage's argv
+    in full.
     """
     _assert_same_as_reference(
         reference_cli,
         "build_args",
         pipeline_configs().filter(_explicit_models_source),
-        normalise=_without_later_args,
+        normalise=_build_args_compared,
     )
 
 
@@ -273,3 +303,25 @@ def test_stage1_output_folder_is_morphologist_subjects_folder(tmp_path):
     stage = GenerateMorphologistGraphsStage("generate_morphologist_graphs", config, None)
 
     assert stage.output_dir() == str(root / "derivatives" / "morphologist-6.0")
+
+
+@pytest.mark.unit
+def test_pipeline_forwards_njobs_to_stage1(tmp_path):
+    """REQ-NTUI-BDRABCZUK-2E28B5218487: dataset.njobs 7 gives --njobs=7, which the stage 1 parser reads as 7."""
+    config = PipelineConfig(
+        root_path=str(tmp_path),
+        data_path=str(tmp_path / "data"),
+        models_path=str(tmp_path / "models"),
+        outputs_path=str(tmp_path / "outputs"),
+    )
+    config.dataset.input_path = str(tmp_path / "raw")  # noqa: V101
+    config.dataset.datasets_root = str(tmp_path / "data" / "DS")  # noqa: V101
+    config.dataset.njobs = 7  # noqa: V101
+    stage = GenerateMorphologistGraphsStage("generate_morphologist_graphs", config, logging.getLogger(LOGGER_NAME))
+
+    args = stage.build_args()
+
+    assert "--njobs=7" in args
+    script = GenerateMorphologistGraphs()
+    script.parse_args(args)
+    assert script.args.njobs == 7
