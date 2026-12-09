@@ -55,6 +55,13 @@ from champollion_pipeline.models.embeddings_qc import (
     remove_subject_rows,
     write_model_widths,
 )
+from champollion_pipeline.models.embeddings_reuse import (
+    INPUT_QC_FILENAME,
+    log_dropped_rows,
+    plan_existing_file,
+    read_run_ids,
+    write_reused_rows,
+)
 from champollion_pipeline.models.fetch import HuggingFaceStrategy as HuggingFaceStrategy
 from champollion_pipeline.models.fetch import InteractiveFallbackStrategy as InteractiveFallbackStrategy
 from champollion_pipeline.models.fetch import LocalPathStrategy as LocalPathStrategy
@@ -86,7 +93,6 @@ from champollion_pipeline.utils.qc_report import log_qc_exclusions, read_qc_tsv,
 from champollion_pipeline.utils.region_masks import refuse_masks_with_region_masks
 
 PROVENANCE_FILE_NAME = "provenance.json"
-INPUT_QC_FILENAME = "input_qc.tsv"
 FAILED_STATUS = 1
 _PROFILING_DEPRECATION = "--profiling is deprecated, removed in 2.0: use --profile DIR (or main.py --profile DIR)"
 
@@ -389,6 +395,7 @@ class GenerateEmbeddings(ScriptBuilder):
         counts = {"total": n_models, "done": 0, "failed": 0, "skipped": 0}
         os.makedirs(output_base, exist_ok=True)
         write_progress(output_base, **counts)
+        run_ids = read_run_ids(join(output_base, INPUT_QC_FILENAME))
 
         failed_models: list[str] = []
         first_failure = 0
@@ -404,16 +411,21 @@ class GenerateEmbeddings(ScriptBuilder):
             subjects_path = join(mask_dir, f"{side}skeleton_subject.csv")
             saving_path = join(folders[model_path], EMBEDDINGS_FILENAME)
 
+            reused, n_dropped = {}, 0
             if exists(saving_path) and not getattr(self.args, "overwrite", False):
-                logger.trace(f"[SKIP] {label} — already exists (--overwrite to recompute)")
-                counts = save_raised_fold_count(output_base, counts, "skipped")
-                continue
+                evaluate, reused, n_dropped = plan_existing_file(
+                    logger, label, saving_path, subjects_path, self._excluded_subjects, run_ids
+                )
+                if not evaluate:
+                    counts = save_raised_fold_count(output_base, counts, "skipped")
+                    continue
 
             with evaluation_model_dir(model_path, epoch) as eval_model_path:
                 os.makedirs(os.path.dirname(saving_path), exist_ok=True)
                 # A recompute must never leave the previous run's output behind.
                 if exists(saving_path):
                     os.remove(saving_path)
+                    log_dropped_rows(logger, saving_path, n_dropped)
 
                 cmd = [
                     sys.executable,
@@ -441,6 +453,8 @@ class GenerateEmbeddings(ScriptBuilder):
                 first_failure = first_failure or code
                 if exists(saving_path):
                     os.remove(saving_path)
+            elif reused:
+                write_reused_rows(saving_path, reused)
             counts = save_raised_fold_count(output_base, counts, "done" if code == 0 else "failed")
 
         if failed_models:
