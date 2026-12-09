@@ -18,6 +18,7 @@ the argument parser and the config can import the other modules cheaply.
 | `defaults.py` | Model set defaults that need no torch; re-exports the default checkpoint epoch for the config. |
 | `embeddings_options.py` | The option declarations of the stage 4 parser, without torch: the `--checkpoint-epoch` action and `add_embeddings_arguments`, which declares every embeddings stage option in order. |
 | `embeddings_qc.py` | QC of stages 4 and 5: crop rows of a run's region models, embedding widths, and the rows of each embeddings CSV file. |
+| `embeddings_reuse.py` | Stage 4 without `--overwrite`: whether an existing `full_embeddings.csv` is kept or computed again, the rows of subjects absent from `input_qc.tsv` that leave it, and the previous rows of kept subjects put back after a recompute. |
 | `epoch_spec.py` | Parses the `--checkpoint-epoch` values and gives each model id its epoch; pure functions, no I/O. |
 | `fetch.py` | The model set fetch strategies (local path, Hugging Face, remote archive, interactive fallback) and the order they are tried in. |
 | `fold_progress.py` | The fold counts of stage 4: raises the done, failed or skipped count of a run's `progress.json` by one. |

@@ -226,9 +226,12 @@ class TestRegions:
         assert run.reasons()[_SUBJECT] == _only("missing_row", region)
 
     def test_reused_file_is_checked(self, tmp_path):
-        run = _finish(tmp_path, _Stage(reused={_REGION: _table(_line(_OTHER_SUBJECT))}))
+        # A file holding a row of each kept subject is reused, not recomputed (a file lacking one is redone); the
+        # evaluate.py stub would write a valid table, so a reason here comes from the reused file alone.
+        reused = _table(_line(_SUBJECT, (_NUMBER, "abc", _NUMBER)), _line(_OTHER_SUBJECT))
+        run = _finish(tmp_path, _Stage(reused={_REGION: reused}))
 
-        assert run.reasons()[_SUBJECT] == _only("missing_row")
+        assert run.reasons()[_SUBJECT] == _only("non_numeric")
 
     def test_regions_option_leaves_the_other_regions_out(self, tmp_path):
         run = _finish(tmp_path, _Stage(tables={_OTHER_REGION: None}, extra_args=("--regions", _REGION)))
