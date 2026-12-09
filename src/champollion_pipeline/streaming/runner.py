@@ -29,6 +29,7 @@ import champollion_utils.logger  # noqa: F401 - installs Logger.trace/output
 from champollion_pipeline.config import DatasetConfig
 from champollion_pipeline.derivatives_layout import compute_models_cache_dir
 from champollion_pipeline.file_indexer import ScanId, SubjectEligibilityChecker
+from champollion_pipeline.input_kind_choice import is_auto
 from champollion_pipeline.models.cache import ensure_models_cache_dir
 from champollion_pipeline.models.embeddings_qc import remove_subject_rows
 from champollion_pipeline.models.fetch import fetch_model_set
@@ -117,7 +118,11 @@ def _list_scans(settings: StreamingSettings, dataset: DatasetConfig) -> list[Sca
 
 
 def _fetch_models(settings: StreamingSettings, dataset: DatasetConfig, models_path: str) -> str | None:
-    """Local path of the model set (dry run: the source unchanged), or None when the fetch fails."""
+    """Local path of the model set (dry run: the source unchanged), or None when the fetch fails.
+
+    With --auto (is_auto, read in the main process before any pool), a models source that is not found is answered by
+    a download of the Hugging Face fallback repository, without the local copy prompt.
+    """
     if settings.dry_run:
         logger.trace("dry run: models not fetched (%s)", models_path)
         return models_path
@@ -128,7 +133,7 @@ def _fetch_models(settings: StreamingSettings, dataset: DatasetConfig, models_pa
             else compute_models_cache_dir(dataset.datasets_root)
         )
         extract_to = ensure_models_cache_dir(cache)
-        fetched, _ = fetch_model_set(models_path, extract_to, None, False)
+        fetched, _ = fetch_model_set(models_path, extract_to, None, False, auto=is_auto())
     except Exception as error:
         logger.exception("model fetch failed for %s: %s", models_path, error)
         return None

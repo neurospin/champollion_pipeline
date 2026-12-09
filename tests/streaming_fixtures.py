@@ -186,8 +186,10 @@ def _hold_step(step: str) -> None:
     hold(step)
 
 
-def held_fetch_model_set(source: str, extract_to: str, *_rest) -> tuple[str, dict]:  # noqa: V103 - set in the runner by the test_streaming_cancel driver
-    """Stand-in of fetch_model_set: blocks when the plan holds ``fetch``; returns (source, {})."""
+def held_fetch_model_set(source: str, extract_to: str, *_rest, **_kwargs) -> tuple[str, dict]:  # noqa: V103 - set in the runner by the test_streaming_cancel driver
+    """Stand-in of fetch_model_set: blocks when the plan holds ``fetch``; returns (source, {}).
+
+    Accepts the real signature's keywords (``auto``) and ignores them."""
     _hold_step("fetch")
     return source, {}
 
