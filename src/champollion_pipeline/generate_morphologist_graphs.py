@@ -43,6 +43,11 @@ T1W_ENDING = "_T1w"  # input_kind's _BIDS_T1_ENDING is private
 PROGRESS_SCAN_SECONDS = 5
 GRAPH_SUBFOLDERS = ("default_analysis", "folds", "3.1")  # below t1mri/<acquisition>
 GRAPH_SIDES = ("L", "R")
+_TRAILER_INPUT_CHECK_HELP = (
+    "Judge each gzip-compressed input by its gzip size trailer (ISIZE) instead of decompressing it, with the full "
+    "check whenever the trailer differs from the expected size; blind spot: a file whose deflate stream is damaged "
+    "before an intact size trailer gets qc 1 under this option (the default full check flags it truncated)."
+)
 
 logger = logging.getLogger(__name__)
 
@@ -287,6 +292,7 @@ class GenerateMorphologistGraphs(ScriptBuilder):
                 default=None,
                 type_=_parse_njobs,
             )
+            .add_flag("--trailer-input-check", _TRAILER_INPUT_CHECK_HELP)
         )
         # The input_qc.tsv rows of the last input QC, read by the subject progress of run().
         self._input_qc_rows: list[dict[str, object]] = []
@@ -359,7 +365,7 @@ class GenerateMorphologistGraphs(ScriptBuilder):
             for (_, files), refused in zip(scans, refusals, strict=True)
             if refused is None
         ]
-        checked = iter(check_nifti_inputs(to_check, self.args.njobs))
+        checked = iter(check_nifti_inputs(to_check, self.args.njobs, by_trailer=self.args.trailer_input_check))
 
         rows: list[dict[str, object]] = []
         kept = set()

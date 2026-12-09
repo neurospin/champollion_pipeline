@@ -96,7 +96,7 @@ class _FakeCheck:
         self.njobs: list[int | None] = []
         self.names: list[str] = []
 
-    def __call__(self, paths, njobs=None):
+    def __call__(self, paths, njobs=None, by_trailer=False):
         self.njobs.append(njobs)
         names = [basename(str(path)) for path in paths]
         self.names += names

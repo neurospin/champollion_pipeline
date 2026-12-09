@@ -116,7 +116,7 @@ stays the default for that reason.
 ### Follow-up Tasks
 
 - `TASK-NTUI-BDRABCZUK-716A6391875C`: a parallel full check, with `--njobs` on stage 1 (in progress).
-- `TASK-NTUI-BDRABCZUK-D4B212B06AC1`: an opt-in `--fast-input-check` that uses the trailer fast path (blocked by
+- `TASK-NTUI-BDRABCZUK-D4B212B06AC1`: an opt-in `--trailer-input-check` that uses the trailer fast path (blocked by
   `TASK-NTUI-BDRABCZUK-716A6391875C`).
 
 ### Benchmark script

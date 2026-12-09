@@ -160,6 +160,11 @@ _ACQUISITION_DEFAULT_HELP = (
     "several acquisition folders takes the first given name that it holds as an acquisition folder kept by the session "
     "filter; a scan choices file line wins; a name no subject folder holds is skipped; default empty: no default"
 )
+_TRAILER_INPUT_CHECK_HELP = (
+    "Judge each gzip-compressed input by its gzip size trailer (ISIZE) instead of decompressing it, with the full "
+    "check whenever the trailer differs from the expected size; blind spot: a file whose deflate stream is damaged "
+    "before an intact size trailer gets qc 1 under this option (the default full check flags it truncated)."
+)
 
 # Options of single fields; they win over those of their kind. The levels are attributes of the logging module,
 # which main.py reads: the champollion_utils level names are not, so they stay out.
@@ -194,6 +199,7 @@ _FIELD_OPTIONS = {
     "graph_label": {"action": "extend", "metavar": "LABEL", "help": _GRAPH_LABEL_HELP},
     # extend: each repeat of the flag adds its names in command-line order; default None stays "not given"
     "acquisition_default": {"action": "extend", "metavar": "NAME", "help": _ACQUISITION_DEFAULT_HELP},
+    "trailer_input_check": {"help": _TRAILER_INPUT_CHECK_HELP},
 }
 
 

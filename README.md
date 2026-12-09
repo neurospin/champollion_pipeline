@@ -50,6 +50,7 @@ repository's root; OUTPUT is the dataset root (the second positional argument, o
 | `--worker-timeout` | `SECONDS` | `7200` | Streaming mode: time limit of one scan's run; a longer run ends FAILED |
 | `--stop-on-error`, `--no-stop-on-error` | - | on | Stop the run at the first failed stage |
 | `--parallel`, `--no-parallel` | - | off | Stage 1: schedule Morphologist through soma-workflow |
+| `--trailer-input-check`, `--no-trailer-input-check` | - | off | Stage 1: judge each gzip-compressed input by its gzip size trailer instead of decompressing it; blind spot: a file damaged before an intact size trailer gets qc 1 |
 | `--verbose`, `--no-verbose` | - | off | Verbose output; sets the log level to DEBUG unless `--log-level` is given |
 | `--log-level` | `{DEBUG,INFO,WARNING,ERROR,CRITICAL}` | `INFO` | Log level of the pipeline logger |
 | `--log-dir` | `LOG_DIR` | `./.log` | Folder of the pipeline log file `pipeline.log` |
