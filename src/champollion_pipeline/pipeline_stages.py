@@ -10,6 +10,7 @@ import importlib
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 
 from champollion_utils.script_builder import ScriptBuilder
@@ -289,6 +290,7 @@ class GenerateEmbeddingsStage(PipelineStage):
     success_message = "Embeddings generated"
     failure_message = "Embedding generation failed"
     _models_source: str | None = None
+    _output_qc_exclusions: tuple[int, str] | None = None
 
     def validate(self) -> bool:
         """Validate that the model source is usable."""
@@ -355,15 +357,34 @@ class GenerateEmbeddingsStage(PipelineStage):
     def run_script(self, script: ScriptBuilder) -> int:
         dataset = self.config.dataset
         hf_token = dataset.hf_token if dataset.hf_enabled else None
-        with _scoped_env("HF_TOKEN", hf_token):
-            status = script.run()
-        if status != 0 and self._used_hf_fallback():
-            self.logger.error(
-                f"Stage 4 could not obtain the model set from Hugging Face {HF_FALLBACK_REPO_ID} (no "
-                f"{os.path.join(self.config.root_path, 'models')}, no entry in the models cache "
-                f"{_compute_models_cache(dataset)}); pass --models-path <folder> to use a local model set"
-            )
+        self._output_qc_exclusions = None
+        try:
+            with _scoped_env("HF_TOKEN", hf_token):
+                status = script.run()
+        finally:
+            self._log_models_fetch_error(script)
+        exclusions = getattr(script, "output_qc_exclusions", None)
+        self._output_qc_exclusions = exclusions if isinstance(exclusions, tuple) else None
         return status
+
+    def _log_models_fetch_error(self, script: ScriptBuilder) -> None:
+        """Log the --models-path ERROR when the script could not fetch the Hugging Face fallback model set."""
+        if getattr(script, "models_fetch_failed", False) is not True or not self._used_hf_fallback():
+            return
+        self.logger.error(
+            f"Stage 4 could not obtain the model set from Hugging Face {HF_FALLBACK_REPO_ID} (no "
+            f"{os.path.join(self.config.root_path, 'models')}, no entry in the models cache "
+            f"{_compute_models_cache(self.config.dataset)}); pass --models-path <folder> to use a local model set"
+        )
+
+    def stage_result(self, return_code: int) -> StageResult:
+        """The base StageResult; a PARTIAL one names the output QC exclusion count and output_qc.tsv path."""
+        result = super().stage_result(return_code)
+        exclusions = self._output_qc_exclusions
+        if not result.partial or exclusions is None or exclusions[0] < 1:
+            return result
+        count, qc_path = exclusions
+        return replace(result, message=f"{result.message}: output QC excluded {count} subject(s), see {qc_path}")
 
     def _used_hf_fallback(self) -> bool:
         """True when build_args took the Hugging Face repository as the last step of the models source cascade."""

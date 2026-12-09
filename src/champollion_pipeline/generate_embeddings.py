@@ -67,7 +67,7 @@ from champollion_pipeline.models.fetch import InteractiveFallbackStrategy as Int
 from champollion_pipeline.models.fetch import LocalPathStrategy as LocalPathStrategy
 from champollion_pipeline.models.fetch import ModelFetchStrategy as ModelFetchStrategy
 from champollion_pipeline.models.fetch import RemoteArchiveStrategy as RemoteArchiveStrategy
-from champollion_pipeline.models.fetch import fetch_model_set
+from champollion_pipeline.models.fetch import fetch_model_set, fetch_model_set_for_args, recording_fetch_failure
 from champollion_pipeline.models.fold_progress import save_raised_fold_count
 from champollion_pipeline.models.model_run import ModelRun, ModelRunRefused, resolve_model_run
 from champollion_pipeline.models.region_crops import (
@@ -111,6 +111,8 @@ class GenerateEmbeddings(ScriptBuilder):
         self._models_source: dict | None = None
         self._excluded_subjects: frozenset[str] = frozenset()
         self._run: ModelRun | None = None
+        self.models_fetch_failed: bool = False
+        self.output_qc_exclusions: tuple[int, str] | None = None
 
     def _make_regions_tmpdir(self, models_path: str) -> str:
         """Return a temp dir containing symlinks to only the requested region subdirs."""
@@ -173,15 +175,10 @@ class GenerateEmbeddings(ScriptBuilder):
 
     def fetch_models(self, models_path):
         """Fetch the model set with fetch_model_set (models/fetch.py) and keep its models source for provenance."""
-        extract_to = ensure_models_cache_dir(self._compute_extract_dir())
         self._models_source = None
-        fetched, self._models_source = fetch_model_set(
-            models_path,
-            extract_to,
-            getattr(self.args, "model_version", None),
-            getattr(self.args, "no_cache", False),
-            auto=getattr(self.args, "auto", False),
-        )
+        with recording_fetch_failure(self):  # models_fetch_failed: True only when an Exception is raised here
+            extract_to = ensure_models_cache_dir(self._compute_extract_dir())
+            fetched, self._models_source = fetch_model_set_for_args(models_path, extract_to, self.args, fetch_model_set)
         return fetched
 
     def _build_provenance(self, fetched_models_path: str) -> dict:
@@ -272,6 +269,7 @@ class GenerateEmbeddings(ScriptBuilder):
     def _run_pipeline(self, local_dir):
         """Run embeddings generation using champollion/evaluate.py per region."""
         original_models_path = self.args.models_path
+        self.output_qc_exclusions = None
         self.args.models_path = self.fetch_models(original_models_path)
         provenance = self._build_provenance(self.args.models_path)
 
@@ -360,7 +358,8 @@ class GenerateEmbeddings(ScriptBuilder):
             for entry in models
         ]
         rows = fetch_named_files_qc_rows(files, read_qc_tsv(join(output_base, INPUT_QC_FILENAME)))
-        return self._report_qc_rows(rows, join(output_base, OUTPUT_QC_FILENAME), "output")
+        self.output_qc_exclusions = (len(compute_excluded_subjects(rows)), join(output_base, OUTPUT_QC_FILENAME))
+        return self._report_qc_rows(rows, self.output_qc_exclusions[1], "output")
 
     def _report_qc_rows(self, rows: list[dict[str, object]], qc_path: str, step: str) -> int:
         """Write and log ``rows``; return 0, PARTIAL_STATUS with a qc 0 row, or FAILED_STATUS with no qc 1 row."""
