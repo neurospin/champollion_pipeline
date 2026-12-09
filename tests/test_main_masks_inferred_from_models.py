@@ -59,13 +59,13 @@ from unittest.mock import patch
 import pytest
 import yaml
 
+from champollion_pipeline import replay_config
 from champollion_pipeline.config import ConfigLoader
 from champollion_pipeline.derivatives_layout import MASK_VERSIONS
 from champollion_pipeline.generate_champollion_config import GenerateChampollionConfig
 from champollion_pipeline.generate_embeddings import GenerateEmbeddings
 from champollion_pipeline.models.checkpoint import find_region_models
 from champollion_pipeline.models.version_options import resolve_region_mask_versions
-from champollion_pipeline.replay_config import logs_folder
 from champollion_pipeline.run_cortical_tiles import RunCorticalTiles
 from champollion_pipeline.utils.region_masks import (
     REGION_MASKS_OPTION,
@@ -233,8 +233,8 @@ def _replay_of_map_run(main_module, monkeypatch, tmp_path: Path, models: Path) -
     After the rewrite a new resolution gives another map, so a map the stages get can only come from the replay file.
     """
     config, _ = _run_main(main_module, monkeypatch, tmp_path, models)
-    replays = sorted(logs_folder(config).glob("replay_*.yaml"))
-    assert len(replays) == 1, f"replay files in {logs_folder(config)}: {replays!r}"
+    replays = sorted(replay_config.logs_folder(config).glob("replay_*.yaml"))
+    assert len(replays) == 1, f"replay files in {replay_config.logs_folder(config)}: {replays!r}"
     rows = "".join(f"{name},{C25}\n" for name in REGION_MODEL_NAMES)
     (models / "PROVENANCE.csv").write_text(PROVENANCE_HEADER + rows)
     return replays[0]
@@ -406,8 +406,8 @@ class TestConfigFileMapUsedAsIs:
     def test_config_file_map_reaches_stages(self, main_module, monkeypatch, tmp_path, stage_class_name):
         models = _model_set(tmp_path, "mixed_set", _mixed_versions())
         config, _ = _run_main(main_module, monkeypatch, tmp_path, models)
-        replays = sorted(logs_folder(config).glob("replay_*.yaml"))
-        assert len(replays) == 1, f"replay files in {logs_folder(config)}: {replays!r}"
+        replays = sorted(replay_config.logs_folder(config).glob("replay_*.yaml"))
+        assert len(replays) == 1, f"replay files in {replay_config.logs_folder(config)}: {replays!r}"
         values = yaml.safe_load(replays[0].read_text())
         expected = list(reversed(values["dataset"]["region_masks"]))
         assert len(expected) == len(REGION_MODEL_NAMES), f"replay region_masks {expected!r}"

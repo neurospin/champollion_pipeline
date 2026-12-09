@@ -26,6 +26,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import NamedTuple
 
+from champollion_pipeline import replay_config
 from champollion_pipeline.config import DatasetConfig, PipelineConfig
 from champollion_pipeline.file_indexer.pipeline_checks import (
     T1MRI_DIR,
@@ -42,7 +43,6 @@ from champollion_pipeline.input_kind_choice import (
     read_answer,
 )
 from champollion_pipeline.pipeline_stages import _compute_morphologist_subjects_dir
-from champollion_pipeline.replay_config import logs_folder
 from champollion_pipeline.utils.graph_item import LooseGraphError
 from champollion_pipeline.utils.scan_choices import (
     ScanChoice,
@@ -346,7 +346,7 @@ def write_answers(config: PipelineConfig, choices: Mapping[str, ScanChoice]) -> 
 
     Raises InputChoiceError (exit 1) when the file cannot be written.
     """
-    folder = logs_folder(config)
+    folder = replay_config.logs_folder(config)
     path = folder / f"scan_choices_{datetime.now().strftime(_STAMP_FORMAT)}.tsv"
     try:
         folder.mkdir(parents=True, exist_ok=True)

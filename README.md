@@ -52,7 +52,7 @@ repository's root; OUTPUT is the dataset root (the second positional argument, o
 | `--parallel`, `--no-parallel` | - | off | Stage 1: schedule Morphologist through soma-workflow |
 | `--verbose`, `--no-verbose` | - | off | Verbose output; sets the log level to DEBUG unless `--log-level` is given |
 | `--log-level` | `{DEBUG,INFO,WARNING,ERROR,CRITICAL}` | `INFO` | Log level of the pipeline logger |
-| `--log-dir` | `LOG_DIR` | `<outputs-path>/logs` | Folder of the pipeline log file `pipeline.log` |
+| `--log-dir` | `LOG_DIR` | `./.log` | Folder of the pipeline log file `pipeline.log` |
 | `--log-to-file`, `--no-log-to-file` | - | on | Write `pipeline.log` in the log folder |
 | `--log-to-console`, `--no-log-to-console` | - | on | Show the pipeline log on the console |
 | `--log` | `[DIR]` | no run log | Write a run log per stage in DIR; bare `--log`: each stage's default log folder, plus this run's log in `./.log/` |
@@ -65,7 +65,7 @@ repository's root; OUTPUT is the dataset root (the second positional argument, o
 | `--datasets-root` | `DATASETS_ROOT` | inferred from INPUT, else `<data-path>/<dataset-name>` | Dataset root holding `derivatives/` (same as OUTPUT) |
 | `--data-path` | `DATA_PATH` | `<repo>/data` | Parent folder of the default dataset root |
 | `--dataset-name` | `DATASET_NAME` | name of the dataset root folder | Dataset name, used in the generated Champollion configuration |
-| `--outputs-path` | `OUTPUTS_PATH` | `OUTPUT/derivatives/champollion_V1` | Champollion output folder; the pipeline log folder defaults to its `logs/` |
+| `--outputs-path` | `OUTPUTS_PATH` | `OUTPUT/derivatives/champollion_V1` | Champollion output folder |
 | `--models-path` | `MODELS_PATH` | empty: stage 4 model source order | Local models folder, used when Hugging Face download is off |
 | `--champollion-v1-path` | `CHAMPOLLION_V1_PATH` | `<repo>/external/champollion_V1` | Path of the champollion_V1 checkout; Config file field, read by no stage and not by champollion-train; kept so existing YAML files load |
 | `--morphologist-graphs` | `MORPHOLOGIST_GRAPHS` | `OUTPUT/derivatives/morphologist-6.0` | Morphologist subjects folder read by stage 2 |

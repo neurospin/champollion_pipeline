@@ -177,9 +177,10 @@ class TestUsageStreamingSection:
         _assert_block(section, r"\bbare\b", expected, where=self.where)
 
     def test_log_dir_default(self, usage_section):
-        """REQ: without --log, the YAML log value, else log_dir, else <outputs_path>/logs."""
+        """REQ: without --log, the YAML log value, else log_dir, else ./.log (user decision 2026-12-08)."""
         section = usage_section()
-        _assert_block(section, r"\blog_dir\b", r"<outputs_path>/logs", where=self.where)
+        _assert_block(section, r"\blog_dir\b", r"\./\.log(?![\w.])", where=self.where)
+        assert "<outputs_path>/logs" not in section, f"{self.where} still gives <outputs_path>/logs as the log default"
 
     def test_worker_log_path(self, usage_section):
         """REQ: each scan's producer worker log is <log directory>/<subject>/t1mri/<acquisition>/worker.log."""

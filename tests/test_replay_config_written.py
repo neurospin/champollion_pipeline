@@ -1,7 +1,8 @@
 """main.py replay config: every run writes replay_<timestamp>.yaml (TASK-INPUTKIND-BDRABCZUK-29C188034B6A).
 
 User answers 2026-11-05: the config file is written only to replay a run without its arguments; the replay file is
-timestamped and sits beside the run log, in the logs folder (PipelineConfig.log_dir, else <outputs_path>/logs). It holds
+timestamped and sits beside the run log, in the logs folder (PipelineConfig.log_dir, else ./.log, the .log folder of the
+working directory: user decision 2026-12-08, TASK-EMBSKIP-BDRABCZUK-900432676EA3; was <outputs_path>/logs). It holds
 the effective configuration (command line, inference and the --config YAML merged) with absolute paths; root_path,
 dependencies, dataset.config_path and dataset.hf_token stay out of it. A replay of a run whose input kind prompt was
 answered never prompts again.
@@ -11,7 +12,7 @@ Requirements (wording in the ledger):
         configuration (system).
     test_replay_file_in_log_dir_before_orchestrator: Replay file in PipelineConfig.log_dir before the orchestrator
         starts.
-    test_replay_file_in_outputs_logs_without_log_dir: Replay file in <outputs_path>/logs when log_dir is empty.
+    test_replay_file_in_working_directory_log_without_log_dir: Replay file in ./.log when log_dir is empty.
     test_replay_holds_the_effective_configuration: Replay file holds the effective configuration.
     test_replay_leaves_out_exempt_keys: Replay file leaves out the exempt keys.
     test_replay_holds_no_hf_token_string: Replay file holds no Hugging Face token string.
@@ -179,8 +180,8 @@ def run_main(monkeypatch, work_dir):
 
 
 def _logs_folder(config: PipelineConfig) -> Path:
-    """The run's logs folder: PipelineConfig.log_dir, else <outputs_path>/logs, against the working directory."""
-    folder = Path(config.log_dir) if config.log_dir else Path(config.outputs_path) / "logs"
+    """The run's logs folder: PipelineConfig.log_dir, else ./.log, against the working directory."""
+    folder = Path(config.log_dir) if config.log_dir else Path(".log")
     return Path(os.path.abspath(folder))
 
 
@@ -274,8 +275,8 @@ def test_replay_file_in_log_dir_before_orchestrator(run_main, tmp_path):
 
 
 @pytest.mark.unit
-def test_replay_file_in_outputs_logs_without_log_dir(run_main, tmp_path):
-    logs = tmp_path / "out" / "logs"
+def test_replay_file_in_working_directory_log_without_log_dir(run_main, work_dir, tmp_path):
+    logs = work_dir / ".log"
     run = run_main("--outputs-path", str(tmp_path / "out"), logs=logs)
     assert run.configs[0].log_dir == "", f"log_dir {run.configs[0].log_dir!r} is set; this case needs it empty"
     found = run.replays_at_start[0]
@@ -441,9 +442,9 @@ def _streaming_yaml(path: Path, tmp_path: Path, *, log_dir: bool) -> Path:
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("case", ["log_dir", "outputs_logs"])
-def test_streaming_replay_before_runner(run_streaming, tmp_path, case):
-    logs = tmp_path / "logs" if case == "log_dir" else tmp_path / "out" / "logs"
+@pytest.mark.parametrize("case", ["log_dir", "working_directory_log"])
+def test_streaming_replay_before_runner(run_streaming, work_dir, tmp_path, case):
+    logs = tmp_path / "logs" if case == "log_dir" else work_dir / ".log"
     yaml_file = _streaming_yaml(tmp_path / "in.yaml", tmp_path, log_dir=case == "log_dir")
     run = run_streaming("--config", str(yaml_file), "--njobs", "4", logs=logs)
     found = run.replays_at_start[0]
