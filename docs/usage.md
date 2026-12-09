@@ -50,7 +50,7 @@ both in the Option column; a list option takes one or more values.
 | `--auto` | - | off | - | At each choice the run would otherwise ask at a prompt or stop on, take the first candidate in sorted read order and log the pick at INFO; a mixed input (T1 files and Morphologist outputs) takes the Morphologist outputs, T1 files below a sourcedata folder with no Morphologist output take `t1`; a choice an option, a `--scan-choices` line or the Config file decides stays decided |
 | `--data-path` | `DATA_PATH` | empty; without `--config`: `<checkout>/data` | `data_path` | Data folder; without `--config` and without a Dataset root, the Dataset root is `<data_path>/<dataset name>` |
 | `--models-path` | `MODELS_PATH` | empty: the stage 4 model source order (Model sources) | `models_path` | Local models folder, archive or Hugging Face repo id that stage 4 and streaming mode embed with, unless `dataset.hf_enabled` is true |
-| `--outputs-path` | `OUTPUTS_PATH` | empty; without `--config`: `<checkout>/outputs`; config-less input run: `<Dataset root>/derivatives/champollion_V1` | `outputs_path` | Pipeline output folder: its `logs` folder holds `pipeline.log` and the replay file when `log_dir` is empty; streaming mode writes there |
+| `--outputs-path` | `OUTPUTS_PATH` | empty; without `--config`: `<checkout>/outputs`; config-less input run: `<Dataset root>/derivatives/champollion_V1` | `outputs_path` | Pipeline output folder; streaming mode writes there |
 | `--champollion-v1-path` | `CHAMPOLLION_V1_PATH` | empty; without `--config`: `<checkout>/external/champollion_V1` | `champollion_v1_path` | Path of the champollion_V1 checkout; Config file field, read by no stage and not by champollion-train; kept so existing YAML files load |
 | `--stages` | `STAGE [STAGE ...]`, each one of `generate_morphologist_graphs`, `run_cortical_tiles`, `generate_champollion_config`, `generate_embeddings`, `put_together_embeddings`, `generate_snapshots` | `generate_embeddings` only; config-less input run: all six | `stages` | Run only the named stages, in dependency order; the stages it does not name are turned off |
 | `--mode` | `{sequential,streaming}` | `sequential` | `mode` | `sequential` runs stage by stage; `streaming` runs inference scan by scan (see [Streaming mode](#streaming-mode)) |
@@ -60,7 +60,7 @@ both in the Option column; a list option takes one or more values.
 | `--verbose`, `--no-verbose` | - | `false` | `verbose` | On: verbose output; without `--log-level` the log level becomes `DEBUG` |
 | `--parallel`, `--no-parallel` | - | `false` | `parallel` | On: stage 1 schedules Morphologist through soma-workflow |
 | `--log-level` | `{DEBUG,INFO,WARNING,ERROR,CRITICAL}` | `INFO` (`DEBUG` with `--verbose`) | `log_level` | Level of the pipeline logger |
-| `--log-dir` | `LOG_DIR` | empty: `<outputs_path>/logs` | `log_dir` | Folder of `pipeline.log` and of the replay file |
+| `--log-dir` | `LOG_DIR` | empty: `./.log` | `log_dir` | Folder of `pipeline.log` and of the replay file |
 | `--log-to-file`, `--no-log-to-file` | - | `true` | `log_to_file` | On: write `pipeline.log` in the log folder |
 | `--log-to-console`, `--no-log-to-console` | - | `true` | `log_to_console` | On: show the pipeline log on the console |
 | `--log` | `[DIR]` | none: no run log files | `log` | Write a run log per stage, `DIR/<stage>_<YYYYmmdd-HHMMSS>.log`; bare: each stage's default log path plus this run's log `./.log/champollion_pipeline_<YYYYmmdd-HHMMSS>.log` |
@@ -903,7 +903,7 @@ With `--plan --auto`, the `acquisition_choices` of the plan are the picks `--aut
 A Config file is an option, not a requirement (see [Running champollion-pipeline without a Config file](#running-champollion-pipeline-without-a-config-file)).
 
 Every `champollion-pipeline` run writes its effective PipelineConfig to `replay_<YYYYmmdd-HHMMSS>.yaml` in the run's logs folder
-(`log_dir` when set, else `<outputs_path>/logs`). The run is a sequential run, a streaming run or a `--dry-run`.
+(`log_dir` when set, else `./.log`, the `.log` folder of the current directory). The run is a sequential run, a streaming run or a `--dry-run`.
 The file merges the command line, the inference and the `--config` YAML, with path fields made absolute.
 
 To run the same configuration again, pass the replay file as the only argument:
@@ -958,7 +958,7 @@ Logs. The log directory is chosen in this order:
 - with `--log DIR`, DIR is the streaming log directory;
 - a bare `--log` gives `./.log/champollion_pipeline_<YYYYmmdd-HHMMSS>/`, next to the run log of the same
   name;
-- without `--log`, the YAML `log` value, else `log_dir`, else `<outputs_path>/logs`.
+- without `--log`, the YAML `log` value, else `log_dir`, else `./.log`.
 
 Inside it, each scan's producer worker writes `<log directory>/<subject>/t1mri/<acquisition>/worker.log`, and the
 inference consumer writes `<log directory>/consumer.log`. Each FAILED scan is logged with the path of its log.

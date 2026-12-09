@@ -31,6 +31,7 @@ import inspect
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -49,6 +50,8 @@ TOOLCHAIN_PACKAGES = ("soma", "cortical_tiles", "champollion")
 MODULES_MARKER = "MODULES="
 HELP_COLUMNS = "100"
 LOG_DIR_STAMP = "DIR/<stage>_<YYYYmmdd-HHMMSS>.log"
+# User decision 2026-12-08: with an empty log_dir the replay file of a run goes to ./.log of the working directory.
+CWD_REPLAY_FILE = re.compile(r"\.log/replay_\d{8}-\d{6}\.yaml")
 
 # What the generated console-script wrapper does.
 _RUN_CONSOLE_SCRIPT = "import sys\nfrom champollion_pipeline.cli import main\nsys.exit(main())\n"
@@ -367,6 +370,20 @@ def _files_under(root: Path) -> list[Path]:
     return sorted(p for p in root.rglob("*") if p.is_file()) if root.exists() else []
 
 
+def _assert_cwd_holds_only_replay_file(cwd: Path) -> None:
+    """The working directory holds one file, .log/replay_<YYYYmmdd-HHMMSS>.yaml, and nothing else.
+
+    REQ-EMBSKIP-BDRABCZUK-E3031373CBD6 puts the replay file of a run with an empty log_dir in ./.log; any other file,
+    in ./.log or elsewhere under the working directory, is one the command should not have written.
+    """
+    written = [p.relative_to(cwd).as_posix() for p in _files_under(cwd)]
+    outside = [name for name in written if not name.startswith(".log/")]
+    assert outside == [], f"{COMMAND} wrote files in the working directory outside .log: {outside!r}"
+    assert len(written) == 1 and CWD_REPLAY_FILE.fullmatch(written[0]), (
+        f"the working directory .log holds {written!r}, expected only .log/replay_<YYYYmmdd-HHMMSS>.yaml"
+    )
+
+
 @pytest.mark.unit
 def test_log_dir_sets_pipeline_config_log(monkeypatch, tmp_path):
     """REQ-CLICMD-BDRABCZUK-9B2E86A01DD3."""
@@ -390,7 +407,7 @@ def test_log_dir_creates_no_own_run_log(monkeypatch, tmp_path):
     assert exit_code == 0
     assert _files_under(log_dir) == [], f"{COMMAND} --log=DIR wrote a run log of its own into DIR"
     assert not own_log.exists(), f"{COMMAND} --log=DIR wrote a run log at default_log_path()"
-    assert _files_under(harness.cwd) == [], f"{COMMAND} --log=DIR wrote files in the working directory"
+    _assert_cwd_holds_only_replay_file(harness.cwd)
 
 
 # ====================== README ======================
