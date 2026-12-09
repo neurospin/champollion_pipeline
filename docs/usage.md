@@ -93,6 +93,7 @@ both in the Option column; a list option takes one or more values.
 | `--regions` | `REGIONS [REGIONS ...]` | empty: all 56 regions | `dataset.regions` | Regions that stages 2, 4 and 5 process |
 | `--classifier-name` | `CLASSIFIER_NAME` | `svm` | `dataset.classifier_name` | Config file field, read by no stage and not by champollion-train; kept so existing YAML files load |
 | `--overwrite`, `--no-overwrite` | - | `false` | `dataset.overwrite` | On: stages 1, 2 and 4 recompute existing outputs (stages 3, 5 and 6 rewrite theirs on every run) |
+| `--trailer-input-check`, `--no-trailer-input-check` | - | `false` | `dataset.trailer_input_check` | On: stage 1 judges each gzip-compressed input by its gzip size trailer instead of decompressing it, with the full check whenever the trailer differs from the expected size; blind spot: a file whose deflate stream is damaged before an intact size trailer gets qc 1 (the default full check flags it truncated) |
 | `--embeddings-only`, `--no-embeddings-only` | - | `false` | `dataset.embeddings_only` | On: inference only, no training; streaming mode requires it |
 | `--checkpoint-epoch` | `CHECKPOINT_EPOCH` | `80` | `dataset.checkpoint_epoch` | Checkpoint epoch of the models in stage 4 |
 | `--checkpoint-epochs` | `CHECKPOINT_EPOCHS [CHECKPOINT_EPOCHS ...]` | empty | `dataset.checkpoint_epochs` | One `<id>=N` entry per model id: the checkpoint epoch of that model id in stage 4 |
@@ -186,6 +187,7 @@ pixi run champollion-morphologist /data/myproject/sourcedata /data/myproject/ --
 | `--bids` | - | off | Input is BIDS-named: morphologist-cli gets subject `sub-<label>` and, as acquisition folder, the file name text between `sub-<label>` and `_T1w` (`default_acquisition` when none) |
 | `--overwrite` | - | off: input files whose two Morphologist graphs exist are left out | Recompute the Morphologist graphs of input files whose graphs already exist |
 | `--njobs` | `N` | the CPU count | Number of processes of the input NIfTI check, at most one per input file; a value below 1 is refused |
+| `--trailer-input-check` | - | off: every gzip-compressed input is decompressed to its end | Judge each gzip-compressed input by its gzip size trailer (ISIZE) instead of decompressing it, with the full check whenever the trailer differs from the expected size; blind spot: a file whose deflate stream is damaged before an intact size trailer gets qc 1 under this option (the default full check flags it truncated) |
 | `--log` | `PATH` (optional) | none: no run log | Copy the run output (stdout, stderr, child processes) into a run-log file at `PATH`; a bare `--log` writes it in the stage's default folder (see [Run logs](#run-logs)) |
 | `--profile` | `DIR` | none: no profiling | Profile this run and its Python children into `DIR` (same as `CHAMPOLLION_PROFILE=DIR`) |
 | `--profile-mode` | `cpu` or `light` | `cpu` | Profiling mode; requires `--profile` |
