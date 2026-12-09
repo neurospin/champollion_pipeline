@@ -2,7 +2,9 @@
 
 check_nifti_input reads the NIfTI-1 or NIfTI-2 header (plain or gzip, either
 byte order) and reports which checks fail: unreadable header, not a 3-D
-volume, invalid geometry, or truncated voxel data. No nibabel, numpy or soma
+volume, invalid geometry, or truncated voxel data; a gzip stream is read to its
+end, so a CRC32 or ISIZE mismatch, a missing trailer or non-gzip bytes after the
+last member also count as truncated. No nibabel, numpy or soma
 import, so it runs in every pixi environment. check_nifti_input_by_trailer
 gives the same answer from a gzip file's ISIZE trailer when that trailer equals
 the expected size, and the full check otherwise. check_nifti_inputs runs one of
@@ -79,30 +81,55 @@ def _expected_size(dim: list[int], bitpix: int, vox_offset: float) -> float:
     return vox_offset + math.prod(dim[1 : nd + 1]) * bitpix / 8
 
 
-def _count_gzip_bytes(stream: BinaryIO, already: int, needed: float) -> int:
-    """Count decompressed bytes, from ``already``, until ``needed`` is reached or the stream ends or breaks."""
-    available = already
-    target = math.ceil(needed)
+def _read_gzip_head(stream: gzip.GzipFile) -> tuple[bytes, bool]:
+    """Collect up to the header size of decompressed bytes, by read1 calls; return (head, intact).
+
+    read1 makes at most one call of the raw gzip reader, so the bytes already returned are kept when a later call
+    raises. ``intact`` is False when a read error (CRC32 or ISIZE mismatch, missing trailer, corrupt deflate data,
+    non-gzip bytes after a member) ended the collection; no read follows it.
+    """
+    head = b""
     try:
-        while available < target:
-            chunk = stream.read(min(_CHUNK_SIZE, target - available))
+        while len(head) < _HEADER_SIZE:
+            chunk = stream.read1(_HEADER_SIZE - len(head))
             if not chunk:
                 break
-            available += len(chunk)
+            head += chunk
     except _READ_ERRORS:
-        pass
-    return available
+        return head, False
+    return head, True
 
 
-def _reasons(dim: list[int], pixdim: list[float], expected: float, available: int) -> tuple[str, ...]:
-    """Return the failed checks among NOT_3D, INVALID_GEOMETRY, TRUNCATED, in that order."""
+def _count_gzip_bytes(stream: gzip.GzipFile) -> tuple[int, bool]:
+    """Count the decompressed bytes left in ``stream``, by read1 calls of at most 1 MiB to its end; (count, intact).
+
+    Reads every member to its end, so the gzip module checks each member's CRC32 and ISIZE trailer fields and the
+    bytes after the last member (zero bytes are skipped). Chunks are discarded. ``intact`` is False when a read error
+    ended the count; no read follows it.
+    """
+    counted = 0
+    try:
+        while chunk := stream.read1(_CHUNK_SIZE):
+            counted += len(chunk)
+    except _READ_ERRORS:
+        return counted, False
+    return counted, True
+
+
+def _reasons(
+    dim: list[int], pixdim: list[float], expected: float, available: int, intact: bool = True
+) -> tuple[str, ...]:
+    """Return the failed checks among NOT_3D, INVALID_GEOMETRY, TRUNCATED, in that order.
+
+    TRUNCATED when ``available < expected`` or the data is not ``intact`` (a gzip read error after the header).
+    """
     nd = min(max(dim[0], 0), 7)
     reasons = []
     if dim[0] < 3 or math.prod(dim[4 : nd + 1]) > 1:
         reasons.append(NOT_3D)
     if any(dim[i] < 1 or not (math.isfinite(pixdim[i]) and pixdim[i] > 0) for i in (1, 2, 3)):
         reasons.append(INVALID_GEOMETRY)
-    if available < expected:
+    if available < expected or not intact:
         reasons.append(TRUNCATED)
     return tuple(reasons)
 
@@ -112,21 +139,26 @@ def check_nifti_input(path: str | os.PathLike) -> tuple[str, ...]:
 
     ``(UNREADABLE_HEADER,)`` when no NIfTI-1/2 single-file header can be read
     (no other check runs); otherwise the failed subset of
-    ``(NOT_3D, INVALID_GEOMETRY, TRUNCATED)`` in that order. Never raises for
-    the file's content or for an error while reading it.
+    ``(NOT_3D, INVALID_GEOMETRY, TRUNCATED)`` in that order. A gzip file is
+    read to the end of its stream: a read error after the header (CRC32 or
+    ISIZE mismatch, missing trailer, corrupt deflate data, non-zero non-gzip
+    bytes after the last member) gives TRUNCATED; zero bytes after the last
+    member are accepted. Never raises for the file's content or for an error
+    while reading it.
     """
     try:
         with open(path, "rb") as handle:
             if _read_up_to(handle, 2) == _GZIP_MAGIC:
                 handle.seek(0)
                 with gzip.GzipFile(fileobj=handle, mode="rb") as stream:
-                    head = _read_up_to(stream, _HEADER_SIZE)
+                    head, intact = _read_gzip_head(stream)
                     header = _parse_header(head)
                     if header is None:
                         return (UNREADABLE_HEADER,)
                     dim, bitpix, pixdim, vox_offset = header
                     expected = _expected_size(dim, bitpix, vox_offset)
-                    available = _count_gzip_bytes(stream, len(head), expected) if math.isfinite(expected) else 0
+                    counted, intact = _count_gzip_bytes(stream) if intact else (0, False)
+                    available = len(head) + counted
             else:
                 handle.seek(0)
                 header = _parse_header(_read_up_to(handle, _HEADER_SIZE))
@@ -135,9 +167,10 @@ def check_nifti_input(path: str | os.PathLike) -> tuple[str, ...]:
                 dim, bitpix, pixdim, vox_offset = header
                 expected = _expected_size(dim, bitpix, vox_offset)
                 available = os.fstat(handle.fileno()).st_size
+                intact = True
     except _READ_ERRORS:
         return (UNREADABLE_HEADER,)
-    return _reasons(dim, pixdim, expected, available)
+    return _reasons(dim, pixdim, expected, available, intact)
 
 
 def _reasons_by_trailer(path: str | os.PathLike) -> tuple[str, ...] | None:
@@ -174,8 +207,9 @@ def check_nifti_input_by_trailer(path: str | os.PathLike) -> tuple[str, ...]:
     A gzip file whose last four bytes (ISIZE, little-endian) equal its expected size, rounded up, below 2^32 is not
     truncated, and its voxel data is never decompressed. Every other path (no gzip magic, unopenable, unreadable
     header, expected size of 2^32 bytes or more, a different trailer) gets check_nifti_input(path), run after the
-    file is closed. Blind spot: a deflate stream damaged before an intact trailer, or a cut whose last four bytes
-    equal the expected size by chance, is not flagged truncated. Never raises for the file's content.
+    file is closed. Blind spot: a deflate stream damaged before an intact trailer, a wrong CRC32 field before an intact
+    ISIZE, or a cut whose last four bytes equal the expected size by chance, is not flagged truncated. Never raises for
+    the file's content.
     """
     reasons = _reasons_by_trailer(path)
     return check_nifti_input(path) if reasons is None else reasons

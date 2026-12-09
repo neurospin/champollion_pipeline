@@ -196,9 +196,9 @@ def test_non_gzip_paths_equal_full_check(tmp_path):
 def test_cut_file_equals_full_check_at_each_offset(tmp_path):
     """REQ-NTUI-BDRABCZUK-46564BD85D9B: cuts in the gzip header, the NIfTI header, the voxel data and the trailer.
 
-    The full check reads the decompressed stream only up to the expected size, so a cut that keeps every voxel byte
-    (one inside the 8-byte CRC32/ISIZE trailer, or one that drops only the deflate end-of-block code, at most two
-    bytes) gets () from it; every earlier cut loses voxel bytes or header bytes and is flagged. The trailer check
+    The full check reads the gzip stream to its end, so a cut that keeps every voxel byte (one inside the 8-byte
+    CRC32/ISIZE trailer, or one that drops only the deflate end-of-block code, at most two bytes) is flagged truncated
+    for its missing trailer; every earlier cut loses voxel bytes or header bytes and is flagged. The trailer check
     must equal the full check at every offset either way.
     """
     data = gzip.compress(_image((8, 8, 8), seed=7), 9)
