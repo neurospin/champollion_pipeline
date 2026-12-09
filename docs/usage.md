@@ -131,6 +131,8 @@ Every run writes its effective configuration to a replay file in the log folder 
 | `2` | Usage error: an unknown option or a bad value, two forms of one path naming different paths, a `.env` file that is missing or holds a bad value, or an input holding neither kind (Morphologist derived volumes only included) |
 | `3` | Partial run, sequential mode only: no stage failed and at least one stage completed partially (some subjects skipped) |
 
+With `--auto`, the stops with exit status 2 for a choice (an acquisition folder, a graph label or a graph folder left undecided, an input kind or subjects folder choice without a terminal) do not happen: the first candidate in sorted read order is taken and logged at INFO. The other stops stay, among them an unknown option, a bad value, a `--scan-choices` line naming an acquisition that `--session` leaves out, and an input holding neither kind.
+
 A run cancelled by a signal exits with 128 plus the signal number, whatever status it would have had otherwise: a sequential run while its stages run, a streaming run from the write of `run_status.json` to its end (model fetch, dataset config, producer workers and consumer, combine). Every process the run started gets SIGKILL as its first and only signal; no other process gets a signal. In `run_status.json`, the run `state` is `cancelled` and `exit_status` holds the exit status below; in sequential mode the running stage is `cancelled` and the stages not started are `skipped`. In streaming mode, the completion marker and the crops of the run's mask version of each scan whose producer worker had not ended are deleted, and so are the rows of the scan being embedded; the tiles of the scans whose worker had ended, and the crops of other mask versions, are kept.
 
 | Exit status | Signal | Meaning |
@@ -448,6 +450,8 @@ You can point to different model sources:
 | Local archive | `/path/to/models.tar.gz` |
 | Remote archive URL | `https://example.com/models.tar.gz` |
 
+With `--auto`, a models source that is not found is not a prompt for a local copy: the published weights of `neurospin/Champollion_V1` (the `--model-version` subfolder) are downloaded, and the download is logged.
+
 Downloaded and extracted models are cached in `{datasets_root}/derivatives/champollion_V1/models_cache/` by default (override with `--models-cache`). Pass the cached path directly on subsequent runs to avoid network checks. Use `--no-cache` to force a full re-download.
 In a pipeline Config file the cache directory is the key `dataset.models_cache`, which `champollion-pipeline` passes on to this stage.
 
@@ -619,6 +623,8 @@ pixi run champollion-snapshots \
     --umap-only --umap_region FColl-SRh  # restrict to a single region
 ```
 
+Without `--model`, when `--embeddings_dir` holds two or more model id folders, `--auto` renders the first model id folder in sorted order and logs one INFO record naming it. The full pipeline passes `--auto` on to this stage when it runs with `--auto`.
+
 ### Multiple acquisitions per subject
 
 Stage 6 keeps the scans stage 2 keeps. A scan is keyed `<subject>_<acquisition>`, or by the bare folder name when it has no named acquisition (for example a subject with two time points gives two scans). The script renders the first scan, in natural order of the scan keys, whose `input_qc.tsv` row has `qc` 1. `--subject` and `--acquisition` narrow the scans considered, so name the acquisition to render a given time point:
@@ -773,6 +779,10 @@ the `morphologist-6.0` folder: `champollion-pipeline` finds the subjects folder,
 For a Morphologist input, `path_to_graph` stays unset when none is given: stage 2 then finds the graphs by graph
 discovery, whatever the folder names.
 
+### Mixed input
+
+An input holding both T1 files and Morphologist outputs needs a choice of the input kind. `--auto` takes the Morphologist outputs. T1 files below a `sourcedata` folder with no Morphologist output take `t1`.
+
 ### Subject ids and graphs
 
 No folder name such as `t1mri` or `ses-*` is needed. The subject folder of a graph (`.arg` file) is the nearest
@@ -873,6 +883,7 @@ When a subject folder holds several candidates for one choice, `champollion-pipe
   - A prompt answer `NAME*` (a listed name followed by `*`, for example `3TV0*`) gives that acquisition folder to the subject folder asked and to each later undecided subject folder holding it, with no prompt for them; prompts go on only for the subject folders that lack it. Every later prompt accepts the same form, so a second answer such as `3TV1*` covers the remaining subject folders holding `3TV1`, until each subject folder is decided.
   - The order is: `--scan-choices` lines first, then `--acquisition-default`, then the prompts (with their `NAME*` answers) or the stop. When any subject folder is decided by `--acquisition-default` or a prompt (a run without a terminal included), the `--scan-choices` lines and one line per decided acquisition folder are written to `<logs folder>/scan_choices_<YYYYmmdd-HHMMSS>.tsv`, which stage 2 reads and the [replay config](#replay-config) keeps; the replay config stores the resolved lines, not the `--acquisition-default` rule.
   - Without a terminal and with an empty `--session`, a subject folder still undecided after the `--scan-choices` lines and `--acquisition-default` stops the run with exit status 2 and one ERROR naming each such subject folder, its acquisition folders, `--session` and `--scan-choices`.
+- `--auto` takes the place of the prompts and of the stop. After the `--scan-choices` lines and `--acquisition-default`, each subject folder still undecided gets its first acquisition folder in natural order, with no prompt, on a terminal or not; the graph label and graph folder choices take the first candidate in sorted order the same way. Every pick is logged at INFO. A choice that `--session`, `--scan-choices`, `--graph-label` or the Config file decides stays decided.
 - With `--bids`, on a terminal, each of `--session`, `--run` and `--analysis` left empty while the subject folders without a `t1mri` folder hold more than one `ses-`, `run-` or `ana-` folder gets one prompt listing them: answer names as listed, separated by commas (spaces around the commas are ignored), or `*` for every one. Without a terminal, BIDS mode keeps every scan.
 - When stage 2 finds its graphs by graph discovery (no `--path_to_graph`), a subject folder holding graphs of more than one labelling set needs one labelling set. A labelling set is named by its label, the text after the last underscore of the graph folder name (`default_session_auto` and `0_auto` both have the label `auto`).
   - A `--scan-choices` line with a `graph_label` value gives its subject folder that labelling set. `--graph-label` (repeatable, in priority order) gives each other subject folder the first given label it holds.
@@ -884,6 +895,8 @@ When a subject folder holds several candidates for one choice, `champollion-pipe
   - Without a terminal, such a scan stops the run with exit status 2 and one ERROR naming each of its graphs, relative to the stage 2 input folder, and the `graph_folder` column.
 - The acquisition cell of a `--scan-choices` line names the t1mri acquisition folder of a subject folder holding a `t1mri` folder, and stays empty for a subject folder holding none (BIDS or graph-only); a wrong empty or filled cell stops the run with exit status 2.
 - When a graph label or graph folder prompt answered, the `--scan-choices` lines and the answers (one line per graph folder) are written to `<logs folder>/scan_choices_<YYYYmmdd-HHMMSS>.tsv`, which stage 2 reads and the [replay config](#replay-config) keeps.
+
+With `--plan --auto`, the `acquisition_choices` of the plan are the picks `--auto` makes, and the input QC rows follow those picks, so the plan describes the `--auto` run. No prompt is asked and no file is written.
 
 ## Replay config
 
@@ -903,6 +916,8 @@ The replay file leaves out five fields: `root_path`, `dependencies`, `dataset.co
 `dataset.acquisition_default`. The Hugging Face token is a secret and is never written to a file. The acquisition
 default rule is not stored: the scan choices file the run wrote holds its result, one line per subject folder. A run that read them through `--env` needs `--env`
 again (see the `HF_TOKEN` and `CHAMPOLLION_*` variables of the `.env` file).
+
+A run made with `--auto` replays without `--auto`: the acquisition and graph picks it made are in the scan choices file, which the replay config keeps, so the replayed run asks nothing. The stage 6 model id pick is not in the replay config.
 
 If the replay file cannot be written (a read-only logs folder, for example), the run logs one WARNING that names the
 path and the error, and the run goes on.
@@ -960,6 +975,8 @@ acquisition (qc 0, reason `morphologist_failed`), and with code 0 when no scan e
 succeeds.
 
 Models. The resident engine embeds each model of the models path, as in stage 4, and writes one output per model id (`full_embeddings.csv` in `<region>/<model id>/` for a region holding two or more models, else in `<region>/`); the combine step then writes one combined folder per model id.
+
+With `--auto`, a models source that is not found is downloaded from the published weights (the Hugging Face repository `neurospin/Champollion_V1`) with no `local copy` prompt, as in stage 4.
 
 Limits: inference only (no training); no Morphologist stage; the consumer gives up after 7200 s without a newly ready
 scan.

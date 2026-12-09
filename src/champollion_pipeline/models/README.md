@@ -19,7 +19,7 @@ the argument parser and the config can import the other modules cheaply.
 | `embeddings_options.py` | The option declarations of the stage 4 parser, without torch: the `--checkpoint-epoch` action and `add_embeddings_arguments`, which declares every embeddings stage option in order. |
 | `embeddings_qc.py` | QC of stages 4 and 5: crop rows of a run's region models, embedding widths, and the rows of each embeddings CSV file. |
 | `epoch_spec.py` | Parses the `--checkpoint-epoch` values and gives each model id its epoch; pure functions, no I/O. |
-| `fetch.py` | The model set fetch strategies (local path, Hugging Face, remote archive, interactive fallback) and the order they are tried in. |
+| `fetch.py` | The model set fetch strategies (local path, Hugging Face, remote archive, interactive fallback, or with `--auto` the published weights with no prompt) and the order they are tried in. |
 | `fold_progress.py` | The fold counts of stage 4: raises the done, failed or skipped count of a run's `progress.json` by one. |
 | `model_run.py` | The models of one stage 4 run: discovery, the epoch of each model, output folders and provenance entries. |
 | `region_crops.py` | The crops folder of each region model of a stage 4 run under `--region-masks`: the crop directory of a region model name, the map checks (`--legacy`, a local models folder not named after a Mask version, a region model the map leaves out), the crops directory of each region, the input QC rows and the `region_mask_versions` provenance entry. |
