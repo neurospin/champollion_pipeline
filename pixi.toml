@@ -156,7 +156,9 @@ update = """
   git merge --no-edit -X theirs FETCH_HEAD && \
   git submodule sync --recursive && \
   git submodule update --init --force external/champollion_V1 && \
+  git submodule update --init --force external/cortical_tiles && \
   (cd ../champollion_utils && git pull origin master || echo 'WARNING: champollion_utils update failed — check the error above') && \
+  SKLEARN_ALLOW_DEPRECATED_SKLEARN_PACKAGE_INSTALL=True pip install -e external/cortical_tiles --no-deps --no-build-isolation && \
   pip install -e external/champollion_V1 --no-deps --no-build-isolation && \
   pip install -e ../champollion_utils --no-deps --no-build-isolation && \
   pip install -e . --no-deps --no-build-isolation
