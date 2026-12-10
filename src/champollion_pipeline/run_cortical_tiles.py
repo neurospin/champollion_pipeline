@@ -86,6 +86,7 @@ from champollion_pipeline.utils.cortical_tiles_config import (
     read_marker_names,
     remove_marker,
     remove_scan_crop_files,
+    warn_stale_bids,
     write_crop_config,
     write_marker_names,
 )
@@ -647,14 +648,14 @@ class RunCorticalTiles(ScriptBuilder):
         logger.trace(f"input: {self.args.input}")
         logger.trace(f"output: {self.args.output}")
 
-        # Validate paths
         if not self.validate_paths([self.args.input, self.args.output]):
             raise ValueError("run_cortical_tiles.py: Please input valid paths.")
 
-        # Convert input to absolute path
         input_abs = abspath(self.args.input)
         output_abs = abspath(self.args.output)
         sk_qc_abs = abspath(self.args.sk_qc_path) if self.args.sk_qc_path else ""
+        config_file_path: str = join(output_abs, "pipeline_loop_2mm.json")
+        warn_stale_bids(config_file_path, self.args.bids, logger)
         if self.args.allow_prefix_ids:
             logger.warning(
                 "--allow-prefix-ids is deprecated and has no effect: a subject ID that prefixes another is accepted."
@@ -671,8 +672,6 @@ class RunCorticalTiles(ScriptBuilder):
         if not has_usable_subject:
             logger.fail(f"no subject passed the input QC, see {qc_path}")
             return 1
-
-        config_file_path: str = join(output_abs, "pipeline_loop_2mm.json")
 
         to_crop = self._plan_crops(output_abs, config_file_path)
         if to_crop is None:

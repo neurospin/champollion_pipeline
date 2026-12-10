@@ -264,6 +264,24 @@ def migrate_legacy_crops(
     return True
 
 
+def warn_stale_bids(config_path: str, is_bids: bool, stage_logger: logging.Logger) -> bool:
+    """WARNING through ``stage_logger`` when a run without --bids meets a config at ``config_path`` whose top-level
+    bids is JSON true (left by an earlier --bids run); True when it warned. A missing or unreadable config: False."""
+    if is_bids:
+        return False
+    try:
+        with open(config_path) as f:
+            config = json.load(f)
+    except (OSError, ValueError):
+        return False
+    if not isinstance(config, dict) or config.get("bids") is not True:
+        return False
+    stage_logger.warning(
+        f"{config_path} sets bids true, left by an earlier --bids run; this run without --bids sets it to false."
+    )
+    return True
+
+
 def write_crop_config(path: str, input_abs: str, derivatives_abs: str, args: Any, sk_qc_abs: str) -> None:
     """Set the run's paths and options in the pipeline JSON config at ``path``, when it exists.
 
@@ -282,8 +300,7 @@ def write_crop_config(path: str, input_abs: str, derivatives_abs: str, args: Any
     config["path_to_skeleton_with_hull"] = args.path_sk_with_hull
     config["masks_version"] = args.masks if args.masks else DEFAULT_MASKS_VERSION
     config["skel_qc_path"] = sk_qc_abs
-    if args.bids:
-        config["bids"] = True
+    config["bids"] = bool(args.bids)
     config.pop("skip_distbottom", None)
     with open(path, "w") as f:
         json.dump(config, f, indent=3)
