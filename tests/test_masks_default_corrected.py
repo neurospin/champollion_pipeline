@@ -214,9 +214,9 @@ class TestMainVersionedFolders:
         folders = {
             "stage 4 --output": option_values(embeddings_argv, "--output"),
             "stage 5 source": [combine_argv[0]],
-            "stage 5 --output_path": option_values(combine_argv, "--output_path"),
-            "stage 6 --output_dir": option_values(snapshots_argv, "--output_dir"),
-            "stage 6 --embeddings_dir": option_values(snapshots_argv, "--embeddings_dir"),
+            "stage 5 --output-path": option_values(combine_argv, "--output-path"),
+            "stage 6 --output-dir": option_values(snapshots_argv, "--output-dir"),
+            "stage 6 --embeddings-dir": option_values(snapshots_argv, "--embeddings-dir"),
         }
         for name, values in folders.items():
             assert len(values) == 1, f"{name}: {values!r}"

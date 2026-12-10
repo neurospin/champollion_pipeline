@@ -98,17 +98,17 @@ def _cortical_tiles_argv(
     argv = [
         input_dir,
         output_dir,
-        f"--path_to_graph={dataset.path_to_graph}",
-        f"--path_sk_with_hull={dataset.path_sk_with_hull}",
+        f"--path-to-graph={dataset.path_to_graph}",
+        f"--path-sk-with-hull={dataset.path_sk_with_hull}",
         f"--njobs={settings.njobs_per_worker}",
         f"--masks={dataset.masks_version}",
     ]
     if dataset.skel_seed is not None:
         argv.append(f"--skel-seed={dataset.skel_seed}")
     if dataset.sk_qc_path:
-        argv.append(f"--sk_qc_path={dataset.sk_qc_path}")
-        argv.append("--sk_qc_input_only")
-    argv.extend(f"--graph_label={label}" for label in dataset.graph_label)
+        argv.append(f"--sk-qc-path={dataset.sk_qc_path}")
+        argv.append("--sk-qc-input-only")
+    argv.extend(f"--graph-label={label}" for label in dataset.graph_label)
     if dataset.bids:
         argv.append("--bids")
     if dataset.regions:

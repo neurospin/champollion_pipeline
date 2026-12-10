@@ -212,7 +212,7 @@ def test_snapshots_morphologist_dir_defaults_to_stage1_subjects_folder(main_modu
         main_module.GenerateSnapshotsStage, SNAPSHOTS_SCRIPT, "generate_snapshots", config, LOGGER_NAME
     )
     expected = str(Path(config.dataset.datasets_root) / STAGE1_SUBJECTS)
-    assert option_values(argv, "--morphologist_dir") == [expected]
+    assert option_values(argv, "--morphologist-dir") == [expected]
 
 
 # ====================== Streaming: subjects folder ======================

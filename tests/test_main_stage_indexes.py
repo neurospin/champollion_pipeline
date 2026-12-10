@@ -314,7 +314,7 @@ def test_combine_pre_index_holds_the_region_embeddings_folder(layout, pipeline_c
 
 def test_combine_post_index_holds_the_combined_embeddings_folder(layout, pipeline_caplog):
     """REQ-INPUTKIND-BDRABCZUK-B99D925FC29E."""
-    _check_post_index(layout, _run_combine_stage, COMBINE_STAGE, ("--output_path", layout.combined), COMBINED_FILES)
+    _check_post_index(layout, _run_combine_stage, COMBINE_STAGE, ("--output-path", layout.combined), COMBINED_FILES)
 
 
 # ---------------------------------------------------------------- generate_snapshots (stage 6)
@@ -332,13 +332,13 @@ def test_snapshots_stage_leaves_both_index_files(layout, pipeline_caplog):
 
 def test_snapshots_post_index_holds_the_snapshots_folder(layout, pipeline_caplog):
     """REQ-INPUTKIND-BDRABCZUK-95ABACD6119B."""
-    _check_post_index(layout, _run_snapshots_stage, SNAPSHOTS_STAGE, ("--output_dir", layout.snapshots), SNAPSHOT_FILES)
+    _check_post_index(layout, _run_snapshots_stage, SNAPSHOTS_STAGE, ("--output-dir", layout.snapshots), SNAPSHOT_FILES)
 
 
 def test_snapshots_pre_index_holds_the_combined_embeddings_folder(layout, pipeline_caplog):
     """REQ-INPUTKIND-BDRABCZUK-C75463F7A5C8."""
     _check_pre_index(
-        layout, _run_snapshots_stage, SNAPSHOTS_STAGE, ("--embeddings_dir", layout.combined), COMBINED_FILES
+        layout, _run_snapshots_stage, SNAPSHOTS_STAGE, ("--embeddings-dir", layout.combined), COMBINED_FILES
     )
 
 

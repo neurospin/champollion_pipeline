@@ -52,7 +52,7 @@ def _compute_graph_selection_args(dataset: DatasetConfig) -> list[str]:
     The stage 2 graph selection arguments, passed alike to stage 2 and stage 6; --bids is added by each stage.
     """
     return [
-        *(f"--graph_label={label}" for label in dataset.graph_label),
+        *(f"--graph-label={label}" for label in dataset.graph_label),
         *(f"--{name}={value}" for name, value in graph_selection_filters(dataset).items()),
         *([f"--scan-choices={dataset.scan_choices}"] if dataset.scan_choices else []),
     ]
@@ -116,7 +116,7 @@ class GenerateMorphologistGraphsStage(PipelineStage):
 
 def _compute_path_to_graph_args(dataset: DatasetConfig) -> list[str]:
     """--path_to_graph=<value> for stage 2, none without a graph folder path (stage 2 then uses graph discovery)."""
-    return [f"--path_to_graph={dataset.path_to_graph}"] if dataset.path_to_graph is not None else []
+    return [f"--path-to-graph={dataset.path_to_graph}"] if dataset.path_to_graph is not None else []
 
 
 class RunCorticalTilesStage(PipelineStage):
@@ -139,7 +139,7 @@ class RunCorticalTilesStage(PipelineStage):
             _compute_morphologist_subjects_dir(self.config.dataset),
             str(self.config.dataset.cortical_tiles_output),
             *_compute_path_to_graph_args(self.config.dataset),
-            f"--path_sk_with_hull={self.config.dataset.path_sk_with_hull}",
+            f"--path-sk-with-hull={self.config.dataset.path_sk_with_hull}",
             f"--njobs={self.config.dataset.njobs}",
             *_compute_masks_args(self.config.dataset),
         ]
@@ -147,11 +147,11 @@ class RunCorticalTilesStage(PipelineStage):
         if self.config.dataset.skel_seed is not None:
             args.append(f"--skel-seed={self.config.dataset.skel_seed}")
         if self.config.dataset.labelling_session:
-            args.append(f"--labelling_session={self.config.dataset.labelling_session}")
+            args.append(f"--labelling-session={self.config.dataset.labelling_session}")
         args.extend(_compute_graph_selection_args(self.config.dataset))
 
         if self.config.dataset.sk_qc_path:
-            args.append(f"--sk_qc_path={self.config.dataset.sk_qc_path}")
+            args.append(f"--sk-qc-path={self.config.dataset.sk_qc_path}")
 
         if self.config.dataset.bids:
             args.append("--bids")
@@ -479,7 +479,7 @@ class PutTogetherEmbeddingsStage(PipelineStage):
     def build_args(self) -> list[str]:
         dataset = self.config.dataset
         output_path = _compute_combined_output_dir(self.config)
-        args = [_compute_region_embeddings_source(dataset), f"--output_path={output_path}"]
+        args = [_compute_region_embeddings_source(dataset), f"--output-path={output_path}"]
         if dataset.regions:
             args.extend(["--regions", *compute_region_model_names(dataset.regions)])
         if dataset.model:
@@ -516,26 +516,26 @@ class GenerateSnapshotsStage(PipelineStage):
 
     def build_args(self) -> list[str]:
         dataset = self.config.dataset
-        args = [f"--output_dir={_compute_snapshots_output_dir(dataset)}"]
+        args = [f"--output-dir={_compute_snapshots_output_dir(dataset)}"]
         embeddings_dir = _compute_snapshots_embeddings_dir(dataset)
         if embeddings_dir:
-            args.append(f"--embeddings_dir={embeddings_dir}")
+            args.append(f"--embeddings-dir={embeddings_dir}")
         morphologist_dir = _compute_morphologist_subjects_dir(dataset)
         if morphologist_dir:
-            args.append(f"--morphologist_dir={morphologist_dir}")
+            args.append(f"--morphologist-dir={morphologist_dir}")
         if self.config.dataset.crops_path:
-            args.append(f"--cortical_tiles_dir={self.config.dataset.crops_path}")
+            args.append(f"--cortical-tiles-dir={self.config.dataset.crops_path}")
         if self.config.dataset.reference_data_path:
-            args.append(f"--reference_data_dir={self.config.dataset.reference_data_path}")
+            args.append(f"--reference-data-dir={self.config.dataset.reference_data_path}")
         else:
             self.logger.warning(
                 "UMAP snapshots skipped: no reference data; set --reference-data-path to render them "
                 "(sulcal graph and cortical tiles snapshots still run)"
             )
         if self.config.dataset.champollion_data_root:
-            args.append(f"--champollion_data_root={self.config.dataset.champollion_data_root}")
+            args.append(f"--champollion-data-root={self.config.dataset.champollion_data_root}")
         if dataset.labelling_session:
-            args.append(f"--labelling_session={dataset.labelling_session}")
+            args.append(f"--labelling-session={dataset.labelling_session}")
         args.extend(_compute_graph_selection_args(dataset))
         if dataset.bids:
             args.append("--bids")

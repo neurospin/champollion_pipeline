@@ -564,19 +564,19 @@ class TestCorticalTilesWholeBrainAndOptionsMatchReadme:
         )
 
     def test_labelling_session_row_states_default(self):
-        """--labelling_session (REQ-LABELSESSION-01) must appear in 'All options' with its real default."""
+        """--labelling-session (REQ-LABELSESSION-01) must appear in 'All options' with its real default."""
 
-        assert "--labelling_session" in _real_option_strings(RunCorticalTiles), (
-            "sanity check: expected run_cortical_tiles.py to declare --labelling_session"
+        assert "--labelling-session" in _real_option_strings(RunCorticalTiles), (
+            "sanity check: expected run_cortical_tiles.py to declare --labelling-session"
         )
         rows = _cortical_tiles_options_rows()
-        assert "--labelling_session" in rows, (
-            "run_cortical_tiles.py declares --labelling_session but the usage.md Stage 2 'All options' table "
+        assert "--labelling-session" in rows, (
+            "run_cortical_tiles.py declares --labelling-session but the usage.md Stage 2 'All options' table "
             "has no row for it"
         )
-        assert LABELLING_SESSION_DEFAULT in rows["--labelling_session"], (
-            f"the --labelling_session row does not state its default '{LABELLING_SESSION_DEFAULT}': "
-            f"{rows['--labelling_session']!r}"
+        assert LABELLING_SESSION_DEFAULT in rows["--labelling-session"], (
+            f"the --labelling-session row does not state its default '{LABELLING_SESSION_DEFAULT}': "
+            f"{rows['--labelling-session']!r}"
         )
 
     def test_overwrite_row_is_listed(self):

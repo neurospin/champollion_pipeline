@@ -17,8 +17,8 @@ after it. `generate_snapshots` drives the whole stage and imports every module h
 | `output_qc.py` | Output QC of stage 6: the snapshot files a run expects, checked on the disk for `output_qc.tsv`, and their live counts (total, done, failed, skipped UMAP plots) written to `progress.json` (`SnapshotFileProgress`). |
 | `scan_rows.py` | Stage 6 scans as stage 2 keeps them: the stage 2 selection options (`ScanSelection`, `add_scan_selection_options`) and the scan keys with their graphs (`list_scan_graphs`), the rows the input QC judges and the sulcal snapshots render. |
 | `sulcal.py` | Sulcal graph snapshots: finds the subjects, their graphs and white meshes, plans one snapshot file per hemisphere (`plan_sulcal_snapshots`), and renders them with Anatomist. |
-| `tiles.py` | Cortical tiles snapshots: finds the completed regions and renders their region graphs with Anatomist. |
-| `umap.py` | UMAP snapshots: finds the embedding CSV files and their UMAP references, and draws the scatter plots with matplotlib (an `on_plot` callback after each plot). |
+| `tiles.py` | Cortical tiles snapshots: the tiles options (`add_tiles_options`), finds the completed regions and renders their region graphs with Anatomist. |
+| `umap.py` | UMAP snapshots: the UMAP options (`add_umap_reference_options`, `add_umap_model_options`), finds the embedding CSV files and their UMAP references, and draws the scatter plots with matplotlib (an `on_plot` callback after each plot). |
 
 ## Entry points
 

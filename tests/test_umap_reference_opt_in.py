@@ -74,7 +74,7 @@ class TestSnapshotsWarnWithoutReference:
             if record.levelno == logging.WARNING
             and record.name == SNAPSHOTS_LOGGER
             and "UMAP" in record.getMessage()
-            and "--reference_data_dir" in record.getMessage()
+            and "--reference-data-dir" in record.getMessage()
         ]
         assert len(warnings) == 1, warnings
 
@@ -88,7 +88,7 @@ class TestMainPassesNoReference:
         config.dataset.datasets_root = str(tmp_path / "MYDATASET")  # noqa: V101
         stage = main_module.GenerateSnapshotsStage("generate_snapshots", config, logging.getLogger(__name__))
         argv = stage.build_args()
-        assert not [token for token in argv if token.startswith("--reference_data_dir")], argv
+        assert not [token for token in argv if token.startswith("--reference-data-dir")], argv
 
 
 class TestNoTrackedReference:

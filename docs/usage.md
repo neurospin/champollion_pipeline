@@ -2,7 +2,9 @@
 
 The pipeline runs in 6 stages: T1 MRI → sulcal graphs → region crops → config → embeddings → combined embeddings → snapshots.
 
-The default Mask version is `canonical_corrected_26_1` (a breaking change: it was `canonical_25`). Pass `--masks canonical_25` to work on an old dataset or to rerun it with the old masks; `champollion-purge` and `champollion-prune` need `--masks canonical_25` for an old tree. Stage 2 stops with an error when a `canonical_corrected_26_1` mask is missing. UMAP snapshots (stage 6) stay opt-in through `--reference_data_dir` and need a locally fitted reference of the same Mask version. See [Mask versions](#mask-versions).
+The default Mask version is `canonical_corrected_26_1` (a breaking change: it was `canonical_25`). Pass `--masks canonical_25` to work on an old dataset or to rerun it with the old masks; `champollion-purge` and `champollion-prune` need `--masks canonical_25` for an old tree. Stage 2 stops with an error when a `canonical_corrected_26_1` mask is missing. UMAP snapshots (stage 6) stay opt-in through `--reference-data-dir` and need a locally fitted reference of the same Mask version. See [Mask versions](#mask-versions).
+
+Each stage script declares its options in kebab-case, such as `--output-path`; it still accepts the underscore spelling of such a flag as a deprecated alias, which logs one WARNING naming the kebab-case spelling.
 
 ## champollion-pipeline reference
 
@@ -205,21 +207,21 @@ Extract standardized 3D patches around 28 sulcal regions per hemisphere using *c
 pixi run champollion-cortical-tiles \
     /data/myproject/derivatives/morphologist-6.0 \
     /data/myproject/derivatives/ \
-    --path_to_graph "t1mri/default_acquisition/*/folds/3.1" \
-    --path_sk_with_hull "t1mri/default_acquisition/default_analysis/segmentation" \
+    --path-to-graph "t1mri/default_acquisition/*/folds/3.1" \
+    --path-sk-with-hull "t1mri/default_acquisition/default_analysis/segmentation" \
     --masks canonical_25
 ```
 
 - **First argument** — directory containing one folder per subject (the folder stage 1 writes, `derivatives/morphologist-6.0/`, or the `subjects/` folder of an existing tree that has one). This path may be read-only (e.g. a shared NFS database); the script never writes to it.
 - **Second argument** — derivatives parent directory. Crops are written to `{output}/cortical_tiles-2026/crops/{masks_version}/2mm/` (`{masks_version}` defaults to `canonical_corrected_26_1`, see [Mask versions](#mask-versions)).
-- **`--path_sk_with_hull`** — required; there is no default, since the sub-path under a subject's Morphologist output depends on your acquisition/analysis naming.
-- **`--path_to_graph`** — optional. Without it, stage 2 finds the graphs of each subject folder by graph discovery (any `.arg` file below the subject folder; a labelled graph is listed in preference to an unlabelled one, then the first in natural path order) and hands cortical_tiles a `--graphs` map. A subject folder holding graphs of several labelling sets stops the run with status 2 unless a `--scan-choices` `graph_label` or a `--graph_label` value it holds names one.
+- **`--path-sk-with-hull`** — required; there is no default, since the sub-path under a subject's Morphologist output depends on your acquisition/analysis naming.
+- **`--path-to-graph`** — optional. Without it, stage 2 finds the graphs of each subject folder by graph discovery (any `.arg` file below the subject folder; a labelled graph is listed in preference to an unlabelled one, then the first in natural path order) and hands cortical_tiles a `--graphs` map. A subject folder holding graphs of several labelling sets stops the run with status 2 unless a `--scan-choices` `graph_label` or a `--graph-label` value it holds names one.
 
-`--path_to_graph` supports wildcards (`*`) for variable path segments (e.g. an acquisition or analysis label that differs per subject); `*` is the only wildcard, other glob characters are taken literally.
+`--path-to-graph` supports wildcards (`*`) for variable path segments (e.g. an acquisition or analysis label that differs per subject); `*` is the only wildcard, other glob characters are taken literally.
 
-Given `--path_to_graph` and without `--bids`, Stage 2 requires it, read with `*` as a wildcard, to match exactly one folder per subject. `{output}/cortical_tiles-2026/labelling_qc.tsv` holds one row per subject with a fused whole-brain volume; a subject whose `--path_to_graph` matches no folder or two or more folders gets qc 0 there and is left out of the whole-brain output, with one warning naming it: `--path_to_graph '<pattern>' matches no folder for <ids>`, or `--path_to_graph '<pattern>' matches several folders for <ids> (ambiguous, not guessed)`. Leaving a subject out of the whole-brain output for a `--path_to_graph` match other than exactly one folder does not change the exit status of Stage 2. The crops are another matter: a subject matching no folder has no graph, so its crops are skipped too and the stage reports a partial run (exit status 3); a subject matching two or more folders keeps the crops cortical_tiles builds from one of them.
+Given `--path-to-graph` and without `--bids`, Stage 2 requires it, read with `*` as a wildcard, to match exactly one folder per subject. `{output}/cortical_tiles-2026/labelling_qc.tsv` holds one row per subject with a fused whole-brain volume; a subject whose `--path-to-graph` matches no folder or two or more folders gets qc 0 there and is left out of the whole-brain output, with one warning naming it: `--path-to-graph '<pattern>' matches no folder for <ids>`, or `--path-to-graph '<pattern>' matches several folders for <ids> (ambiguous, not guessed)`. Leaving a subject out of the whole-brain output for a `--path-to-graph` match other than exactly one folder does not change the exit status of Stage 2. The crops are another matter: a subject matching no folder has no graph, so its crops are skipped too and the stage reports a partial run (exit status 3); a subject matching two or more folders keeps the crops cortical_tiles builds from one of them.
 
-Given `--path_to_graph` and with `--bids`, Stage 2 requires it to match exactly one folder under the subject folder (the volume id up to its first `_`) whose `ses-`, `acq-` and `run-` labels, appended to the subject label, equal the volume id: for the volume id `sub-01_ses-1`, `--path_to_graph "*/anat/graph"` selects `ses-1/anat/graph` and never `ses-2/anat/graph`. Labels outside the subject folder do not count.
+Given `--path-to-graph` and with `--bids`, Stage 2 requires it to match exactly one folder under the subject folder (the volume id up to its first `_`) whose `ses-`, `acq-` and `run-` labels, appended to the subject label, equal the volume id: for the volume id `sub-01_ses-1`, `--path-to-graph "*/anat/graph"` selects `ses-1/anat/graph` and never `ses-2/anat/graph`. Labels outside the subject folder do not count.
 
 **Verify** that 28 sulcal region folders were created:
 
@@ -229,7 +231,7 @@ ls /data/myproject/derivatives/cortical_tiles-2026/crops/canonical_25/2mm
 
 ### Whole-brain volume
 
-After the per-region crops, the same run fuses the left and right hemisphere skeletons into a single whole-brain volume and strips the ventricle from it. The result is written to `{output}/cortical_tiles-2026/whole_brain/F/` (one volume per subject). The ventricle is located from each subject's labelled Morphologist graph. By default the session is chosen per subject: the first of `deepcnn_session_auto` and `default_session_auto` that holds a labelled graph; `--labelling_session` forces one session for all subjects. Subjects with no labelled graph in the session(s) searched (sulcal recognition is required: typically Morphologist was run without it) are left out of the whole-brain output with one warning naming them. Their crops are unaffected, and leaving them out does not change the exit status of Stage 2: it stays the one the crops give (0, or 3 for a partial run).
+After the per-region crops, the same run fuses the left and right hemisphere skeletons into a single whole-brain volume and strips the ventricle from it. The result is written to `{output}/cortical_tiles-2026/whole_brain/F/` (one volume per subject). The ventricle is located from each subject's labelled Morphologist graph. By default the session is chosen per subject: the first of `deepcnn_session_auto` and `default_session_auto` that holds a labelled graph; `--labelling-session` forces one session for all subjects. Subjects with no labelled graph in the session(s) searched (sulcal recognition is required: typically Morphologist was run without it) are left out of the whole-brain output with one warning naming them. Their crops are unaffected, and leaving them out does not change the exit status of Stage 2: it stays the one the crops give (0, or 3 for a partial run).
 
 If crop generation fails (the cortical_tiles subprocess exits with a non-zero code), the command returns that code immediately: mask `.npy` generation and whole-brain fusion are skipped for that run, so no whole-brain volume is built from incomplete hemisphere data.
 
@@ -247,9 +249,9 @@ sub-002         0   Motion artefact
 pixi run champollion-cortical-tiles \
     /data/myproject/derivatives/morphologist-6.0 \
     /data/myproject/derivatives/ \
-    --path_to_graph "t1mri/default_acquisition/*/folds/3.1" \
-    --path_sk_with_hull "t1mri/default_acquisition/default_analysis/segmentation" \
-    --sk_qc_path /path/to/qc.tsv
+    --path-to-graph "t1mri/default_acquisition/*/folds/3.1" \
+    --path-sk-with-hull "t1mri/default_acquisition/default_analysis/segmentation" \
+    --sk-qc-path /path/to/qc.tsv
 ```
 
 ### Skeleton seed
@@ -272,22 +274,22 @@ Datasets whose crops were built before the `skel_seed` key existed used clock-se
 - `champollion-purge` and `champollion-prune` act on `crops/<masks>/2mm` for `--masks` (default `canonical_corrected_26_1`) and leave other `crops/<version>/` trees untouched. For a tree built with `canonical_25`, pass `--masks canonical_25`.
 - Stage 2 (cortical tiles) stops with an error when a `canonical_corrected_26_1` mask is missing; it writes no crops in that case.
 - In stage 4 (embeddings), `--masks` follows `--model-version` or the local models folder name, so a `canonical_25` model set keeps reading `canonical_25` crops; the default applies only when neither names a version.
-- UMAP snapshots stay opt-in through `--reference_data_dir` and need a locally fitted UMAP reference of the same Mask version as the embeddings; no reference is shipped.
+- UMAP snapshots stay opt-in through `--reference-data-dir` and need a locally fitted UMAP reference of the same Mask version as the embeddings; no reference is shipped.
 
 <details>
 <summary>All options</summary>
 
 | Option | Argument | Default | Effect |
 |---|---|---|---|
-| `--path_to_graph` | `PATTERN` | none: graph discovery | Optional. Glob pattern to `.arg` graph files, relative to the subjects dir; `*` matches a variable path segment. Without it, graphs are found by graph discovery. |
-| `--graph_label` | `LABEL` | none | Label of a labelling set: the text after the last underscore of a graph folder name (`auto` for `default_session_auto`). Repeatable, in priority order: a subject folder holding several labelling sets and no `--scan-choices` `graph_label` keeps the first given label it holds. Without one, several labelling sets in a subject folder stop the run with status 2. |
-| `--session` | `REGEX` | empty: no `ses-` filter, every session is its own scan | Regular expression matched at the start of the `ses-` folder name of a graph (Python `re.match`); graphs of other sessions are left out of the graphs map; a value equal to a `ses-` folder name of the input selects that folder alone. Read with `--bids`. Without `--bids`, it matches the t1mri acquisition folder name of a classic subject folder the same way: every acquisition folder it matches is kept, and graphs of other acquisitions are left out of the graphs map (with `--path_to_graph` too). |
-| `--run` | `REGEX` | empty: no `run-` filter, every run is its own scan | Regular expression matched at the start of the `run-` folder name of a graph (Python `re.match`); graphs of other runs are left out of the graphs map; a value equal to a `run-` folder name of the input selects that folder alone. Read with `--bids` and without `--path_to_graph`. |
-| `--analysis` | `REGEX` | empty: no `ana-` filter, every analysis is its own scan | Regular expression matched at the start of the `ana-` folder name of a graph (Python `re.match`); graphs of other analyses are left out of the graphs map; a value equal to an `ana-` folder name of the input selects that folder alone. Read with `--bids` and without `--path_to_graph`. |
-| `--scan-choices` | `FILE` | empty: no file | Tab-separated file with a header line and the columns `participant_id`, `acquisition` (empty for a subject folder holding no t1mri folder), `graph_label` and `graph_folder` (the last two optional). Without `--bids`, for each subject folder named, only the graphs of the t1mri acquisition folders on its lines are listed in the graphs map (one line per acquisition folder; with `--path_to_graph` too); in both modes, only the graphs of its `graph_label` labelling set and of its `graph_folder` folders. A wrong acquisition cell stops the run with status 2. |
-| `--path_sk_with_hull` | `SUBPATH` | none: required | **Required.** Skeleton-with-hull sub-path, relative to the subjects dir. |
-| `--sk_qc_path` | `PATH` | none: every subject is processed | Path to QC TSV file (`participant_id` and `qc` columns, see [QC File](#qc-file)); subjects with `qc` 0 are skipped |
-| `--sk_qc_input_only` | - | off | Limit the input QC to the subjects of the input: an id of the `--sk_qc_path` file with no input subject folder gets no `input_qc.tsv` row. For a run on part of the cohort the file covers. |
+| `--path-to-graph` | `PATTERN` | none: graph discovery | Optional. Glob pattern to `.arg` graph files, relative to the subjects dir; `*` matches a variable path segment. Without it, graphs are found by graph discovery. |
+| `--graph-label` | `LABEL` | none | Label of a labelling set: the text after the last underscore of a graph folder name (`auto` for `default_session_auto`). Repeatable, in priority order: a subject folder holding several labelling sets and no `--scan-choices` `graph_label` keeps the first given label it holds. Without one, several labelling sets in a subject folder stop the run with status 2. |
+| `--session` | `REGEX` | empty: no `ses-` filter, every session is its own scan | Regular expression matched at the start of the `ses-` folder name of a graph (Python `re.match`); graphs of other sessions are left out of the graphs map; a value equal to a `ses-` folder name of the input selects that folder alone. Read with `--bids`. Without `--bids`, it matches the t1mri acquisition folder name of a classic subject folder the same way: every acquisition folder it matches is kept, and graphs of other acquisitions are left out of the graphs map (with `--path-to-graph` too). |
+| `--run` | `REGEX` | empty: no `run-` filter, every run is its own scan | Regular expression matched at the start of the `run-` folder name of a graph (Python `re.match`); graphs of other runs are left out of the graphs map; a value equal to a `run-` folder name of the input selects that folder alone. Read with `--bids` and without `--path-to-graph`. |
+| `--analysis` | `REGEX` | empty: no `ana-` filter, every analysis is its own scan | Regular expression matched at the start of the `ana-` folder name of a graph (Python `re.match`); graphs of other analyses are left out of the graphs map; a value equal to an `ana-` folder name of the input selects that folder alone. Read with `--bids` and without `--path-to-graph`. |
+| `--scan-choices` | `FILE` | empty: no file | Tab-separated file with a header line and the columns `participant_id`, `acquisition` (empty for a subject folder holding no t1mri folder), `graph_label` and `graph_folder` (the last two optional). Without `--bids`, for each subject folder named, only the graphs of the t1mri acquisition folders on its lines are listed in the graphs map (one line per acquisition folder; with `--path-to-graph` too); in both modes, only the graphs of its `graph_label` labelling set and of its `graph_folder` folders. A wrong acquisition cell stops the run with status 2. |
+| `--path-sk-with-hull` | `SUBPATH` | none: required | **Required.** Skeleton-with-hull sub-path, relative to the subjects dir. |
+| `--sk-qc-path` | `PATH` | none: every subject is processed | Path to QC TSV file (`participant_id` and `qc` columns, see [QC File](#qc-file)); subjects with `qc` 0 are skipped |
+| `--sk-qc-input-only` | - | off | Limit the input QC to the subjects of the input: an id of the `--sk-qc-path` file with no input subject folder gets no `input_qc.tsv` row. For a run on part of the cohort the file covers. |
 | `--njobs` | `N` | the CPU count minus 2, between 1 and 22 | Number of CPU cores allowed to use; a value at or above the CPU count logs a warning |
 | `--region-file` | `PATH` | none | Accepted but currently has no effect (dead code upstream) — do not rely on it. |
 | `--input-types` | `skeleton` and/or `foldlabel` | `skeleton foldlabel` | Input types to generate (one or more, space-separated). |
@@ -295,7 +297,7 @@ Datasets whose crops were built before the `skel_seed` key existed used clock-se
 | `--region-masks` | `NAME=VERSION [NAME=VERSION ...]` | none: every region is cropped with the `--masks` version | Mask version of each region model: `NAME` is a Sulcal region without dots, then `_left` or `_right` (e.g. `SC-sylv_left=canonical_25`); `VERSION` a known Mask version. Each hemisphere's crops are written to `{output}/cortical_tiles-2026/crops/<VERSION>/2mm/<region>`, one crop pass per Mask version; the `crops_complete.marker` of each version folder lists the region model names cropped there, so a later run crops only the names it lacks, and the output QC reads each hemisphere in its version folder. A subject with an empty skeleton crop in any pass loses its crops in every pass; the whole-brain volume is fused once, after the last pass. Exits with status 2 beside `--masks`, for a name outside the 56 region model names, and for a hemisphere of the run that the map leaves out. |
 | `--regions` | `REGION ...` | all 28 regions | Restrict to specific sulcal regions (space-separated) |
 | `--skel-seed` | `SEED` (integer) | none: the `skel_seed` key of `{output}/pipeline_loop_2mm.json` (42 in the shipped template) | Skeleton seed for the 2 mm re-skeletonization. Without the option, the `skel_seed` key of `{output}/pipeline_loop_2mm.json` sets the seed. Pipeline config: `dataset.skel_seed`; null (the default) leaves the `pipeline_loop_2mm.json` value in effect. |
-| `--labelling_session` | `SESSION` | per subject, the first of `deepcnn_session_auto` and `default_session_auto` that holds a labelled graph | Morphologist labelling session whose labelled graphs locate the ventricle for whole-brain removal (e.g. `0_auto`), for all subjects. |
+| `--labelling-session` | `SESSION` | per subject, the first of `deepcnn_session_auto` and `default_session_auto` that holds a labelled graph | Morphologist labelling session whose labelled graphs locate the ventricle for whole-brain removal (e.g. `0_auto`), for all subjects. |
 | `--overwrite` | - | off | Regenerate crops even if crops for the requested mask version already exist; without it the run keeps crops holding `crops_complete.marker` and regenerates crops without it, with a warning. Also removes legacy unversioned `crops/2mm/` crops when they conflict with versioned ones. |
 | `--bids` | - | off | Input is BIDS-named (`sub-`, `ses-`, `run-` prefixed files); passed on to the pipeline JSON config and to the whole-brain ventricle removal |
 | `--allow-prefix-ids` | - | off | Deprecated, no effect: a subject ID that strictly prefixes another (e.g. `sub-1` and `sub-10`) is accepted, as cortical_tiles matches subject folders exactly; logs a warning |
@@ -327,15 +329,15 @@ This writes region YAML files to `configs/dataset/myproject/` and sets `dataset_
 
 ### Non-standard derivatives layout
 
-If your crops live outside `derivatives/cortical_tiles-2026/` (e.g. a legacy dataset under `deep_folding-2025/`), add `--external_crops`:
+If your crops live outside `derivatives/cortical_tiles-2026/` (e.g. a legacy dataset under `deep_folding-2025/`), add `--external-crops`:
 
 ```bash
 #    /data/myproject/derivatives/deep_folding-2025/crops/2mm: legacy crop path
-#    --external_crops: use the exact crop path instead of the standard derivatives layout
+#    --external-crops: use the exact crop path instead of the standard derivatives layout
 pixi run champollion-config \
     /data/myproject/derivatives/deep_folding-2025/crops/2mm \
     --dataset myproject \
-    --external_crops \
+    --external-crops \
     --output /data/myproject/derivatives/champollion_V1/configs
 ```
 
@@ -356,12 +358,12 @@ pixi run champollion-config \
 | Option | Argument | Default | Effect |
 |---|---|---|---|
 | `--dataset` | `NAME` | none: required | **Required.** Name of the dataset, used in the YAML files and their paths. |
-| `--champollion_loc` | `PATH` | `external/champollion_V1` (in the pipeline checkout) | Path to champollion_V1 checkout. Read only by default — never written to unless `--output` / `--external-config` point inside it. |
+| `--champollion-loc` | `PATH` | `external/champollion_V1` (in the pipeline checkout) | Path to champollion_V1 checkout. Read only by default — never written to unless `--output` / `--external-config` point inside it. |
 | `--output` | `DIR` | `<D>/<dataset>/derivatives/champollion_V1/configs`, `<D>` being the parent of the `<dataset>` directory in `crop_path` | Configs root; region YAMLs land at `{output}/dataset/{dataset}/`. |
-| `--external_crops` | - | off | Use the exact crop path instead of assuming the standard derivatives layout; `--dataset` still names the config files. |
+| `--external-crops` | - | off | Use the exact crop path instead of assuming the standard derivatives layout; `--dataset` still names the config files. |
 | `--external-config` | `PATH` | `{configs root}/dataset_localization/` | Where to write `local.yaml`: a directory (file lands at `{dir}/dataset_localization/{localization}.yaml`) or a file path. |
 | `--masks` | `VERSION` | `canonical_corrected_26_1` | Mask version tag; must match the value used in stage 2 (see [Mask versions](#mask-versions)) |
-| `--region-masks` | `NAME=VERSION [NAME=VERSION ...]` | none: every region reads the `--masks` crops | Mask version of each region model: `NAME` is a Sulcal region without dots, then `_left` or `_right` (e.g. `SC-sylv_left=canonical_25`); `VERSION` a known Mask version. Each region model's YAML is written from the `crops/<VERSION>/2mm` folder of the dataset derivatives. Exits with status 2 beside `--masks` or `--external_crops`, and for a region folder of `crop_path` that the map leaves out. |
+| `--region-masks` | `NAME=VERSION [NAME=VERSION ...]` | none: every region reads the `--masks` crops | Mask version of each region model: `NAME` is a Sulcal region without dots, then `_left` or `_right` (e.g. `SC-sylv_left=canonical_25`); `VERSION` a known Mask version. Each region model's YAML is written from the `crops/<VERSION>/2mm` folder of the dataset derivatives. Exits with status 2 beside `--masks` or `--external-crops`, and for a region folder of `crop_path` that the map leaves out. |
 | `--localization` | `NAME` | `local` | Name of the `dataset_localization` preset to write (e.g. `local`, `jean-zay`); must match the value `champollion-train` uses |
 | `--log` | `PATH` (optional) | none: no run log | Copy the run output (stdout, stderr, child processes) into a run-log file at `PATH`; a bare `--log` writes it in the stage's default folder (see [Run logs](#run-logs)) |
 | `--profile` | `DIR` | none: no profiling | Profile this run and its Python children into `DIR` (same as `CHAMPOLLION_PROFILE=DIR`) |
@@ -479,8 +481,8 @@ In a pipeline Config file the cache directory is the key `dataset.models_cache`,
 | `--auto` | - | off: a models source that is not found asks for a local copy | When the models source is not found, download the `--model-version` subfolder of the Hugging Face repository `neurospin/Champollion_V1` (the whole repository without `--model-version`) with no prompt, and log the download at INFO. `champollion-pipeline --auto` passes this option to stage 4. |
 | `--models-cache` | `DIR` | `{datasets_root}/derivatives/champollion_V1/models_cache/` | Directory for downloaded and extracted models. A relative path resolves against the current working directory. Pipeline config: `dataset.models_cache`. |
 | `--run-cka` | - | off | Run CKA coherence test after embeddings |
-| `--cortical_version` | `NAME` | `cortical_tiles-2026` | Override the cortical tiles derivatives folder name; crops are read from `<datasets_root>/derivatives/<cortical_version>/crops/<masks>/2mm` |
-| `--legacy` | - | off | Shorthand for `--cortical_version deep_folding-2025` (for older datasets) |
+| `--cortical-version` | `NAME` | `cortical_tiles-2026` | Override the cortical tiles derivatives folder name; crops are read from `<datasets_root>/derivatives/<cortical_version>/crops/<masks>/2mm` |
+| `--legacy` | - | off | Shorthand for `--cortical-version deep_folding-2025` (for older datasets) |
 | `--profiling` | - | off | Deprecated, removed in 2.0: use `--profile DIR` instead. Enables Python profiling (cProfile) of this process only |
 | `--log` | `PATH` (optional) | none: no run log | Copy the run output (stdout, stderr, child processes) into a run-log file at `PATH`; a bare `--log` writes it in the stage's default folder (see [Run logs](#run-logs)) |
 | `--profile` | `DIR` | none: no profiling | Profile this run and its Python children into `DIR` (same as `CHAMPOLLION_PROFILE=DIR`) |
@@ -536,10 +538,10 @@ Collect the per-region embedding CSVs into a single output directory:
 
 ```bash
 #    /data/myproject/derivatives/champollion_V1/canonical_25/region_embeddings/: region_embeddings/ dir written by stage 4
-#    --output_path /data/myproject/derivatives/champollion_V1/canonical_25/embeddings/: destination for the combined CSVs
+#    --output-path /data/myproject/derivatives/champollion_V1/canonical_25/embeddings/: destination for the combined CSVs
 pixi run champollion-combine \
     /data/myproject/derivatives/champollion_V1/canonical_25/region_embeddings/ \
-    --output_path /data/myproject/derivatives/champollion_V1/canonical_25/embeddings/
+    --output-path /data/myproject/derivatives/champollion_V1/canonical_25/embeddings/
 ```
 
 This copies each region's `full_embeddings.csv` to `{output_path}/{region}_embeddings.csv`.
@@ -549,7 +551,7 @@ When the embeddings step output holds model ids (see [Models of one region](#mod
 ```bash
 pixi run champollion-combine \
     /data/myproject/derivatives/champollion_V1/canonical_25/region_embeddings/ \
-    --output_path /data/myproject/derivatives/champollion_V1/canonical_25/embeddings/ \
+    --output-path /data/myproject/derivatives/champollion_V1/canonical_25/embeddings/ \
     --model run_b
 ```
 
@@ -564,7 +566,7 @@ ls /data/myproject/derivatives/champollion_V1/canonical_25/embeddings/*.csv | wc
 
 | Option | Argument | Default | Effect |
 |---|---|---|---|
-| `--output_path` | `DIR` | none: required | **Required.** Folder where the combined embeddings are written: `{output_path}/{region}_embeddings.csv`, or `<output_path>/<model id>/<region>_embeddings.csv` per model id |
+| `--output-path` | `DIR` | none: required | **Required.** Folder where the combined embeddings are written: `{output_path}/{region}_embeddings.csv`, or `<output_path>/<model id>/<region>_embeddings.csv` per model id |
 | `--model` | `ID` | none: every model id found gets its own folder | Model id to combine: only `<output_path>/<model id>/` is written; an id matching no model id stops the run with an error |
 | `--regions` | `REGION ...` | the 28 default regions in both hemispheres | Region model names to check and collect (space-separated, e.g. `SC-sylv_left SC-sylv_right`) |
 | `--log` | `PATH` (optional) | none: no run log | Copy the run output (stdout, stderr, child processes) into a run-log file at `PATH`; a bare `--log` writes it in the stage's default folder (see [Run logs](#run-logs)) |
@@ -578,55 +580,55 @@ ls /data/myproject/derivatives/champollion_V1/canonical_25/embeddings/*.csv | wc
 Generate visualizations: sulcal graph meshes, cortical tile masks, and UMAP scatter plots projecting your subjects onto a pre-trained reference embedding space.
 
 ```bash
-#    --embeddings_dir /data/myproject/derivatives/champollion_V1/canonical_25/embeddings/: stage 5 output
-#    --reference_data_dir /data/myproject/reference_data/: pre-trained UMAP models (not shipped — see below)
-#    --output_dir /data/myproject/derivatives/champollion_V1/canonical_25/snapshots/: where to write images
+#    --embeddings-dir /data/myproject/derivatives/champollion_V1/canonical_25/embeddings/: stage 5 output
+#    --reference-data-dir /data/myproject/reference_data/: pre-trained UMAP models (not shipped — see below)
+#    --output-dir /data/myproject/derivatives/champollion_V1/canonical_25/snapshots/: where to write images
 pixi run champollion-snapshots \
-    --embeddings_dir /data/myproject/derivatives/champollion_V1/canonical_25/embeddings/ \
-    --reference_data_dir /data/myproject/reference_data/ \
-    --output_dir /data/myproject/derivatives/champollion_V1/canonical_25/snapshots/
+    --embeddings-dir /data/myproject/derivatives/champollion_V1/canonical_25/embeddings/ \
+    --reference-data-dir /data/myproject/reference_data/ \
+    --output-dir /data/myproject/derivatives/champollion_V1/canonical_25/snapshots/
 ```
 
-Add `--morphologist_dir` and `--cortical_tiles_dir` to also generate mesh and mask snapshots:
+Add `--morphologist-dir` and `--cortical-tiles-dir` to also generate mesh and mask snapshots:
 
 ```bash
-#    --morphologist_dir /data/myproject/derivatives/morphologist-6.0/: for sulcal graph mesh snapshots
-#    --cortical_tiles_dir /data/myproject/derivatives/cortical_tiles-2026/crops/canonical_25/2mm/: for tile mask snapshots
+#    --morphologist-dir /data/myproject/derivatives/morphologist-6.0/: for sulcal graph mesh snapshots
+#    --cortical-tiles-dir /data/myproject/derivatives/cortical_tiles-2026/crops/canonical_25/2mm/: for tile mask snapshots
 pixi run champollion-snapshots \
-    --morphologist_dir /data/myproject/derivatives/morphologist-6.0/ \
-    --cortical_tiles_dir /data/myproject/derivatives/cortical_tiles-2026/crops/canonical_25/2mm/ \
-    --embeddings_dir /data/myproject/derivatives/champollion_V1/canonical_25/embeddings/ \
-    --reference_data_dir /data/myproject/reference_data/ \
-    --output_dir /data/myproject/derivatives/champollion_V1/canonical_25/snapshots/
+    --morphologist-dir /data/myproject/derivatives/morphologist-6.0/ \
+    --cortical-tiles-dir /data/myproject/derivatives/cortical_tiles-2026/crops/canonical_25/2mm/ \
+    --embeddings-dir /data/myproject/derivatives/champollion_V1/canonical_25/embeddings/ \
+    --reference-data-dir /data/myproject/reference_data/ \
+    --output-dir /data/myproject/derivatives/champollion_V1/canonical_25/snapshots/
 ```
 
 Use `--sulcal-only`, `--tiles-only`, or `--umap-only` to generate only one snapshot type.
 
-When `--embeddings_dir` holds one folder per model id (the stage 5 output for several models), add `--model <id>` to choose the model id folder `<embeddings_dir>/<id>` that the UMAP snapshots render. Without `--model`, a flat folder or the only model id folder is used; two or more model id folders are refused with an error naming each one.
+When `--embeddings-dir` holds one folder per model id (the stage 5 output for several models), add `--model <id>` to choose the model id folder `<embeddings_dir>/<id>` that the UMAP snapshots render. Without `--model`, a flat folder or the only model id folder is used; two or more model id folders are refused with an error naming each one.
 
 ```bash
 pixi run champollion-snapshots \
-    --embeddings_dir /data/myproject/derivatives/champollion_V1/canonical_25/embeddings/ \
-    --reference_data_dir /data/myproject/reference_data/ \
-    --output_dir /data/myproject/derivatives/champollion_V1/canonical_25/snapshots/ \
+    --embeddings-dir /data/myproject/derivatives/champollion_V1/canonical_25/embeddings/ \
+    --reference-data-dir /data/myproject/reference_data/ \
+    --output-dir /data/myproject/derivatives/champollion_V1/canonical_25/snapshots/ \
     --model run_b
 ```
 
 ### UMAP Visualization
 
-UMAP scatter plots project each subject's sulcal embeddings onto pre-trained 2D maps (one per region and hemisphere). Each plot shows a reference cloud of embeddings from a large pre-trained cohort, with the new subject highlighted. `--reference_data_dir` points at a directory of pre-trained UMAP artifacts (`umap_{region}_{hemi}.pkl` / `_coords.npy`) that contain no subject identifiers; this directory is **not shipped in the repository** (it's gitignored) — obtain it separately and pass its path explicitly. UMAP snapshots need a locally fitted UMAP reference of the same Mask version as the embeddings; without `--reference_data_dir` the UMAP step is skipped with one warning.
+UMAP scatter plots project each subject's sulcal embeddings onto pre-trained 2D maps (one per region and hemisphere). Each plot shows a reference cloud of embeddings from a large pre-trained cohort, with the new subject highlighted. `--reference-data-dir` points at a directory of pre-trained UMAP artifacts (`umap_{region}_{hemi}.pkl` / `_coords.npy`) that contain no subject identifiers; this directory is **not shipped in the repository** (it's gitignored) — obtain it separately and pass its path explicitly. UMAP snapshots need a locally fitted UMAP reference of the same Mask version as the embeddings; without `--reference-data-dir` the UMAP step is skipped with one warning.
 
-By default all regions with an available embedding CSV and a pre-trained model are plotted. Restrict to specific regions with `--umap_region`:
+By default all regions with an available embedding CSV and a pre-trained model are plotted. Restrict to specific regions with `--umap-region`:
 
 ```bash
 pixi run champollion-snapshots \
-    --embeddings_dir /path/to/embeddings/ \
-    --reference_data_dir /path/to/reference_data/ \
-    --output_dir /path/to/snapshots/ \
-    --umap-only --umap_region FColl-SRh  # restrict to a single region
+    --embeddings-dir /path/to/embeddings/ \
+    --reference-data-dir /path/to/reference_data/ \
+    --output-dir /path/to/snapshots/ \
+    --umap-only --umap-region FColl-SRh  # restrict to a single region
 ```
 
-Without `--model`, when `--embeddings_dir` holds two or more model id folders, `--auto` renders the first model id folder in sorted order and logs one INFO record naming it. The full pipeline passes `--auto` on to this stage when it runs with `--auto`.
+Without `--model`, when `--embeddings-dir` holds two or more model id folders, `--auto` renders the first model id folder in sorted order and logs one INFO record naming it. The full pipeline passes `--auto` on to this stage when it runs with `--auto`.
 
 ### Multiple acquisitions per subject
 
@@ -635,9 +637,9 @@ Stage 6 keeps the scans stage 2 keeps. A scan is keyed `<subject>_<acquisition>`
 ```bash
 #    --subject sub-001 --acquisition wk40: acquisition label to disambiguate multiple time points
 pixi run champollion-snapshots \
-    --morphologist_dir /path/to/subjects/ \
+    --morphologist-dir /path/to/subjects/ \
     --subject sub-001 --acquisition wk40 \
-    --output_dir /path/to/snapshots/ --sulcal-only
+    --output-dir /path/to/snapshots/ --sulcal-only
 ```
 
 <details>
@@ -645,30 +647,30 @@ pixi run champollion-snapshots \
 
 | Option | Argument | Default | Effect |
 |---|---|---|---|
-| `--morphologist_dir` | `DIR` | none | Path to Morphologist output (for sulcal graph snapshots) |
+| `--morphologist-dir` | `DIR` | none | Path to Morphologist output (for sulcal graph snapshots) |
 | `--subject` | `NAME` | the first scan found | Subject folder name to narrow the scans to (e.g. `sub_0001`) |
 | `--acquisition` | `NAME` | all acquisitions: the first scan in natural order of the scan keys whose `input_qc.tsv` row has `qc` 1 | Acquisition label to narrow the scans to when a subject has several (e.g. `wk30`, `wk40`) |
-| `--cortical_tiles_dir` | `DIR` | none | Path to `crops/{masks_version}/2mm/` (for tiles mask snapshots) |
-| `--embeddings_dir` | `DIR` | none | Path to combined embeddings (for UMAP scatter plots) |
-| `--reference_data_dir` | `DIR` | none: the UMAP step is skipped with one warning | Path to pre-trained UMAP models and reference coordinates (not shipped in the repo, gitignored — obtain separately) |
-| `--umap_region` | `REGION[,REGION...]` | all regions with an available embedding CSV and a pre-trained model | Comma-separated region name(s) to plot (e.g. `FColl-SRh,S.Or.`) |
-| `--output_dir` | `DIR` | none: required | **Required.** Directory to save snapshot images |
+| `--cortical-tiles-dir` | `DIR` | none | Path to `crops/{masks_version}/2mm/` (for tiles mask snapshots) |
+| `--embeddings-dir` | `DIR` | none | Path to combined embeddings (for UMAP scatter plots) |
+| `--reference-data-dir` | `DIR` | none: the UMAP step is skipped with one warning | Path to pre-trained UMAP models and reference coordinates (not shipped in the repo, gitignored — obtain separately) |
+| `--umap-region` | `REGION[,REGION...]` | all regions with an available embedding CSV and a pre-trained model | Comma-separated region name(s) to plot (e.g. `FColl-SRh,S.Or.`) |
+| `--output-dir` | `DIR` | none: required | **Required.** Directory to save snapshot images |
 | `--sulcal-only` | - | off | Generate only the sulcal graph snapshots |
 | `--tiles-only` | - | off | Generate only the cortical tiles snapshots |
 | `--umap-only` | - | off | Generate only the UMAP scatter plots |
 | `--width` | `PIXELS` | `800` | Snapshot width |
 | `--height` | `PIXELS` | `600` | Snapshot height |
-| `--tiles_level` | `LEVEL` (0-3) | `1` | Cortical tiles level to visualize: the region threshold level |
-| `--champollion_data_root` | `DIR` | the cortical_tiles config, overridable via `CHAMPOLLION_DATA_ROOT` | Directory containing `mask/2mm/regions/meshes/` for tile snapshots. Pipeline config: `dataset.champollion_data_root`. |
-| `--labelling_session` | `SESSION` | per hemisphere, the first of `deepcnn_session_auto` and `default_session_auto` that holds one of its graphs | Morphologist labelling session whose labelled graph the sulcal snapshot uses (e.g. `deepcnn_session_auto`). A hemisphere with no graph in the given session keeps all its graphs. Pipeline config: `dataset.labelling_session`. |
-| `--graph_label` | `LABEL` | none | As `run_cortical_tiles.py --graph_label`: the labelling set kept, in priority order, repeatable; it selects the graphs the snapshots input QC judges and the sulcal snapshots render. Pipeline config: `dataset.graph_label`. |
+| `--tiles-level` | `LEVEL` (0-3) | `1` | Cortical tiles level to visualize: the region threshold level |
+| `--champollion-data-root` | `DIR` | the cortical_tiles config, overridable via `CHAMPOLLION_DATA_ROOT` | Directory containing `mask/2mm/regions/meshes/` for tile snapshots. Pipeline config: `dataset.champollion_data_root`. |
+| `--labelling-session` | `SESSION` | per hemisphere, the first of `deepcnn_session_auto` and `default_session_auto` that holds one of its graphs | Morphologist labelling session whose labelled graph the sulcal snapshot uses (e.g. `deepcnn_session_auto`). A hemisphere with no graph in the given session keeps all its graphs. Pipeline config: `dataset.labelling_session`. |
+| `--graph-label` | `LABEL` | none | As `run_cortical_tiles.py --graph-label`: the labelling set kept, in priority order, repeatable; it selects the graphs the snapshots input QC judges and the sulcal snapshots render. Pipeline config: `dataset.graph_label`. |
 | `--session` | `REGEX` | empty: no filter | As `run_cortical_tiles.py --session`: the session or acquisition folders kept; it selects the graphs the snapshots input QC judges and the sulcal snapshots render. With the sulcal step selected, an invalid regular expression (or, with `--bids`, one given to `--run` or `--analysis`) ends the run with exit status 2 before any snapshot. Pipeline config: `dataset.session`. |
 | `--run` | `REGEX` | empty: no filter | As `run_cortical_tiles.py --run`: the `run-` folders kept; it selects the graphs the snapshots input QC judges and the sulcal snapshots render. Pipeline config: `dataset.run`. |
 | `--analysis` | `REGEX` | empty: no filter | As `run_cortical_tiles.py --analysis`: the `ana-` folders kept; it selects the graphs the snapshots input QC judges and the sulcal snapshots render. Pipeline config: `dataset.analysis`. |
 | `--scan-choices` | `FILE` | empty: no file | As `run_cortical_tiles.py --scan-choices`: the acquisition and labelling set kept per subject; it selects the graphs the snapshots input QC judges and the sulcal snapshots render. With the sulcal step selected, a file that `read_scan_choices` refuses ends the run with exit status 2 before any snapshot. Pipeline config: `dataset.scan_choices`. |
 | `--bids` | - | off | As `run_cortical_tiles.py --bids`: BIDS-named input, scans keyed by their `ses`, `acq`, `run` and `ana` entities; it selects the graphs the snapshots input QC judges and the sulcal snapshots render. Pipeline config: `dataset.bids`. |
-| `--model` | `ID` | none: a flat folder or the only model id folder | Model id folder of `--embeddings_dir` that the UMAP snapshots render; required when it holds two or more model id folders. |
-| `--auto` | - | off | Without `--model`, when `--embeddings_dir` holds two or more model id folders, render the first model id folder in sorted order and log one INFO record naming the candidates and the `--model` value of the pick. The full pipeline passes it when run with --auto. |
+| `--model` | `ID` | none: a flat folder or the only model id folder | Model id folder of `--embeddings-dir` that the UMAP snapshots render; required when it holds two or more model id folders. |
+| `--auto` | - | off | Without `--model`, when `--embeddings-dir` holds two or more model id folders, render the first model id folder in sorted order and log one INFO record naming the candidates and the `--model` value of the pick. The full pipeline passes it when run with --auto. |
 | `--log` | `PATH` (optional) | none: no run log | Copy the run output (stdout, stderr, child processes) into a run-log file at `PATH`; a bare `--log` writes it in the stage's default folder (see [Run logs](#run-logs)) |
 | `--profile` | `DIR` | none: no profiling | Profile this run and its Python children into `DIR` (same as `CHAMPOLLION_PROFILE=DIR`) |
 | `--profile-mode` | `cpu` or `light` | `cpu` | Profiling mode; requires `--profile` |
@@ -693,8 +695,8 @@ A bare `--log` writes `<stage>_<YYYYmmdd-HHMMSS>.log` in the stage's default fol
 - `champollion-cortical-tiles`: `<output>/cortical_tiles-2026/.log`
 - `champollion-config`: `<dataset>/derivatives/champollion_V1/<masks>/.log`
 - `champollion-embeddings`: `<datasets_root>/derivatives/champollion_V1/<masks>/.log`
-- `champollion-combine`: `<--output_path>/.log`
-- `champollion-snapshots`: `<--output_dir>/.log`
+- `champollion-combine`: `<--output-path>/.log`
+- `champollion-snapshots`: `<--output-dir>/.log`
 
 A bare `--log` placed just before a positional argument takes that argument as its PATH: use `--log=PATH`, or put a
 bare `--log` last.
@@ -809,7 +811,7 @@ Graph discovery keeps one graph per subject and side:
 - For now only the first session or acquisition of a subject is kept, in natural path order (`3TV2` before `3TV10`);
   the others are logged as left out. This is temporary: a later version will select the data with a file-tree
   parser.
-- Stage 2 hands cortical_tiles a `--graphs` map with the graphs found per subject, unless `--path_to_graph` is given.
+- Stage 2 hands cortical_tiles a `--graphs` map with the graphs found per subject, unless `--path-to-graph` is given.
 
 ### Graph discovery in generate_masks and the compare tools
 
@@ -865,7 +867,7 @@ When the stage 2 input holds `qc/qc.tsv` (written by morphologist-cli), stage 2 
 
 Stage 2's skeleton check and the pre-check of `main.py` accept two names for the skeleton of each hemisphere `S` (`L` or `R`):
 
-- classic: `<subject>/t1mri/.../<S>skeleton*.nii.gz`, below the `--path_sk_with_hull` folder;
+- classic: `<subject>/t1mri/.../<S>skeleton*.nii.gz`, below the `--path-sk-with-hull` folder;
 - morphologist-cli: `<subject>_ses-1_run-0_hemi-<S>_skeleton.nii.gz`, at any depth below the scan folder. The file name must end in `_hemi-<S>_skeleton.nii.gz`; names and folders starting with a dot, and symbolic links to folders, are skipped.
 
 Both names count for a scan only inside its scan folder: the `t1mri/<acquisition>` folder of the scan for a subject with a `t1mri` folder, else the subject folder of the graph. The pre-check and stage 2's skeleton check apply this rule alike, with or without `--bids`: a skeleton of another acquisition folder, or one lying elsewhere below the subject folder, does not count for the scan.
@@ -888,7 +890,7 @@ When a subject folder holds several candidates for one choice, `champollion-pipe
   - Without a terminal and with an empty `--session`, a subject folder still undecided after the `--scan-choices` lines and `--acquisition-default` stops the run with exit status 2 and one ERROR naming each such subject folder, its acquisition folders, `--session` and `--scan-choices`.
 - `--auto` takes the place of the prompts and of the stop. After the `--scan-choices` lines and `--acquisition-default`, each subject folder still undecided gets its first acquisition folder in natural order, with no prompt, on a terminal or not; the graph label and graph folder choices take the first candidate in sorted order the same way. Every pick is logged at INFO. A choice that `--session`, `--scan-choices`, `--graph-label` or the Config file decides stays decided.
 - With `--bids`, on a terminal, each of `--session`, `--run` and `--analysis` left empty while the subject folders without a `t1mri` folder hold more than one `ses-`, `run-` or `ana-` folder gets one prompt listing them: answer names as listed, separated by commas (spaces around the commas are ignored), or `*` for every one. Without a terminal, BIDS mode keeps every scan.
-- When stage 2 finds its graphs by graph discovery (no `--path_to_graph`), a subject folder holding graphs of more than one labelling set needs one labelling set. A labelling set is named by its label, the text after the last underscore of the graph folder name (`default_session_auto` and `0_auto` both have the label `auto`).
+- When stage 2 finds its graphs by graph discovery (no `--path-to-graph`), a subject folder holding graphs of more than one labelling set needs one labelling set. A labelling set is named by its label, the text after the last underscore of the graph folder name (`default_session_auto` and `0_auto` both have the label `auto`).
   - A `--scan-choices` line with a `graph_label` value gives its subject folder that labelling set. `--graph-label` (repeatable, in priority order) gives each other subject folder the first given label it holds.
   - On a terminal, each subject folder still undecided gets one graph label prompt listing its labels in natural order (`v2` before `v10`); answer one label as listed, or `NAME*` to give that label to each later undecided subject folder holding it, with no prompt for them. An answer selecting two labels is refused and asked again; an unlisted label or the end of input stops the run with exit status 1.
   - Without a terminal, a subject folder still undecided stops the run with exit status 2 and one ERROR naming each such subject folder, its labels, `--graph-label` and the `graph_label` column.

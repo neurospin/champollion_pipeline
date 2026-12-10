@@ -17,7 +17,7 @@ from champollion_pipeline.pipeline_stages import RunCorticalTilesStage
 from champollion_pipeline.utils.input_kind import InputKind
 from tests.morphologist_layout_fixtures import build_classic_tree, build_morphologist_cli_tree, build_senior_tree
 
-PATH_TO_GRAPH_OPTION = "--path_to_graph"
+PATH_TO_GRAPH_OPTION = "--path-to-graph"
 
 
 def _inferred_graph_folder(input_path: Path) -> object:

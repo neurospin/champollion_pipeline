@@ -421,7 +421,7 @@ class TestGenerateTilesSnapshot:
         graph = str(data_root / "mask" / "2mm" / "regions" / "meshes" / "Lregions_model_3.arg")
         naming = _records_at(pipeline_caplog, logging.WARNING, graph)
         assert len(naming) == 1
-        assert "--champollion_data_root" in naming[0].getMessage()
+        assert "--champollion-data-root" in naming[0].getMessage()
         assert naming[0].name == "champollion_pipeline.snapshot_types.tiles"
 
     def test_missing_icbm_mesh_is_reported_and_skipped(self, tmp_path, env, pipeline_caplog):

@@ -37,7 +37,7 @@ def run_combine(settings: StreamingSettings, dataset: DatasetConfig) -> str:
         raise FileNotFoundError(f"Region embeddings source not found: {source}")
     logger.trace(f"Combine: embeddings source {source}, combined directory {combined}")
     script = PutTogetherEmbeddings()
-    args = [source, f"--output_path={combined}"]
+    args = [source, f"--output-path={combined}"]
     if dataset.regions:
         args.extend(["--regions", *compute_region_model_names(dataset.regions)])
     script.parse_args(args)

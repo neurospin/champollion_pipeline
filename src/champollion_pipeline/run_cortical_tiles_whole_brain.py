@@ -183,8 +183,8 @@ def fetch_labelling_qc_row(  # noqa: PLR0913 - plan and explicit keyword-only, t
 
 def exclusion_warning(excluded: dict[str, list[str]], path_to_graph: str | None, candidates: tuple[str, ...]) -> str:
     """One-line warning naming the subjects left out of whole-brain removal, by reason."""
-    where = "graph discovery finds" if path_to_graph is None else f"--path_to_graph {path_to_graph!r} matches"
-    finder = "graph discovery" if path_to_graph is None else "--path_to_graph"
+    where = "graph discovery finds" if path_to_graph is None else f"--path-to-graph {path_to_graph!r} matches"
+    finder = "graph discovery" if path_to_graph is None else "--path-to-graph"
     clause_for = {
         EXCLUDED_NO_GRAPH_FOLDER: f"{where} no folder for {{ids}}",
         EXCLUDED_SEVERAL_GRAPH_FOLDERS: (f"{where} several folders for {{ids}} (ambiguous, not guessed)"),

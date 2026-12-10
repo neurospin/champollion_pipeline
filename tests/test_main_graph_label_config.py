@@ -44,7 +44,7 @@ from champollion_pipeline.streaming.settings import StreamingSettings
 from champollion_pipeline.streaming.stages import _cortical_tiles_argv
 from tests.main_stage_helpers import load_main_module, option_values, tiles_config, tiles_stage_argv
 
-GRAPH_LABEL_OPTION = "--graph_label"
+GRAPH_LABEL_OPTION = "--graph-label"
 MAIN_GRAPH_LABEL_OPTION = "--graph-label"
 CONFIGURED_LABELS = ["v2", "auto"]  # priority order; "auto" sorts before "v2", so order is checked
 OLD_STRING_LABEL = "auto"

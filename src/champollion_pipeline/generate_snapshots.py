@@ -20,6 +20,7 @@ from datetime import datetime
 from champollion_utils.script_builder import ScriptBuilder
 
 from champollion_pipeline.derivatives_layout import compute_run_log_path
+from champollion_pipeline.flag_aliases import add_kebab_argument
 from champollion_pipeline.process_setup import init_pipeline_process
 from champollion_pipeline.snapshot_types.input_qc import (
     SnapshotsInputQC,
@@ -49,12 +50,14 @@ from champollion_pipeline.snapshot_types.sulcal import (
 from champollion_pipeline.snapshot_types.tiles import (
     ICBM_MESH_DIR_FALLBACK,
     REGION_GRAPH_ROOT_HINT,
+    add_tiles_options,
     compute_tiles_snapshot_path,
     find_completed_regions,
     generate_tiles_snapshot,
 )
 from champollion_pipeline.snapshot_types.umap import (
     add_umap_model_options,
+    add_umap_reference_options,
     choose_umap_embeddings_dir,
     compute_umap_snapshot_path,
     discover_umap_pairs,
@@ -135,47 +138,51 @@ class GenerateSnapshots(ScriptBuilder):
             script_name="generate_snapshots",
             description="Generate visualization snapshots for Champollion pipeline output",
         )
+        add_kebab_argument(
+            self.parser, "--morphologist-dir", type=str, default=None, help="Path to Morphologist output directory"
+        )
         (
-            self.add_optional_argument("--morphologist_dir", "Path to Morphologist output directory")
-            .add_optional_argument(
+            self.add_optional_argument(
                 "--subject",
                 "Subject folder name to narrow the scans to (e.g. sub_0001). "
                 "When omitted, every subject is considered.",
-            )
-            .add_optional_argument(
+            ).add_optional_argument(
                 "--acquisition",
                 "Acquisition folder name to narrow the scans to (e.g. wk30, wk40). "
                 "When omitted, the first scan, in natural order of "
                 "the scan keys, whose input QC row has qc 1 is rendered.",
             )
-            .add_argument(
-                "--labelling_session",
-                action=ExplicitLabellingSession,
-                default=None,
-                help=(
-                    "Labelling session folder whose sulcal graph is rendered (e.g. deepcnn_session_auto). "
-                    "When omitted, each hemisphere uses the first of "
-                    f"{', '.join(LABELLING_SESSION_CANDIDATES)} that holds one of its graphs. "
-                    "A hemisphere with no graph in that folder keeps all its graphs."
-                ),
-            )
-            .add_optional_argument("--embeddings_dir", "Path to embeddings output directory")
-            .add_optional_argument("--cortical_tiles_dir", "Path to cortical tiles crops directory")
-            .add_argument("--output_dir", type=str, required=True, help="Directory to save snapshot images")
-            .add_optional_argument("--width", "Snapshot width", default=800, type_=int)
+        )
+        add_kebab_argument(
+            self.parser,
+            "--labelling-session",
+            action=ExplicitLabellingSession,
+            default=None,
+            help=(
+                "Labelling session folder whose sulcal graph is rendered (e.g. deepcnn_session_auto). "
+                "When omitted, each hemisphere uses the first of "
+                f"{', '.join(LABELLING_SESSION_CANDIDATES)} that holds one of its graphs. "
+                "A hemisphere with no graph in that folder keeps all its graphs."
+            ),
+        )
+        add_kebab_argument(
+            self.parser, "--embeddings-dir", type=str, default=None, help="Path to embeddings output directory"
+        )
+        add_kebab_argument(
+            self.parser, "--cortical-tiles-dir", type=str, default=None, help="Path to cortical tiles crops directory"
+        )
+        add_kebab_argument(
+            self.parser, "--output-dir", type=str, required=True, help="Directory to save snapshot images"
+        )
+        (
+            self.add_optional_argument("--width", "Snapshot width", default=800, type_=int)
             .add_optional_argument("--height", "Snapshot height", default=600, type_=int)
             .add_flag("--sulcal-only", "Only generate sulcal graph snapshots")
             .add_flag("--tiles-only", "Only generate cortical tiles snapshots")
             .add_flag("--umap-only", "Only generate UMAP scatter plots")
-            .add_optional_argument("--reference_data_dir", "Path to pre-trained UMAP models and reference coords")
-            .add_optional_argument(
-                "--umap_region",
-                "Comma-separated list of region names to generate UMAP plots for "
-                "(e.g. FColl-SRh,S.Or.). Defaults to all regions with available models.",
-            )
-            .add_optional_argument("--tiles_level", "Region threshold level (0-3)", default=1, type_=int)
-            .add_optional_argument("--champollion_data_root", "Override path to Champollion data directory")
         )
+        add_umap_reference_options(self)
+        add_tiles_options(self)
         add_scan_selection_options(self)
         add_umap_model_options(self)
         self._output_qc = SnapshotsOutputQC()
@@ -438,7 +445,7 @@ class GenerateSnapshots(ScriptBuilder):
             return snapshots
         if not self.args.reference_data_dir:
             logger.warning(
-                "UMAP skipped: no --reference_data_dir given; UMAP needs a locally fitted UMAP reference of the same "
+                "UMAP skipped: no --reference-data-dir given; UMAP needs a locally fitted UMAP reference of the same "
                 f"Mask version as the embeddings in {self.args.embeddings_dir}"
             )
             return snapshots

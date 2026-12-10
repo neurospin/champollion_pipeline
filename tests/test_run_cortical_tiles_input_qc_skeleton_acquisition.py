@@ -62,11 +62,11 @@ def _stage2_option(name: str, *, graph_discovery: bool = True) -> str | None:
 
 def _run_qc(root: Path, *, graph_discovery: bool = True) -> dict[str, tuple[int, str]]:
     """Input QC rows of ``root`` as {subject: (qc, reason)}, on the stage 2 options of a default pipeline run."""
-    path_to_graph = None if graph_discovery else _stage2_option("path_to_graph", graph_discovery=False)
+    path_to_graph = None if graph_discovery else _stage2_option("path-to-graph", graph_discovery=False)
     listing = None
     if graph_discovery:
         listing = list_subject_graphs(str(root), None, FileIndexStageIndexer("").discover_graphs)
-    path_sk_with_hull = _stage2_option("path_sk_with_hull", graph_discovery=graph_discovery)
+    path_sk_with_hull = _stage2_option("path-sk-with-hull", graph_discovery=graph_discovery)
     with patch.object(inputs.aims, "read", return_value=skeleton_volume()):
         rows = inputs.fetch_input_qc_rows(str(root), path_to_graph, None, False, False, path_sk_with_hull, listing)
     return {row["participant_id"]: (row["qc"], row["reason"]) for row in rows}
@@ -140,7 +140,7 @@ def test_input_qc_skeleton_exclusion_names_the_searched_acquisition_folders(tmp_
         _add_scan(input_dir, "aa01", acquisition, skeletons="")
     (output_dir / DERIVATIVES_FOLDER).mkdir(parents=True)
     script = RunCorticalTiles()
-    script.parse_args([str(input_dir), str(output_dir), f"--path_sk_with_hull={_stage2_option('path_sk_with_hull')}"])
+    script.parse_args([str(input_dir), str(output_dir), f"--path-sk-with-hull={_stage2_option('path-sk-with-hull')}"])
     listing = list_subject_graphs(str(input_dir), None, FileIndexStageIndexer("").discover_graphs)
 
     script._write_input_qc(str(input_dir), str(output_dir), "", listing)

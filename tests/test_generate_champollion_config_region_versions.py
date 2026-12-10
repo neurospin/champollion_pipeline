@@ -236,7 +236,7 @@ class TestOptionRefusals:
 
         message = _refusal(capsys, argv)
 
-        assert "--external_crops" in message
+        assert "--external-crops" in message
         assert _MAP_OPTION in message
 
 

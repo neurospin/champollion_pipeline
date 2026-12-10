@@ -189,7 +189,7 @@ def test_morphologist_input_stage6_reads_resolved_subjects_folder(main_module, m
     (tmp_path / "embeddings").mkdir()
     argv = _run_stages(main_module, monkeypatch, config, STAGE6)
     assert STAGE6 in argv, "stage 6 did not run on a Morphologist input"
-    assert option_values(argv[STAGE6], "--morphologist_dir") == [str(subjects)]
+    assert option_values(argv[STAGE6], "--morphologist-dir") == [str(subjects)]
 
 
 # ====================== T1 input: stage 1 below the input, then stage 2 ======================

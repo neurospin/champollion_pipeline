@@ -294,7 +294,7 @@ def test_tiles_no_sk_qc_path_when_empty(tiles, settings, dataset) -> None:
     dataset.sk_qc_path = ""
     stages.run_cortical_tiles_for_scan(CLASSIC_SCAN, settings, dataset)
     assert tiles.argv is not None
-    assert not [arg for arg in tiles.argv if arg.startswith("--sk_qc_path")]
+    assert not [arg for arg in tiles.argv if arg.startswith("--sk-qc-path")]
 
 
 def test_tiles_sk_qc_input_only_follows_sk_qc_path(tiles, settings, dataset) -> None:
