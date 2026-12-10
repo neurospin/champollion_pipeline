@@ -2,19 +2,9 @@
 
 ## [Unreleased]
 
-## [1.0.1] - 2026-11-25
+## [1.0.0] - 2026-12-10
 
-Hotfix for input detection. Folders holding Morphologist derived volumes (segmentation and similar files) but no
-sulcal graphs were wrongly picked up as T1 input, so the pipeline could run Morphologist on them.
-
-### Fixed
-
-- The input kind now follows one rule: a `.arg` file anywhere below the input means Morphologist output, otherwise
-  `.nii.gz` files are T1 images.
-- Derived volumes are no longer taken for T1 files. An input made only of derived volumes stops with exit status 2
-  before stage 1 runs, and derived volumes found beside T1 files raise one warning with their count.
-
-## [1.0.0] - 2026-11-24
+The earlier v1.0.0 and v1.0.1 tags were renamed v1.0.0-rc1 and v1.0.0-rc2; this is the first release tested on production cohorts.
 
 1.0.0 turns the pipeline into one installed command, `champollion-pipeline <input> [<output>]`, that takes a folder of
 T1 MRI files or of Morphologist outputs to sulcal embeddings in six stages, with no Config file needed. The default
@@ -39,6 +29,8 @@ reports skipped subjects instead of failing silently.
   because cortical_tiles could give one subject the other's transform. `--allow-prefix-ids` runs anyway, with a
   warning.
 - Use `champollion-pipeline` instead of `python main.py`. `main.py` still works as a shim.
+- When upgrading from 0.2.x, run `pixi run update`, then `git submodule update --init --force external/cortical_tiles`
+  and `pixi run install-cortical-tiles`, because the 0.2.x update task does not move cortical_tiles.
 
 ### Added
 
@@ -65,11 +57,18 @@ reports skipped subjects instead of failing silently.
 - **Whole-brain volume.** Stage 2 also writes one whole-brain volume per subject, with left and right hemispheres
   fused and the ventricle removed. The labelling session is chosen per subject unless `--labelling_session` is given.
   Subjects with no labelled graph are left out of this volume, with one warning that names them.
+- **Headless runs.** `--auto` takes the first sorted candidate when a choice is ambiguous, so a run with no one to
+  answer a prompt does not stop.
+- **Scan selection from a table.** `--from-db` selects the scans to process from a TSV, CSV, SQLite or xlsx table.
+- **CRC check.** The input check reads each compressed NIfTI file to its end, so a file with a bad CRC or a cut
+  gzip stream is reported as truncated.
+- **Windows install.** The README explains how to install on Windows through WSL2.
 - **Profiling.** `--profile DIR` profiles a run and its Python child processes. `pixi run profile-report` then
   combines the results into a report of CPU time, memory and GPU use per stage.
 
 ### Changed
 
+- **Kebab-case options.** Every stage option is now spelled in kebab-case, for example `--masks-version`.
 - **Input and output checks at every stage.** Each stage checks its inputs before it starts and its outputs when it
   ends. It writes QC tables of the subjects it kept or excluded, with the reasons. A subject that fails is excluded
   with one error naming it, and the run continues with the others.
@@ -88,6 +87,13 @@ reports skipped subjects instead of failing silently.
 
 ### Fixed
 
+- The input kind now follows one rule: a `.arg` file anywhere below the input means Morphologist output, otherwise
+  `.nii.gz` files are T1 images.
+- Derived volumes (segmentation and similar files) are no longer taken for T1 files. An input made only of derived
+  volumes stops with exit status 2 before stage 1 runs, and derived volumes found beside T1 files raise one warning
+  with their count.
+- cortical_tiles now sends all its prints to the logger, runs the distance-map region step correctly, and honours
+  `--njobs` in every parallel step.
 - Stage 2 (cortical_tiles) is more robust:
   - It now regenerates crops left incomplete by a crashed run.
   - One subject's failed fold-label step no longer stops every region.
@@ -103,5 +109,10 @@ reports skipped subjects instead of failing silently.
 - `provenance.json` now records the commit of the code that actually ran.
 - Stage 6 no longer skips a sulcal snapshot without warning when a subject has both an unlabelled and a labelled
   graph.
+
+### Deprecated
+
+- The underscore spellings of stage options (for example `--masks_version`) still work as aliases, and each use
+  prints a deprecation warning. Use the kebab-case spelling.
 
 Full requirement-level detail: `alm report release --since v0.2.36` in the project ledger.
