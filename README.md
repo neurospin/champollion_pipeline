@@ -159,6 +159,7 @@ The `main.py` file at the repository root remains as a backward-compatible shim 
 ### Prerequisites
 
 - [Pixi](https://pixi.sh/) package manager, version 0.80.0 or newer (`pixi.toml` declares `requires-pixi = ">=0.80.0"`). Check with `pixi --version`; upgrade an existing install with `pixi self-update`. Pixi older than 0.68 fails with `expected a string, found table` instead of a version message.
+- Linux x86-64. The BrainVISA neuro-forge packages exist for linux-64 only, so there is no native macOS or Windows build. On Windows, use WSL2 (see [Windows (WSL2)](#windows-wsl2)).
 - Git
 - [BrainVISA / Morphologist](https://brainvisa.info) — required for stage 1 only (sulcal graph extraction). If you already have Morphologist `.arg` graphs, you can skip stage 1 and start from stage 2.
 
@@ -186,6 +187,19 @@ To enter the managed environment interactively:
 ```bash
 pixi shell
 ```
+
+### Windows (WSL2)
+
+1. Install WSL2 with an Ubuntu distribution.
+2. Open the Ubuntu shell and follow the normal Linux install above inside it.
+
+CUDA works through the Windows NVIDIA driver's WSL support: install the driver on Windows, not inside Ubuntu.
+
+Keep datasets in the Linux filesystem (for example under your home directory in Ubuntu), not under `/mnt/c`, because `/mnt/c` is slow.
+
+### macOS
+
+macOS: not supported yet; a Docker image is planned.
 
 ### Uninstallation
 
