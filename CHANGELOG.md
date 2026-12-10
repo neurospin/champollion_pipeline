@@ -114,5 +114,3 @@ reports skipped subjects instead of failing silently.
 
 - The underscore spellings of stage options (for example `--masks_version`) still work as aliases, and each use
   prints a deprecation warning. Use the kebab-case spelling.
-
-Full requirement-level detail: `alm report release --since v0.2.36` in the project ledger.
