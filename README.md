@@ -216,6 +216,8 @@ pixi run uninstall-all    # Also remove Pixi-managed dependencies
 pixi run update
 ```
 
+`pixi run update` also updates `external/cortical_tiles` to its recorded commit and reinstalls it.
+
 If you hit issues (submodule URL mismatch, missing `hatchling`, stale pixi tasks, etc.),
 see [docs/migration.md](docs/migration.md) for symptoms and fixes.
 
