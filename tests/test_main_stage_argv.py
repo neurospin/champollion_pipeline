@@ -291,14 +291,14 @@ class TestSnapshotsLabellingSessionArgv:
         config = _base_config(main_module)
         config.dataset.labelling_session = "deepcnn_session_auto"
         argv = _captured_argv(main_module, "GenerateSnapshotsStage", "GenerateSnapshots", config)
-        assert "--labelling_session=deepcnn_session_auto" in argv, f"argv was {argv!r}"
+        assert "--labelling-session=deepcnn_session_auto" in argv, f"argv was {argv!r}"
 
     def test_empty_labelling_session_not_forwarded(self, main_module):
         """REQ-SNAPSULC-BDRABCZUK-5519EC9678DB: the empty setting gives no --labelling_session option."""
         config = _base_config(main_module)
         config.dataset.labelling_session = ""
         argv = _captured_argv(main_module, "GenerateSnapshotsStage", "GenerateSnapshots", config)
-        assert not [arg for arg in argv if arg.startswith("--labelling_session")], f"argv was {argv!r}"
+        assert not [arg for arg in argv if arg.startswith("--labelling-session")], f"argv was {argv!r}"
 
 
 @pytest.mark.unit
@@ -320,9 +320,9 @@ class TestSnapshotsScanSelectionArgv:
 
         assert "--scan-choices=/logs/scan_choices.tsv" in args
         assert "--session=3TV1" in args
-        assert [arg for arg in args if arg.startswith("--graph_label=")] == [
-            "--graph_label=manual",
-            "--graph_label=auto",
+        assert [arg for arg in args if arg.startswith("--graph-label=")] == [
+            "--graph-label=manual",
+            "--graph-label=auto",
         ]
 
     def test_snapshots_stage_args_carry_bids_run_and_analysis(self, main_module):

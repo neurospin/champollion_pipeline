@@ -172,7 +172,7 @@ def _explicit_models_source(config):
 
 # Arguments the snapshots stage passes since TASK-SCANKEY-BDRABCZUK-76F87A66BBC2 (REQ-SCANKEY-BDRABCZUK-8FB3B826B148):
 # the stage 2 graph selection values and --bids, which 5911c7a lacks.
-_SNAPSHOTS_SELECTION_PREFIXES = ("--graph_label=", "--session=", "--run=", "--analysis=", "--scan-choices=")
+_SNAPSHOTS_SELECTION_PREFIXES = ("--graph-label=", "--session=", "--run=", "--analysis=", "--scan-choices=")
 
 
 # Stages that pass --overwrite since TASK-OVERWRITE-BDRABCZUK-483718D21D07 (REQ-OVERWRITE-BDRABCZUK-C7407129E8AA,
@@ -219,9 +219,48 @@ def _with_stage1_njobs(name, outcome, config):
     return ("returned", [*outcome[1], f"--njobs={config.dataset.njobs}"])
 
 
+# The underscore option names the 5911c7a stage argvs carry; each is written in kebab-case since
+# TASK-KEBAB-BDRABCZUK-581EC778C98D. A drawn value (dataset.model "--_", a word "--a_b") is never one of them.
+_REFERENCE_UNDERSCORE_OPTIONS = frozenset(
+    {
+        "--champollion_data_root",
+        "--cortical_tiles_dir",
+        "--embeddings_dir",
+        "--labelling_session",
+        "--morphologist_dir",
+        "--output_dir",
+        "--output_path",
+        "--path_sk_with_hull",
+        "--path_to_graph",
+        "--reference_data_dir",
+        "--sk_qc_path",
+    }
+)
+
+
+def _kebab_option(arg):
+    """``arg`` with its option name in kebab-case when the name is one of ``_REFERENCE_UNDERSCORE_OPTIONS``; any
+    other argument, an option value included, is returned unchanged."""
+    if not isinstance(arg, str):
+        return arg
+    option, separator, value = arg.partition("=")
+    if option not in _REFERENCE_UNDERSCORE_OPTIONS:
+        return arg
+    return option.replace("_", "-") + separator + value
+
+
+def _with_kebab_options(outcome):
+    """The reference outcome with every option name in kebab-case (REQ-CLISPLIT-BDRABCZUK-7ED5D0DA2E04, which
+    supersedes -40BEAA29BFF1 since TASK-KEBAB-BDRABCZUK-581EC778C98D); any other outcome unchanged."""
+    if outcome[0] != "returned":
+        return outcome
+    return ("returned", [_kebab_option(arg) for arg in outcome[1]])
+
+
 def _build_args_compared(name, moved, reference, config):
-    """The moved argv without the arguments added after 5911c7a, and the reference argv with stage 1's --njobs."""
-    return _without_later_args(name, moved), _with_stage1_njobs(name, reference, config)
+    """The moved argv without the arguments added after 5911c7a, and the reference argv with stage 1's --njobs and
+    kebab-case option names."""
+    return _without_later_args(name, moved), _with_kebab_options(_with_stage1_njobs(name, reference, config))
 
 
 def _assert_same_as_reference(reference, method, configs=None, skip_classes=(), normalise=_unchanged):

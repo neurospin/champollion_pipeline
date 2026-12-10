@@ -102,9 +102,9 @@ FOLDER_STAGES = {
 # (stage class name, option) of each stage 4-6 folder option; stage 5's source folder is its first argument.
 FOLDER_OPTIONS = (
     ("GenerateEmbeddingsStage", "--output"),
-    ("PutTogetherEmbeddingsStage", "--output_path"),
-    ("GenerateSnapshotsStage", "--output_dir"),
-    ("GenerateSnapshotsStage", "--embeddings_dir"),
+    ("PutTogetherEmbeddingsStage", "--output-path"),
+    ("GenerateSnapshotsStage", "--output-dir"),
+    ("GenerateSnapshotsStage", "--embeddings-dir"),
 )
 STAGE_PARSERS = {
     "RunCorticalTilesStage": RunCorticalTiles,

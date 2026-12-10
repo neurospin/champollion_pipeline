@@ -30,6 +30,7 @@ from champollion_pipeline.derivatives_layout import (
     compute_run_log_derivatives_dir,
     compute_run_log_path,
 )
+from champollion_pipeline.flag_aliases import add_kebab_argument
 from champollion_pipeline.process_setup import init_pipeline_process
 from champollion_pipeline.utils.cortical_tiles_config import INPUT_TYPES_DEFAULT, compute_versioned_crops_dir
 from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER, find_dataset_folder
@@ -68,8 +69,8 @@ CONFIG_SIDES = ("left", "right")
 CROP_SIDES = {"left": "L", "right": "R"}  # hemisphere -> crop file side letter
 CROPS_TEMPLATE_PATH = "TESTXX/crops/2mm"
 _EXTERNAL_CROPS_WITH_MAP_ERROR = (
-    f"--external_crops cannot be given together with {REGION_MASKS_OPTION}: the map names a crops/<version>/2mm "
-    "folder of the dataset derivatives for each region model name; drop --external_crops or the map"
+    f"--external-crops cannot be given together with {REGION_MASKS_OPTION}: the map names a crops/<version>/2mm "
+    "folder of the dataset derivatives for each region model name; drop --external-crops or the map"
 )
 CONFIG_PATH_KEYS = (
     "numpy_all",
@@ -191,22 +192,26 @@ class GenerateChampollionConfig(ScriptBuilder):
             description="Defining and generating Champollion's configuration.",
         )
         # Configure arguments using method chaining
-        (
-            self.add_argument("crop_path", help="Absolute path to crops path.", type=str)
-            .add_required_argument("--dataset", "Name of the dataset.")
-            .add_optional_argument(
-                "--champollion_loc",
+        self.add_argument("crop_path", help="Absolute path to crops path.", type=str).add_required_argument(
+            "--dataset", "Name of the dataset."
+        )
+        add_kebab_argument(
+            self.parser,
+            "--champollion-loc",
+            type=str,
+            default=_DEFAULT_CHAMPOLLION_LOC,
+            help=(
                 "Path to the champollion_V1 checkout (default: external/champollion_V1). "
-                "Read only: never written to unless --output / --external-config point inside it.",
-                default=_DEFAULT_CHAMPOLLION_LOC,
-            )
-            .add_optional_argument(
+                "Read only: never written to unless --output / --external-config point inside it."
+            ),
+        )
+        (
+            self.add_optional_argument(
                 "--output",
                 "Configs root; region YAMLs land at {output}/dataset/{dataset}/. "
                 "Default: <D>/<dataset>/derivatives/champollion_V1/configs, where <D> is "
                 "the parent of the <dataset> directory in crop_path.",
-            )
-            .add_optional_argument(
+            ).add_optional_argument(
                 "--external-config",
                 "Where to write the dataset_localization YAML: an existing directory "
                 "(file lands at {dir}/dataset_localization/{localization}.yaml) or a file path. "
@@ -214,19 +219,24 @@ class GenerateChampollionConfig(ScriptBuilder):
                 "else under <D>/<dataset>/derivatives/champollion_V1/configs.",
                 default=None,
             )
-            .add_flag(
-                "--external_crops",
+        )
+        add_kebab_argument(
+            self.parser,
+            "--external-crops",
+            action="store_true",
+            help=(
                 "Use crop_path as-is instead of deriving it from --dataset. "
                 "Replaces the dataset/derivatives/... segment with the actual crop_path location. "
-                "Requires --dataset to be set (used for config file naming).",
-            )
-            .add_optional_argument(
+                "Requires --dataset to be set (used for config file naming)."
+            ),
+        )
+        (
+            self.add_optional_argument(
                 "--masks",
                 "Mask version tag (e.g. 'canonical_25'). Must match the value used when running run_cortical_tiles.",
                 default=DEFAULT_MASKS_VERSION,
                 type_=None,  # identity: argparse keeps the DeclaredMasksDefault mark of add_region_masks_option
-            )
-            .add_optional_argument(
+            ).add_optional_argument(
                 "--localization",
                 "Name of the dataset_localization preset to write "
                 "(e.g. 'local', 'jean-zay'). Must match the value used in "

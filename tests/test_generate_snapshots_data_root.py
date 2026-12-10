@@ -25,7 +25,7 @@ def _as_module_attrs(modules):
     return {attr: modules[key] for key, attr in _MODULE_ATTRS.items() if key in modules}
 
 
-OPTION = "--champollion_data_root"
+OPTION = "--champollion-data-root"
 
 
 def _graph_warning(capture, graph_path):

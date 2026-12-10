@@ -5,14 +5,16 @@ import os
 import os.path as osp
 
 import champollion_utils.logger  # noqa: F401 - installs Logger.trace/output/fail (LOG 22, OUTPUT 25, FAIL 45)
+from champollion_utils.script_builder import ScriptBuilder
 
+from champollion_pipeline.flag_aliases import add_kebab_argument
 from champollion_pipeline.snapshot_types import brainvisa_imports
 
 logger = logging.getLogger(__name__)
 
 # Hint appended to the missing region graph warning: where the region graphs are looked up
 REGION_GRAPH_ROOT_HINT = (
-    "Pass --champollion_data_root <dir> (or set CHAMPOLLION_DATA_ROOT before launch) "
+    "Pass --champollion-data-root <dir> (or set CHAMPOLLION_DATA_ROOT before launch) "
     "to a directory containing mask/2mm/regions/meshes/."
 )
 
@@ -24,6 +26,18 @@ ICBM_MESH_DIR_FALLBACK = (
     "mni_icbm152_nlin_asym_09c/t1mri/default_acquisition/"
     "default_analysis/segmentation/mesh"
 )
+
+
+def add_tiles_options(script: ScriptBuilder) -> None:
+    """Register --tiles-level and --champollion-data-root, the tiles step's region graph options, on the parser."""
+    add_kebab_argument(script.parser, "--tiles-level", type=int, default=1, help="Region threshold level (0-3)")
+    add_kebab_argument(
+        script.parser,
+        "--champollion-data-root",
+        type=str,
+        default=None,
+        help="Override path to Champollion data directory",
+    )
 
 
 def compute_region_graph_path(champollion_data_root, side, level):

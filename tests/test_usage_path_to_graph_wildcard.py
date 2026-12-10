@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Documentation guards: docs/usage.md Stage 2 states how --path_to_graph must resolve per subject.
+"""Documentation guards: docs/usage.md Stage 2 states how --path-to-graph must resolve per subject.
 
 TASK-DOCS-BDRABCZUK-556231937915 (user decision 2026-11-23, docs epic follow-up item 2): without --bids,
---path_to_graph, read with '*' as a wildcard, must match exactly one folder per subject; a subject with none
+--path-to-graph, read with '*' as a wildcard, must match exactly one folder per subject; a subject with none
 or two or more gets qc 0 in labelling_qc.tsv and is left out of the whole-brain output with a warning, which
 does not change the stage's exit status; with --bids the folder is the one whose session labels give the
 volume id.
@@ -102,18 +102,18 @@ def _assert_paragraph(what: str, *checks, subsection: str | None = None) -> None
 
 def test_states_exactly_one_folder_without_bids():
     _assert_paragraph(
-        "states that, without --bids, --path_to_graph must match exactly one folder per subject",
+        "states that, without --bids, --path-to-graph must match exactly one folder per subject",
         WITHOUT_BIDS,
-        "--path_to_graph",
+        "--path-to-graph",
         "exactly one folder",
     )
 
 
 def test_states_qc_zero_in_labelling_qc():
     _assert_paragraph(
-        "states that a subject with a fused whole-brain volume whose --path_to_graph does not match exactly one "
+        "states that a subject with a fused whole-brain volume whose --path-to-graph does not match exactly one "
         "folder gets qc 0 in labelling_qc.tsv",
-        "--path_to_graph",
+        "--path-to-graph",
         NOT_ONE_FOLDER,
         "labelling_qc.tsv",
         FUSED,
@@ -123,8 +123,8 @@ def test_states_qc_zero_in_labelling_qc():
 
 def test_states_left_out_of_whole_brain():
     _assert_paragraph(
-        "states that the whole-brain output leaves out a subject whose --path_to_graph matches not exactly one folder",
-        "--path_to_graph",
+        "states that the whole-brain output leaves out a subject whose --path-to-graph matches not exactly one folder",
+        "--path-to-graph",
         NOT_ONE_FOLDER,
         "whole-brain",
         LEFT_OUT,
@@ -133,13 +133,13 @@ def test_states_left_out_of_whole_brain():
 
 @pytest.mark.parametrize("text", [NO_FOLDER_TEXT, SEVERAL_TEXT], ids=["no_folder", "several_folders"])
 def test_quotes_warning_text(text):
-    _assert_paragraph(f"quotes the warning text {text!r}", "--path_to_graph", text)
+    _assert_paragraph(f"quotes the warning text {text!r}", "--path-to-graph", text)
 
 
 def test_states_exit_status_unchanged():
     _assert_paragraph(
-        "states that leaving a subject out of the whole-brain output for a --path_to_graph match keeps the exit status",
-        "--path_to_graph",
+        "states that leaving a subject out of the whole-brain output for a --path-to-graph match keeps the exit status",
+        "--path-to-graph",
         "whole-brain",
         "exit status",
         UNCHANGED,
@@ -159,9 +159,9 @@ def test_whole_brain_volume_states_exit_status_unchanged():
 
 def test_states_bids_session_match():
     _assert_paragraph(
-        "states which folder --path_to_graph must match with --bids (ses-, acq- and run- labels give the volume id)",
+        "states which folder --path-to-graph must match with --bids (ses-, acq- and run- labels give the volume id)",
         WITH_BIDS,
-        "--path_to_graph",
+        "--path-to-graph",
         "exactly one folder",
         re.compile(r"volume id", re.IGNORECASE),
         "ses-",

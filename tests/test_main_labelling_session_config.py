@@ -40,7 +40,7 @@ from tests.main_stage_helpers import option_values, tiles_config, tiles_stage_ar
 
 CLI_PY = Path(__file__).resolve().parent.parent / "src" / "champollion_pipeline" / "cli.py"
 
-LABELLING_SESSION_OPTION = "--labelling_session"
+LABELLING_SESSION_OPTION = "--labelling-session"
 CONFIGURED_SESSION = "0_auto"
 
 REQ_FIELD = "REQ-WHOLEBRAIN-BDRABCZUK-B6C5701E5530"

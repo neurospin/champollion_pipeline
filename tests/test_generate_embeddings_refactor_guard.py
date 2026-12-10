@@ -14,6 +14,11 @@ Requirements (area EMBSPLIT, recorded by requirement:red for this Task):
 - parse_args outcome (parsed values, exit status, error message) equal to the reference for argv without --auto, the
   auto value left out.
 
+--cortical_version is spelled --cortical-version since TASK-KEBAB-BDRABCZUK-581EC778C98D
+(REQ-KEBAB-BDRABCZUK-88669EC8C5C4, the underscore spelling kept as a hidden deprecated alias): the reference help text
+and error messages are compared with that one option name respelled (REQ-EMBSPLIT-BDRABCZUK-0E6542493390 and
+-0B76D3FC9DF6, which supersede -4664CCA28F00 and -A3F60EDB02B2).
+
 --auto (TASK-AUTO-BDRABCZUK-6393BD9C177B, user decision 2026-12-08) is the only stage 4 option added since 1d3f723
 that the comparison ignores.
 - a failed evaluate.py run leaves no full_embeddings.csv (pin, uncovered before this Task);
@@ -49,6 +54,10 @@ MEASURE = "generate_embeddings_source_lines"
 # The one option added after the reference 1d3f723 that the help and parse comparisons leave out.
 AUTO_OPTION = "--auto"
 AUTO_DEST = "auto"
+# The one option name the reference spells with an underscore, and its kebab spelling since
+# TASK-KEBAB-BDRABCZUK-581EC778C98D.
+REFERENCE_UNDERSCORE_OPTION = "--cortical_version"
+KEBAB_OPTION = "--cortical-version"
 
 # Names defined (not imported) at module level in generate_embeddings.py at REFERENCE_COMMIT, in file order.
 REFERENCE_NAMES = (
@@ -159,6 +168,19 @@ def _parse_outcome(module, argv: list[str]):
     return ("ok", values)
 
 
+def _kebab_reference_text(text: str) -> str:
+    """A reference help text or error message with REFERENCE_UNDERSCORE_OPTION written KEBAB_OPTION."""
+    return text.replace(REFERENCE_UNDERSCORE_OPTION, KEBAB_OPTION)
+
+
+def _reference_parse_outcome(reference, argv: list[str]):
+    """_parse_outcome of the reference module, its error message written with the kebab option name."""
+    outcome = _parse_outcome(reference, argv)
+    if outcome[0] != "exit":
+        return outcome
+    return ("exit", outcome[1], _kebab_reference_text(outcome[2]))
+
+
 def _without_auto_option(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     """parser with the --auto action removed from its actions, its option strings and its groups (no-op without it)."""
     for action in [action for action in parser._actions if AUTO_OPTION in action.option_strings]:
@@ -200,8 +222,9 @@ def test_reference_methods_on_generate_embeddings(reference_source):
 
 
 def test_help_text_matches_reference(reference):
-    """The parser help text without the --auto option is the 1d3f723 one, character for character."""
-    expected = reference.GenerateEmbeddings().parser.format_help()
+    """The parser help text without the --auto option is the 1d3f723 one with the kebab option name, character for
+    character."""
+    expected = _kebab_reference_text(reference.GenerateEmbeddings().parser.format_help())
     assert _without_auto_option(current.GenerateEmbeddings().parser).format_help() == expected
 
 
@@ -212,9 +235,9 @@ def test_help_text_matches_reference(reference):
 )
 def test_parse_args_matches_reference(reference, models_path, fragments):
     """For argv without --auto, parse_args gives the 1d3f723 parsed values (auto left out), or the 1d3f723 exit
-    status and error message."""
+    status and error message (the error message with the kebab option name)."""
     argv = [models_path, "/datasets", *(token for fragment in fragments for token in fragment)]
-    assert _parse_outcome(current, argv) == _parse_outcome(reference, argv)
+    assert _parse_outcome(current, argv) == _reference_parse_outcome(reference, argv)
 
 
 def test_failed_evaluation_removes_partial_embeddings(tmp_path):

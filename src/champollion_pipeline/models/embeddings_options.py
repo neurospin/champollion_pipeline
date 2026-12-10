@@ -6,6 +6,7 @@ import argparse
 from champollion_utils.script_builder import ScriptBuilder
 
 from champollion_pipeline.derivatives_layout import DEFAULT_MASKS_VERSION
+from champollion_pipeline.flag_aliases import add_kebab_argument
 from champollion_pipeline.models.checkpoint_defaults import DEFAULT_CHECKPOINT_EPOCH
 from champollion_pipeline.models.epoch_spec import parse_epoch_specs
 from champollion_pipeline.utils.lib import CORTICAL_TILES_VERSION
@@ -84,15 +85,20 @@ def _add_checkpoint_arguments(builder: ScriptBuilder) -> ScriptBuilder:
 
 def _add_crops_arguments(builder: ScriptBuilder) -> ScriptBuilder:
     """Declare --cortical_version and --legacy on builder."""
-    return builder.add_optional_argument(
-        "--cortical_version",
-        f"Derivatives folder name (e.g. 'cortical_tiles-2027'). "
-        f"Defaults to cortical_tiles-{CORTICAL_TILES_VERSION}. Crops are read from "
-        f"<datasets_root>/derivatives/<cortical_version>/crops/<masks>/2mm.",
+    add_kebab_argument(
+        builder.parser,
+        "--cortical-version",
+        type=str,
         default=f"cortical_tiles-{CORTICAL_TILES_VERSION}",
-    ).add_flag(
+        help=(
+            f"Derivatives folder name (e.g. 'cortical_tiles-2027'). "
+            f"Defaults to cortical_tiles-{CORTICAL_TILES_VERSION}. Crops are read from "
+            f"<datasets_root>/derivatives/<cortical_version>/crops/<masks>/2mm."
+        ),
+    )
+    return builder.add_flag(
         "--legacy",
-        "Use deep_folding-2025 as the derivatives folder. Shorthand for --cortical_version deep_folding-2025.",
+        "Use deep_folding-2025 as the derivatives folder. Shorthand for --cortical-version deep_folding-2025.",
     )
 
 

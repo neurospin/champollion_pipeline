@@ -35,14 +35,12 @@ from joblib import cpu_count
 from soma import aims
 
 from champollion_pipeline.derivatives_layout import compute_run_log_path
+from champollion_pipeline.flag_aliases import add_kebab_argument
 from champollion_pipeline.generate_masks import _REGIONS_DEFAULT
 from champollion_pipeline.process_setup import init_pipeline_process
 from champollion_pipeline.run_cortical_tiles_graphs import (
-    GRAPH_FILTER_HELP,
-    GRAPH_LABEL_HELP,
-    SCAN_CHOICES_HELP,
-    SESSION_EXTRA,
     GraphListing,
+    add_graph_selection_options,
     compute_several_sets_message,
     list_run_graphs,
     write_graphs_file,
@@ -152,32 +150,29 @@ class RunCorticalTiles(ScriptBuilder):
             )
             .add_argument("output", help="Absolute path to the generated sulcal regions from cortical_tiles.")
             .add_optional_argument("--region-file", "Absolute path to the user's sulcal region's configuration file.")
-            .add_optional_argument(
-                "--path_to_graph",
-                "Contains the sub-path that, for each subject, permits getting the sulcal graphs. "
-                "Without it, the graphs of each subject folder are found by graph discovery.",
-                default=None,
-            )
-            .add_argument("--graph_label", action="append", default=None, metavar="LABEL", help=GRAPH_LABEL_HELP)
-            .add_argument(
-                "--session",
-                default="",
-                metavar="REGEX",
-                help=GRAPH_FILTER_HELP.format(prefix="ses-", extra=SESSION_EXTRA),
-            )
-            .add_argument("--run", default="", metavar="REGEX", help=GRAPH_FILTER_HELP.format(prefix="run-", extra=""))
-            .add_argument(
-                "--analysis", default="", metavar="REGEX", help=GRAPH_FILTER_HELP.format(prefix="ana-", extra="")
-            )
-            .add_argument("--scan-choices", default="", metavar="FILE", help=SCAN_CHOICES_HELP)
-            .add_required_argument("--path_sk_with_hull", "Contains the sub-path where to get the skeleton with hull.")
-            .add_optional_argument("--sk_qc_path", "The path to the QC file if it exists.", default="")
-            .add_flag(
-                "--sk_qc_input_only",
-                "Limit the input QC to the subjects of the input: an id of the --sk_qc_path file with no "
-                "input subject folder gets no input_qc.tsv row. For a run on part of the cohort the file covers.",
-            )
-            .add_optional_argument("--njobs", "Number of CPU cores allowed to use.", default=None, type_=int)
+        )
+        add_graph_selection_options(self)
+        add_kebab_argument(
+            self.parser,
+            "--path-sk-with-hull",
+            type=str,
+            required=True,
+            help="Contains the sub-path where to get the skeleton with hull.",
+        )
+        add_kebab_argument(
+            self.parser, "--sk-qc-path", type=str, default="", help="The path to the QC file if it exists."
+        )
+        add_kebab_argument(
+            self.parser,
+            "--sk-qc-input-only",
+            action="store_true",
+            help=(
+                "Limit the input QC to the subjects of the input: an id of the --sk-qc-path file with no "
+                "input subject folder gets no input_qc.tsv row. For a run on part of the cohort the file covers."
+            ),
+        )
+        (
+            self.add_optional_argument("--njobs", "Number of CPU cores allowed to use.", default=None, type_=int)
             .add_argument(
                 "--input-types",
                 nargs="+",
@@ -196,15 +191,18 @@ class RunCorticalTiles(ScriptBuilder):
                 "Mask version tag (e.g. 'canonical_25'). Overrides masks_version in the pipeline JSON config.",
                 default=None,
             )
-            .add_argument(
-                "--labelling_session",
-                action=_ExplicitLabellingSession,
-                default=LABELLING_SESSION_DEFAULT,
-                help="Morphologist labelling session whose labelled graphs locate the ventricle "
-                "for whole-brain removal (e.g. '0_auto'). Default: per subject, the first of "
-                f"{' and '.join(LABELLING_SESSION_CANDIDATES)} that holds a labelled graph.",
-            )
-            .add_optional_argument(
+        )
+        add_kebab_argument(
+            self.parser,
+            "--labelling-session",
+            action=_ExplicitLabellingSession,
+            default=LABELLING_SESSION_DEFAULT,
+            help="Morphologist labelling session whose labelled graphs locate the ventricle "
+            "for whole-brain removal (e.g. '0_auto'). Default: per subject, the first of "
+            f"{' and '.join(LABELLING_SESSION_CANDIDATES)} that holds a labelled graph.",
+        )
+        (
+            self.add_optional_argument(
                 "--skel-seed",
                 "Skeleton seed forwarded to generate_sulcal_regions.py as --skel_seed; "
                 "overrides skel_seed in the derivatives pipeline_loop_2mm.json.",
@@ -394,7 +392,7 @@ class RunCorticalTiles(ScriptBuilder):
             try:
                 sk_qc = fetch_sk_qc_ids(sk_qc_abs)
             except (OSError, ValueError, csv.Error) as error:
-                logger.error(f"--sk_qc_path file {self.args.sk_qc_path} refused: {error}")
+                logger.error(f"--sk-qc-path file {self.args.sk_qc_path} refused: {error}")
                 is_refused = True
         args = self.args
         options = (args.sk_qc_input_only, args.path_sk_with_hull, graphs, args.bids)  # the last four arguments

@@ -33,8 +33,11 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from tempfile import TemporaryDirectory
 
+from champollion_utils.script_builder import ScriptBuilder
+
 from champollion_pipeline.file_indexer.graph_plan import GRAPH_SIDES, compute_graph_plan, get_graph_label
 from champollion_pipeline.file_indexer.pipeline_checks import FileIndexStageIndexer
+from champollion_pipeline.flag_aliases import add_kebab_argument
 from champollion_pipeline.utils.graph_item import GraphItem
 from champollion_pipeline.utils.scan_choices import ScanChoice, read_scan_choices
 
@@ -70,6 +73,34 @@ SCAN_CHOICES_HELP = (
     "acquisition folder); in both modes, only the graphs of its graph_label labelling set and of its graph_folder "
     "folders. Default empty: no file."
 )
+
+
+def add_graph_selection_options(script: ScriptBuilder) -> None:
+    """Register the stage 2 graph selection options, --path-to-graph to --scan-choices, on the parser."""
+    add_kebab_argument(
+        script.parser,
+        "--path-to-graph",
+        type=str,
+        default=None,
+        help=(
+            "Contains the sub-path that, for each subject, permits getting the sulcal graphs. "
+            "Without it, the graphs of each subject folder are found by graph discovery."
+        ),
+    )
+    add_kebab_argument(
+        script.parser, "--graph-label", action="append", default=None, metavar="LABEL", help=GRAPH_LABEL_HELP
+    )
+    (
+        script.add_argument(
+            "--session",
+            default="",
+            metavar="REGEX",
+            help=GRAPH_FILTER_HELP.format(prefix="ses-", extra=SESSION_EXTRA),
+        )
+        .add_argument("--run", default="", metavar="REGEX", help=GRAPH_FILTER_HELP.format(prefix="run-", extra=""))
+        .add_argument("--analysis", default="", metavar="REGEX", help=GRAPH_FILTER_HELP.format(prefix="ana-", extra=""))
+        .add_argument("--scan-choices", default="", metavar="FILE", help=SCAN_CHOICES_HELP)
+    )
 
 
 @dataclass
@@ -193,7 +224,7 @@ def log_unlabelled(listing: GraphListing) -> None:
 def compute_several_sets_message(listing: GraphListing) -> str:
     """The ERROR text naming each subject folder with several labelling sets and its sets, and the option to give."""
     named = "; ".join(f"{folder}: several labelling sets {list(sets)}" for folder, sets in listing.several_sets.items())
-    return f"{named}; name one with a graph label (--graph_label)"
+    return f"{named}; name one with a graph label (--graph-label)"
 
 
 @contextmanager

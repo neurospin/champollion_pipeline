@@ -14,6 +14,7 @@ from champollion_utils.script_builder import ScriptBuilder
 
 from champollion_pipeline.file_indexer.graph_plan import GraphPlan, Select, compute_graph_plan
 from champollion_pipeline.file_indexer.pipeline_checks import T1MRI_DIR, FileIndexStageIndexer, natural_key
+from champollion_pipeline.flag_aliases import add_kebab_argument
 from champollion_pipeline.snapshot_types.sulcal import HEMISPHERES, SIDE_NAME, discover_sulcal_graphs
 from champollion_pipeline.utils.graph_item import GraphItem
 from champollion_pipeline.utils.scan_choices import ScanChoice, read_scan_choices
@@ -24,7 +25,7 @@ from champollion_pipeline.utils.subject_folders import find_graph_subject_folder
 _FILTER_FIELDS: tuple[str, ...] = ("session", "run", "analysis")
 # The stage 2 selection options stage 6 takes, under stage 2's names.
 SCAN_SELECTION_OPTIONS: tuple[str, ...] = (
-    "--graph_label",
+    "--graph-label",
     "--session",
     "--run",
     "--analysis",
@@ -33,13 +34,15 @@ SCAN_SELECTION_OPTIONS: tuple[str, ...] = (
 )
 # option -> (argparse action, default, metavar, help clause); --bids is a flag: its clause only.
 _OPTION_SETTINGS: dict[str, tuple] = {
-    "--graph_label": ("append", None, "LABEL", "the labelling set kept, in priority order, repeatable"),
+    "--graph-label": ("append", None, "LABEL", "the labelling set kept, in priority order, repeatable"),
     "--session": ("store", "", "REGEX", "the session or acquisition folders kept"),
     "--run": ("store", "", "REGEX", "the run- folders kept"),
     "--analysis": ("store", "", "REGEX", "the ana- folders kept"),
     "--scan-choices": ("store", "", "FILE", "the acquisition and labelling set kept per subject"),
     "--bids": ("BIDS-named input, scans keyed by their ses, acq, run and ana entities",),
 }
+# The selection options declared in kebab-case with their underscore spelling as a deprecated alias.
+_KEBAB_ALIASED = frozenset({"--graph-label"})
 _HELP = (
     "As run_cortical_tiles.py {option}: {clause}; it selects the graphs the snapshots input QC judges and the sulcal "
     "snapshots render."
@@ -106,7 +109,12 @@ def add_scan_selection_options(script: ScriptBuilder) -> None:
             script.add_flag(option, help_text)
         else:
             action, default, metavar = settings
-            script.add_argument(option, action=action, default=default, metavar=metavar, help=help_text)
+            if option in _KEBAB_ALIASED:
+                add_kebab_argument(
+                    script.parser, option, action=action, default=default, metavar=metavar, help=help_text
+                )
+            else:
+                script.add_argument(option, action=action, default=default, metavar=metavar, help=help_text)
 
 
 def list_scan_graphs(

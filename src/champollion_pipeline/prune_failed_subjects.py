@@ -295,7 +295,7 @@ class PruneFailedSubjects(ScriptBuilder):
             .add_required_argument(
                 "--qc",
                 "Path to QC TSV/CSV file with 'participant_id' and 'qc' columns "
-                "(same format as --sk_qc_path in run_cortical_tiles.py). "
+                "(same format as --sk-qc-path in run_cortical_tiles.py). "
                 "Subjects with qc==0 or absent from this file will be removed. "
                 "With an 'acquisition' column (stage 1 --bids input_qc.tsv) each row stands for the crop id of its "
                 "scan and only crop ids of rows with qc==0 or of no row are removed.",

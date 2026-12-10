@@ -136,7 +136,9 @@ def test_compute_end_status_matches_reference(reference, status, crop_qc_abs):
     candidates=st.tuples(ids, ids),
 )
 def test_exclusion_warning_matches_reference(reference, excluded, path_to_graph, candidates):
-    expected = reference.exclusion_warning(excluded, path_to_graph, candidates)
+    expected = reference.exclusion_warning(excluded, path_to_graph, candidates).replace(
+        "--path_to_graph", "--path-to-graph"
+    )
     assert whole_brain.exclusion_warning(excluded, path_to_graph, candidates) == expected
 
 

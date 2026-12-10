@@ -138,7 +138,7 @@ class TestReadmeCombineExamples:
 
     def test_combine_output_path_is_versioned_embeddings(self):
         _assert_examples_use(
-            README, "champollion-combine", "--output_path", VERSIONED_EMBEDDINGS, under_example_root=False
+            README, "champollion-combine", "--output-path", VERSIONED_EMBEDDINGS, under_example_root=False
         )
 
 
@@ -148,12 +148,12 @@ class TestReadmeSnapshotsExamples:
 
     def test_snapshots_embeddings_dir_is_versioned_embeddings(self):
         _assert_examples_use(
-            README, "champollion-snapshots", "--embeddings_dir", VERSIONED_EMBEDDINGS, under_example_root=True
+            README, "champollion-snapshots", "--embeddings-dir", VERSIONED_EMBEDDINGS, under_example_root=True
         )
 
     def test_snapshots_output_dir_is_versioned_snapshots(self):
         _assert_examples_use(
-            README, "champollion-snapshots", "--output_dir", VERSIONED_SNAPSHOTS, under_example_root=True
+            README, "champollion-snapshots", "--output-dir", VERSIONED_SNAPSHOTS, under_example_root=True
         )
 
 
@@ -180,7 +180,7 @@ class TestUsageCombineExamples:
 
     def test_combine_output_path_is_versioned_embeddings(self):
         _assert_examples_use(
-            USAGE, "champollion-combine", "--output_path", VERSIONED_EMBEDDINGS, under_example_root=False
+            USAGE, "champollion-combine", "--output-path", VERSIONED_EMBEDDINGS, under_example_root=False
         )
 
 
@@ -190,10 +190,10 @@ class TestUsageSnapshotsExamples:
 
     def test_snapshots_embeddings_dir_is_versioned_embeddings(self):
         _assert_examples_use(
-            USAGE, "champollion-snapshots", "--embeddings_dir", VERSIONED_EMBEDDINGS, under_example_root=True
+            USAGE, "champollion-snapshots", "--embeddings-dir", VERSIONED_EMBEDDINGS, under_example_root=True
         )
 
     def test_snapshots_output_dir_is_versioned_snapshots(self):
         _assert_examples_use(
-            USAGE, "champollion-snapshots", "--output_dir", VERSIONED_SNAPSHOTS, under_example_root=True
+            USAGE, "champollion-snapshots", "--output-dir", VERSIONED_SNAPSHOTS, under_example_root=True
         )

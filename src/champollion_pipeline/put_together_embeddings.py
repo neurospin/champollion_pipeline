@@ -12,6 +12,7 @@ from os.path import exists, isdir, join
 from champollion_utils.script_builder import ScriptBuilder
 
 from champollion_pipeline.derivatives_layout import DEFAULT_REGIONS, compute_region_model_names, compute_run_log_path
+from champollion_pipeline.flag_aliases import add_kebab_argument
 from champollion_pipeline.models.embeddings_qc import (
     EMBEDDINGS_FILENAME,
     OUTPUT_QC_FILENAME,
@@ -67,17 +68,23 @@ class PutTogetherEmbeddings(ScriptBuilder):
             script_name="put_together_embeddings",
             description="Collect per-region embeddings into a single output folder.",
         )
+        self.add_argument(
+            "embeddings_source",
+            type=str,
+            help=(
+                "Per-region embeddings directory produced by generate_embeddings, by default "
+                "<datasets_root>/derivatives/champollion_V1/<masks>/region_embeddings."
+            ),
+        )
+        add_kebab_argument(
+            self.parser,
+            "--output-path",
+            type=str,
+            required=True,
+            help="Folder where collected embeddings will be written.",
+        )
         (
             self.add_argument(
-                "embeddings_source",
-                type=str,
-                help=(
-                    "Per-region embeddings directory produced by generate_embeddings, by default "
-                    "<datasets_root>/derivatives/champollion_V1/<masks>/region_embeddings."
-                ),
-            )
-            .add_required_argument("--output_path", "Folder where collected embeddings will be written.")
-            .add_argument(
                 "--model",
                 type=str,
                 default="",
@@ -86,8 +93,7 @@ class PutTogetherEmbeddings(ScriptBuilder):
                     "found below the region folders gets its own folder; a source with no model id keeps the flat "
                     "<output_path>/<region>_embeddings.csv."
                 ),
-            )
-            .add_argument(
+            ).add_argument(
                 "--regions",
                 type=str,
                 nargs="+",

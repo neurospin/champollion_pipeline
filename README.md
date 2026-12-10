@@ -128,16 +128,16 @@ Each stage also has its own command; with `/data/myproject/` as the dataset root
 ```bash
 pixi run champollion-morphologist /data/myproject/sourcedata /data/myproject/
 pixi run champollion-cortical-tiles /data/myproject/derivatives/morphologist-6.0 /data/myproject/derivatives/ \
-    --path_to_graph "t1mri/default_acquisition/*/folds/3.1" \
-    --path_sk_with_hull "t1mri/default_acquisition/default_analysis/segmentation"
+    --path-to-graph "t1mri/default_acquisition/*/folds/3.1" \
+    --path-sk-with-hull "t1mri/default_acquisition/default_analysis/segmentation"
 pixi run champollion-config /data/myproject/derivatives/cortical_tiles-2026/crops/canonical_25/2mm \
     --dataset myproject --output /data/myproject/derivatives/champollion_V1/configs
 pixi run champollion-embeddings neurospin/Champollion_V1 /data/myproject/ --masks canonical_25
 pixi run champollion-combine /data/myproject/derivatives/champollion_V1/canonical_25/region_embeddings/ \
-    --output_path /data/myproject/derivatives/champollion_V1/canonical_25/embeddings/
+    --output-path /data/myproject/derivatives/champollion_V1/canonical_25/embeddings/
 pixi run champollion-snapshots \
-    --embeddings_dir /data/myproject/derivatives/champollion_V1/canonical_25/embeddings/ \
-    --output_dir /data/myproject/derivatives/champollion_V1/canonical_25/snapshots/
+    --embeddings-dir /data/myproject/derivatives/champollion_V1/canonical_25/embeddings/ \
+    --output-dir /data/myproject/derivatives/champollion_V1/canonical_25/snapshots/
 ```
 
 [Usage](docs/usage.md) details each stage and lists every option.
@@ -251,8 +251,8 @@ A bare `--log` writes it to the script's default folder, in a file named `<stage
 | `champollion-cortical-tiles` | `<output>/cortical_tiles-2026/.log` |
 | `champollion-config` | `<dataset>/derivatives/champollion_V1/<masks>/.log` |
 | `champollion-embeddings` | `<datasets_root>/derivatives/champollion_V1/<masks>/.log` |
-| `champollion-combine` | `<--output_path>/.log` |
-| `champollion-snapshots` | `<--output_dir>/.log` |
+| `champollion-combine` | `<--output-path>/.log` |
+| `champollion-snapshots` | `<--output-dir>/.log` |
 | `champollion-train` | `data/<dataset>/derivatives/champollion_V1/canonical_25/.log` |
 | `champollion-prune` | `<dataset>/derivatives/.log` |
 | `champollion-purge` | `<dataset>/derivatives/.log` |
@@ -297,7 +297,7 @@ champollion_pipeline/
 │       ├── generate_morphologist_graphs.py
 │       ├── run_cortical_tiles.py
 │       ├── run_cortical_tiles_graphs.py       # Stage 2 graph discovery: the --graphs map handed to cortical_tiles
-│       ├── run_cortical_tiles_inputs.py       # Stage 2 input listing, --path_to_graph resolution and input QC rows
+│       ├── run_cortical_tiles_inputs.py       # Stage 2 input listing, --path-to-graph resolution and input QC rows
 │       ├── run_cortical_tiles_whole_brain.py  # Stage 2 whole-brain fusion, labelling pre-check and ventricle removal
 │       ├── derivatives_layout.py
 │       ├── path_inference.py        # Infers the dataset root and Morphologist graph folder from the input path

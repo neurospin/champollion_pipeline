@@ -16,6 +16,8 @@ import numpy as np
 import pandas as pd
 from champollion_utils.script_builder import ScriptBuilder
 
+from champollion_pipeline.flag_aliases import add_kebab_argument
+
 logger = logging.getLogger(__name__)
 
 MODEL_HELP = (
@@ -24,7 +26,7 @@ MODEL_HELP = (
     "unless --auto is given."
 )
 AUTO_HELP = (
-    "Without --model, when --embeddings_dir holds two or more model id folders, render the first model id folder "
+    "Without --model, when --embeddings-dir holds two or more model id folders, render the first model id folder "
     "in sorted order and log the pick at INFO"
 )
 AUTO_MODEL_PICK = "Model id folder picked by --auto: --model {pick} (candidates: {candidates})"
@@ -97,6 +99,27 @@ def list_model_id_folders(embeddings_dir):
         if root != embeddings_dir and _holds_embedding_csvs(root):
             ids.append(osp.relpath(root, embeddings_dir).replace(os.sep, "/"))
     return sorted(ids)
+
+
+def add_umap_reference_options(script: ScriptBuilder) -> None:
+    """Register --reference-data-dir and --umap-region, the UMAP step's reference and region options, on the parser."""
+    add_kebab_argument(
+        script.parser,
+        "--reference-data-dir",
+        type=str,
+        default=None,
+        help="Path to pre-trained UMAP models and reference coords",
+    )
+    add_kebab_argument(
+        script.parser,
+        "--umap-region",
+        type=str,
+        default=None,
+        help=(
+            "Comma-separated list of region names to generate UMAP plots for "
+            "(e.g. FColl-SRh,S.Or.). Defaults to all regions with available models."
+        ),
+    )
 
 
 def add_umap_model_options(script: ScriptBuilder) -> None:
