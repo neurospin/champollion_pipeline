@@ -13,6 +13,21 @@ Cortical sulci — the folds of the brain surface — vary in shape across indiv
 
 ## Quick start
 
+### Install
+
+You need Linux x86-64 (Windows: WSL2), Pixi 0.80.0 or newer, and Git. BrainVISA is needed only for stage 1 from raw T1.
+
+```bash
+mkdir Champollion && cd Champollion
+git clone https://github.com/neurospin/champollion_pipeline.git
+cd champollion_pipeline
+pixi run install-all
+```
+
+For details, see the full guide: [Installation](#1-installation). For a guided setup, run `./install.sh` instead.
+
+### Run
+
 Run the whole pipeline with one command — replace the placeholder paths with your own:
 
 ```bash
@@ -364,7 +379,7 @@ Graph discovery outside the stages (details in the Graph discovery in generate_m
 What the pinned `champollion_V1` does when `champollion-train` runs it:
 
 - **Sparse files.** With `--load-sparse`, the data module reads one `<sub>.npy` per subject from each of the three folders of a region entry (`coords_all`, `numpy_all`, `foldlabel_all`), where `<sub>` is the subject id. The old suffixed names (`_coords`, `_skeleton_values`, `_foldlabel_values`) are no longer read. Every region entry must define `coords_all`, and the three paths must be folders, not files.
-- **Whole-brain sparse inputs are not available yet.** Nothing in the pipeline writes these per-subject files; the opt-in `--sparse` path that produces them comes with the SPARSE epic (`TASK-SPARSE-BDRABCZUK-5497CCAD2276`).
+- **Whole-brain sparse inputs are not available yet.** Nothing in the pipeline writes these per-subject files; the opt-in `--sparse` path that produces them is planned.
 - **DataLoader workers.** On CUDA the default is `num_cpu_workers: 24` (46 on CPU). `--njobs` still overrides it.
 - **Model summary.** The `torchinfo` summary is printed without a forward pass, except for a single-region ConvNet, the only case where the summary runs one. A ResNet backbone, or a run over several regions, prints the layer table only.
 - **Evaluation messages.** `evaluate.py` reports its progress (for example `Model weights loaded`) through the champollion_V1 logger, not `print`; only the final `Saved embeddings to ...` line is still printed.
