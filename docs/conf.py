@@ -1,6 +1,8 @@
 """Sphinx configuration for Champollion Pipeline documentation."""
 
+import re
 import sys
+from importlib import metadata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
@@ -8,7 +10,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 project = "champollion_pipeline"
 copyright = "2026, Neurospin"
 author = "Neurospin — Champollion team"
-release = "0.2.0"
+
+
+def _release() -> str:
+    """The ``pyproject.toml`` version, else the installed one, else ``"unknown"``."""
+    pyproject = Path(__file__).resolve().parent.parent / "pyproject.toml"
+    try:
+        match = re.search(r'^version\s*=\s*"([^"]+)"', pyproject.read_text(), re.MULTILINE)
+    except OSError:
+        match = None
+    if match:
+        return match.group(1)
+    try:
+        return metadata.version("champollion-pipeline")
+    except metadata.PackageNotFoundError:
+        return "unknown"
+
+
+release = _release()
 
 extensions = [
     "myst_parser",
