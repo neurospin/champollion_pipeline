@@ -56,10 +56,10 @@ def test_first_section_block_runs_champollion_pipeline():
     head = section[: advanced.start()] if advanced else section
     blocks = _bash_blocks(head)
     assert blocks, "no fenced bash block before the Advanced subsection"
-    code = "\n".join(_code_lines(blocks[0]))
-    assert re.search(r"(?<![\w-])champollion-pipeline(?![\w-])", code), (
-        "first block has no champollion-pipeline command"
-    )
+    # The Install block (TASK-READMEINST) comes first; the run block is the first one with the command.
+    run_blocks = [b for b in blocks if re.search(r"(?<![\w-])champollion-pipeline(?![\w-])", "\n".join(_code_lines(b)))]
+    assert run_blocks, "no bash block before the Advanced subsection has a champollion-pipeline command"
+    code = "\n".join(_code_lines(run_blocks[0]))
     stage = [c for c in STAGE_COMMANDS if c in code]
     assert not stage, f"first block still runs per-stage commands: {stage}"
 
