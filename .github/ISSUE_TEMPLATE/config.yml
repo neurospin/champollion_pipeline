@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://www.neurospin.fr/champollion_pipeline/
+    about: Read the docs before you open an issue.
+  - name: Hugging Face demo
+    url: https://huggingface.co/spaces/neurospin/Champollion_demo
+    about: Try the Champollion demo in your browser.

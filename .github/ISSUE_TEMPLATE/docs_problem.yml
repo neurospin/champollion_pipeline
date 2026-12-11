@@ -1,0 +1,36 @@
+name: Documentation problem
+description: Report a page that is wrong, unclear or missing.
+title: "[Docs] "
+labels:
+  - documentation
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Privacy.** Never attach participant data, scans, images, real subject IDs or private paths. Anonymise logs before you paste them.
+  - type: input
+    id: url
+    attributes:
+      label: Page URL
+      description: Link to the page, or the page you looked for.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong or missing
+      description: Say what is incorrect, unclear or absent.
+    validations:
+      required: true
+  - type: textarea
+    id: fix
+    attributes:
+      label: Suggested fix
+      description: Optional. Say how the page could be better.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I removed participant data, scan files, real subject IDs and private paths from this issue.
+          required: true

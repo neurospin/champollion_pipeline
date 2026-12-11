@@ -1,0 +1,42 @@
+name: Usage question / feedback
+description: Ask a question about usage or share feedback.
+title: "Usage question / feedback"
+labels:
+  - question
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Privacy.** Never attach participant data, scans, images, real subject IDs or private paths. Anonymise logs before you paste them.
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you tried
+      description: Describe the steps and the command you ran.
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Question or feedback
+      description: Ask your question or share your feedback.
+    validations:
+      required: true
+  - type: dropdown
+    id: rating
+    attributes:
+      label: How useful were the results?
+      description: Optional.
+      options:
+        - 1 - not useful
+        - 2
+        - 3
+        - 4
+        - 5 - very useful
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I removed participant data, scan files, real subject IDs and private paths from this issue.
+          required: true
