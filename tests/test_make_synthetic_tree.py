@@ -70,5 +70,9 @@ def test_main_exit_codes(tmp_path, capsys):
     assert "refusing" in capsys.readouterr().err
 
 
-def test_default_root_is_under_bdrabczuk_space():
-    assert tool.DEFAULT_ROOT.startswith("/neurospin/dico/bdrabczuk/")
+def test_root_is_required(capsys):
+    with pytest.raises(SystemExit) as exc:
+        tool.main(["2"])
+    assert exc.value.code == 2
+    assert "--root" in capsys.readouterr().err
+    assert not hasattr(tool, "DEFAULT_ROOT")

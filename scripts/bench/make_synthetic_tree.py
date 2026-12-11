@@ -15,9 +15,9 @@ Subject names are ``sub-<index>`` zero-padded to the width of N, created in sort
 the same tree. No real subject id and no data: only names. The target folder must be absent or empty.
 
 Usage:
-    make_synthetic_tree.py N [--root DIR]
+    make_synthetic_tree.py N --root DIR
 
-The default root is below /neurospin/dico/bdrabczuk; --root overrides it (tests, other hosts).
+--root is required: the target folder, absent or empty.
 """
 
 from __future__ import annotations
@@ -26,7 +26,6 @@ import argparse
 import sys
 from pathlib import Path
 
-DEFAULT_ROOT = "/neurospin/dico/bdrabczuk/scaling_benchmark/synthetic_tree"
 ACQUISITION = "default_acquisition"
 SESSION = "default_session_auto"
 HEMISPHERES = ("L", "R")
@@ -77,7 +76,7 @@ def build_tree(root: Path, count: int) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("count", type=int, metavar="N", help="number of subjects to create")
-    parser.add_argument("--root", default=DEFAULT_ROOT, help="target folder, absent or empty (default: %(default)s)")
+    parser.add_argument("--root", required=True, help="target folder, absent or empty")
     args = parser.parse_args(argv)
     try:
         created = build_tree(Path(args.root), args.count)

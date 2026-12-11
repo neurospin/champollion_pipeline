@@ -1,7 +1,7 @@
 # Scaling benchmark
 
 How `champollion-pipeline --plan` scales with the number of subjects. Every figure on this page was measured on
-rosette, inside `/neurospin/dico/bdrabczuk`, never on a local workstation and never with UK Biobank data.
+a shared compute server, not on a workstation.
 
 ## Method
 
@@ -11,11 +11,10 @@ the cost of discovery and planning alone.
 1. Build a synthetic Morphologist-layout tree of N subjects (empty files, deterministic names, no real subject id):
 
    ```bash
-   python scripts/bench/make_synthetic_tree.py 1000 --root /neurospin/dico/bdrabczuk/scaling_benchmark/n1000
+   python scripts/bench/make_synthetic_tree.py 1000 --root <ROOT>/n1000
    ```
 
-   The script refuses a root that is not empty. Without `--root` it writes below
-   `/neurospin/dico/bdrabczuk/scaling_benchmark/`. Repeat for 10 000 and 40 000 subjects, each in its own root. Each
+   The script refuses a root that is not empty; `--root` is required. Repeat for 10 000 and 40 000 subjects, each in its own root. Each
    synthetic subject has 11 files.
 
 2. Create the output folder with a `derivatives/` subfolder before the run. Without it the run stops on a
@@ -25,7 +24,7 @@ the cost of discovery and planning alone.
    mkdir -p <OUT>/derivatives
    ```
 
-3. Measure the plan, wall time and peak resident set size, once per tree and on CoRR:
+3. Measure the plan, wall time and peak resident set size, once per tree and on a public raw T1 cohort:
 
    ```bash
    /usr/bin/time -v champollion-pipeline <INPUT> <OUT> --plan --auto 2> time_<N>.log
@@ -45,24 +44,24 @@ the cost of discovery and planning alone.
 
 ## Results
 
-All runs: host rosette, commit `23bf6d0`, command `champollion-pipeline <INPUT> <OUT> --plan --auto` timed with
+All runs: host a shared compute server, commit `23bf6d0`, command `champollion-pipeline <INPUT> <OUT> --plan --auto` timed with
 `/usr/bin/time -v`.
 
 | Input | N | host | commit | wall s | peak RSS MB |
 |-------|---|------|--------|--------|-------------|
-| CoRR raw T1 (`/neurospin/psy/CoRR/rawdata`), 1 386 subjects | 2 929 scans | rosette | `23bf6d0` | 1195 | 568 |
-| synthetic Morphologist | 1 000 | rosette | `23bf6d0` | 11.6 | 712 |
-| synthetic Morphologist | 10 000 | rosette | `23bf6d0` | 92.8 | 711 |
-| synthetic Morphologist | 40 000 | rosette | `23bf6d0` | 789 | 772 |
+| public raw T1 cohort | about 3 000 scans | shared compute server | `23bf6d0` | 1195 | 568 |
+| synthetic Morphologist | 1 000 | shared compute server | `23bf6d0` | 11.6 | 712 |
+| synthetic Morphologist | 10 000 | shared compute server | `23bf6d0` | 92.8 | 711 |
+| synthetic Morphologist | 40 000 | shared compute server | `23bf6d0` | 789 | 772 |
 
-**The timings are noisy.** Rosette is a shared machine: its load average was between 26 and 50 during these runs.
+**The timings are noisy.** The server is shared: its load average was between 26 and 50 during these runs.
 Read the wall times as orders of magnitude, not as exact figures.
 
 ## Findings
 
-- **Raw T1 input (CoRR): gzip decompression.** A cProfile run of the CoRR plan spent 501 of 505 s in the nifti check
+- **Raw T1 input: gzip decompression.** A cProfile run of the plan on the public raw T1 cohort spent 501 of 505 s in the nifti check
   `_count_gzip_bytes`, which decompresses each whole `.nii.gz` file (about 0.17 s per file). See
-  [NIfTI input check](#nifti-input-check) below for the benchmark of the alternatives and the follow-up Tasks.
+  [NIfTI input check](#nifti-input-check) below for the benchmark of the alternatives and the planned work.
 - **Morphologist input: faster than linear (superlinear).** From 10 000 to 40 000 subjects, N grows 4 times and the
   wall time 8.5 times. Peak memory stays between 711 and 772 MB.
 
@@ -74,17 +73,17 @@ of each raw T1 input, then counts the bytes of the image data to detect a trunca
 
 ### Profile
 
-Command `champollion-pipeline <INPUT> <OUT> --plan --auto` on CoRR raw T1 (2 929 scans), on rosette:
+Command `champollion-pipeline <INPUT> <OUT> --plan --auto` on a public raw T1 cohort (about 3 000 scans), on a shared compute server:
 
-- `/usr/bin/time -v`: 1195 s wall time in total, 568 MB peak RSS (the CoRR row of [Results](#results));
+- `/usr/bin/time -v`: 1195 s wall time in total, 568 MB peak RSS (the raw T1 cohort row of [Results](#results));
 - cProfile: 501 of 505 s in `check_nifti_input`, inside `_count_gzip_bytes` (full gzip decompression of every
   input, about 0.17 s per file).
 
 ### Benchmark
 
-Measured on rosette on 2026-12-09 with the benchmark script `bench_nifti_check.py` (below), on the 2 929 CoRR files.
-The files sit on CephFS. The page cache was dropped before the reads with `posix_fadvise` `DONTNEED`. The load
-average of rosette was between 23 and 50.
+Measured on a shared compute server on 2026-12-09, on the files of the public raw T1 cohort (about 3 000 scans).
+The files sit on a network file system. The page cache was dropped before the reads with `posix_fadvise` `DONTNEED`. The load
+average of the server was between 23 and 50.
 
 | Method | Processes | Result |
 |--------|-----------|--------|
@@ -113,17 +112,9 @@ the header declares (`vox_offset` plus the image data bytes). The fast path comp
 **Limitation.** The fast path cannot see corruption in the middle of a file whose trailer is intact. The full check
 stays the default for that reason.
 
-### Follow-up Tasks
+### Planned
 
-- `TASK-NTUI-BDRABCZUK-716A6391875C`: a parallel full check, with `--njobs` on stage 1 (in progress).
-- `TASK-NTUI-BDRABCZUK-D4B212B06AC1`: an opt-in `--trailer-input-check` that uses the trailer fast path (blocked by
-  `TASK-NTUI-BDRABCZUK-716A6391875C`).
-
-### Benchmark script
-
-`bench_nifti_check.py` produced the figures above. It is not in this repository. Its methods are `trailer`,
-`trailer_pN`, `full` and `full_pN` (`pN`: N processes), and its options are `--sizes`, `--workers`, `--serial-max`,
-`--cold` and `--out`.
+A parallel full check with `--njobs` on stage 1; an opt-in `--trailer-input-check` that uses the trailer fast path.
 
 ## Hypotheses to watch
 

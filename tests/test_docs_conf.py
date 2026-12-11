@@ -19,6 +19,7 @@ Two complementary angles are covered:
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -102,6 +103,17 @@ class TestDocsConfDeclaration:
 
 
 @pytest.mark.smoke
+class TestDocsConfRelease:
+    """``release`` follows the package version instead of a hard-coded string."""
+
+    def test_release_equals_pyproject_version(self, conf_namespace: dict) -> None:
+        """``release`` equals the ``[project] version`` of ``pyproject.toml``."""
+        text = (PROJECT_ROOT / "pyproject.toml").read_text()
+        match = re.search(r'^version\s*=\s*"([^"]+)"', text, re.MULTILINE)
+        assert match is not None
+        assert conf_namespace.get("release") == match.group(1)
+
+
 class TestDocsConfMockImports:
     """REQ-DOCS-07: autodoc_mock_imports names the renamed cortical_tiles package.
 
