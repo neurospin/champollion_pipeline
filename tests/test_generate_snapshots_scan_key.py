@@ -141,8 +141,9 @@ class _RecordingUmapModel:
         return np.zeros((len(values), 2))
 
 
-def test_umap_exclusions_joined_on_scan_key(temp_dir):
-    """REQ UMAP join: the row of a scan the sulcal check excludes (key <subject>_<acq>) is not projected."""
+def test_umap_rows_of_scans_missing_a_graph_joined_on_scan_key(temp_dir):
+    """REQ UMAP join and REQ-SNAPUNLAB-BDRABCZUK-7B3687BC4801: the row of a scan with only a missing labelled graph
+    (key <subject>_<acq>, qc 0) is still projected."""
     morph = os.path.join(temp_dir, "morphologist")
     _labelled_scan(morph, "sub-01", "3TV1")
     _labelled_scan(morph, "sub-01", "3TV2", sides=("R",))
@@ -161,7 +162,7 @@ def test_umap_exclusions_joined_on_scan_key(temp_dir):
         _run(args)
 
     assert len(model.inputs) == 1
-    np.testing.assert_allclose(model.inputs[0], [[0.1, 0.2]])
+    np.testing.assert_allclose(model.inputs[0], [[0.1, 0.2], [0.3, 0.4]])
 
 
 def _two_subject_tree(temp_dir):
@@ -335,8 +336,9 @@ def test_sulcal_snapshots_skip_scan_with_unlabelled_hemisphere(temp_dir):
     assert [Path(call.args[0]).relative_to(morph).parts[2] for call in render.call_args_list] == ["3TV2", "3TV2"]
 
 
-def test_umap_file_not_expected_for_csv_of_excluded_scan(temp_dir):
-    """REQ expected UMAP files: the CSV holds only the ID of a qc 0 scan, so no UMAP plot is expected."""
+def test_umap_file_expected_for_csv_of_scan_missing_a_graph(temp_dir):
+    """REQ expected UMAP files and REQ-SNAPUNLAB-BDRABCZUK-7B3687BC4801: the CSV holds only the ID of a scan whose
+    only reason is a missing labelled graph, so its UMAP plot is expected."""
     morph = os.path.join(temp_dir, "morphologist")
     _labelled_scan(morph, "sub-01", "3TV1")
     _labelled_scan(morph, "sub-01", "3TV2", sides=("R",))
@@ -348,7 +350,7 @@ def test_umap_file_not_expected_for_csv_of_excluded_scan(temp_dir):
 
     _run_stage(args)
 
-    assert UMAP_PLOT not in _output_rows(temp_dir)
+    assert UMAP_PLOT in _output_rows(temp_dir)
 
 
 def _run_counting_renders(args):

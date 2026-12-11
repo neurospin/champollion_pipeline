@@ -94,14 +94,20 @@ def _output_args(temp_dir):
     return ["--output_dir", os.path.join(temp_dir, "out")]
 
 
-def _sulcal_args(temp_dir, kept=("sub-01",), excluded=()):
-    """Morphologist subjects, ``excluded`` ones lacking the left graph; return the --sulcal-only arguments."""
+def _sulcal_args(temp_dir, kept=("sub-01",), excluded=(), graphless=()):
+    """Morphologist subjects, ``excluded`` ones lacking the left graph, ``graphless`` ones holding no graph at all.
+
+    A missing graph alone does not exclude a scan from the stage (TASK-SNAPUNLAB); a graph-less subject folder is a
+    qc 0 row, ``no graph found``. Return the --sulcal-only arguments.
+    """
     morph = os.path.join(temp_dir, "morphologist")
     os.makedirs(morph, exist_ok=True)
     for subject in kept:
         _morphologist_subject(morph, subject)
     for subject in excluded:
         _morphologist_subject(morph, subject, graphs=("R",), meshes=("R",))
+    for subject in graphless:
+        os.makedirs(os.path.join(morph, subject, "t1mri", "default_acquisition"))
     return [*_output_args(temp_dir), "--morphologist_dir", morph, "--sulcal-only"]
 
 
@@ -367,7 +373,7 @@ class TestPartialSuccess:
 
     def test_partial_exclusion_with_complete_snapshots_returns_3(self, temp_dir):
         """REQ-NTUI-BDRABCZUK-9A3DE0C40474."""
-        result = _run_stage(_sulcal_args(temp_dir, kept=("sub-01",), excluded=("sub-02",)))
+        result = _run_stage(_sulcal_args(temp_dir, kept=("sub-01",), graphless=("sub-02",)))
         assert {row["qc"] for row in _rows(temp_dir).values()} == {"1"}
         assert result == 3
 
@@ -395,7 +401,7 @@ class TestPartialSuccess:
 
     def test_every_subject_excluded_with_a_lost_snapshot_returns_1(self, temp_dir):
         """REQ-NTUI-BDRABCZUK-60BF5C53D2AD: without a qc 1 input row the input QC failure stands."""
-        args = [a for a in _sulcal_args(temp_dir, kept=(), excluded=("sub-01",)) if a != "--sulcal-only"]
+        args = [a for a in _sulcal_args(temp_dir, kept=(), graphless=("sub-01",)) if a != "--sulcal-only"]
         tiles = [a for a in _tiles_args(temp_dir) if a != "--tiles-only"]
         result = _run_stage([*args, *tiles[2:]], gone=[TILES_LEFT])
         assert _rows(temp_dir)[TILES_RIGHT]["qc"] == "1"
