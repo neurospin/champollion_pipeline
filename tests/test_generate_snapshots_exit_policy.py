@@ -26,13 +26,19 @@ from tests.test_generate_snapshots import (
 # --- Stage 6 exit status (user decision 2026-11-04, "Fail only if nothing usable") ---
 
 
-def _sulcal_args(temp_dir, kept=(), excluded=()):
-    """Morphologist subjects, ``excluded`` ones lacking the left graph; return the --sulcal-only arguments."""
+def _sulcal_args(temp_dir, kept=(), excluded=(), graphless=()):
+    """Morphologist subjects, ``excluded`` ones lacking the left graph, ``graphless`` ones holding no graph at all.
+
+    A missing graph alone skips the sulcal snapshots without excluding the scan from the stage (TASK-SNAPUNLAB);
+    a graph-less subject folder is a qc 0 row with the reason ``no graph found``. Return the --sulcal-only arguments.
+    """
     morph = os.path.join(temp_dir, "morphologist")
     for subject in kept:
         _morphologist_subject(morph, subject)
     for subject in excluded:
         _morphologist_subject(morph, subject, graphs=("R",), meshes=("R",))
+    for subject in graphless:
+        os.makedirs(os.path.join(morph, subject, "t1mri", "default_acquisition"))
     return ["--output_dir", os.path.join(temp_dir, "out"), "--morphologist_dir", morph, "--sulcal-only"]
 
 
@@ -84,18 +90,18 @@ class TestSnapshotsExitPolicy:
 
     def test_partial_exclusion_returns_3(self, temp_dir):
         """REQ-NTUI-BDRABCZUK-9A3DE0C40474."""
-        result = _run_with_renders_patched(_sulcal_args(temp_dir, kept=("sub-01",), excluded=("sub-02", "sub-03")))
+        result = _run_with_renders_patched(_sulcal_args(temp_dir, kept=("sub-01",), graphless=("sub-02", "sub-03")))
         rows = _qc_rows(os.path.join(temp_dir, "out"))
         assert sorted(row["qc"] for row in rows.values()) == [0, 0, 1]
         assert result == 3
 
     def test_one_error_record_per_excluded_subject(self, temp_dir, pipeline_caplog):
         """REQ-NTUI-BDRABCZUK-03AB88C9072B: one ERROR record per qc 0 row, holding its participant_id and reason."""
-        _run_with_renders_patched(_sulcal_args(temp_dir, kept=("sub-01",), excluded=("sub-02", "sub-03")))
+        _run_with_renders_patched(_sulcal_args(temp_dir, kept=("sub-01",), graphless=("sub-02", "sub-03")))
         messages = _messages_at(pipeline_caplog, logging.ERROR)
         assert len(messages) == 2, messages
         for subject in ("sub-02", "sub-03"):
-            naming = [m for m in messages if subject in m and "missing_sulcal_graph_left" in m]
+            naming = [m for m in messages if subject in m and "no graph found" in m]
             assert len(naming) == 1, messages
 
     def test_no_error_record_when_no_subject_excluded(self, temp_dir, pipeline_caplog):
@@ -105,7 +111,7 @@ class TestSnapshotsExitPolicy:
 
     def test_every_subject_excluded_emits_one_fail_record(self, temp_dir, pipeline_caplog):
         """REQ-NTUI-BDRABCZUK-E237F2F0A8FE."""
-        _run_with_renders_patched(_sulcal_args(temp_dir, excluded=("sub-01",)))
+        _run_with_renders_patched(_umap_all_excluded_args(temp_dir))
         messages = _messages_at(pipeline_caplog, FAIL)
         assert len(messages) == 1, messages
         assert os.path.join(temp_dir, "out", QC_FILE) in messages[0]
