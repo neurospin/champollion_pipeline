@@ -20,12 +20,13 @@ import pytest
 
 from champollion_pipeline.derivatives_layout import compute_region_embeddings_dir
 from champollion_pipeline.generate_embeddings import GenerateEmbeddings
+from champollion_pipeline.models.region_crops import find_crop_dir
 from champollion_pipeline.models.version_options import PROVENANCE_FILE_NAME as MODELS_PROVENANCE_FILE_NAME
 from champollion_pipeline.models.version_options import PROVENANCE_REGION_COLUMN, PROVENANCE_VERSION_COLUMN
 from champollion_pipeline.utils.lib import CORTICAL_TILES_VERSION
 from champollion_pipeline.utils.qc_report import fetch_crop_qc_rows, read_qc_tsv
 from tests.log_assertions import FAIL, assert_one_subject_error
-from tests.stage2_layout import add_crops, crop_array
+from tests.stage2_layout import add_crops, crop_array, crop_csv
 from tests.test_generate_embeddings_any_failure import LOCAL_MODELS, FakeEvaluate, make_models, make_script
 
 _LOGGER_NAME = "champollion_pipeline.generate_embeddings"
@@ -100,6 +101,18 @@ def _lay_left_then_right(crops_dir):
 
 def _lay_nothing(_crops_dir):
     """No crop at all."""
+
+
+def _lay_array_absent(crops_dir):
+    """Complete crops but for the left skeleton array of the first region, removed."""
+    _lay_complete(crops_dir)
+    crop_array(crops_dir, _CROPS[0], "L", _KIND).unlink()
+
+
+def _lay_subject_csv_absent(crops_dir):
+    """Complete crops but for the left skeleton subject CSV of the first region, removed."""
+    _lay_complete(crops_dir)
+    crop_csv(crops_dir, _CROPS[0], "L", _KIND).unlink()
 
 
 @dataclass
@@ -301,10 +314,51 @@ class TestErrorRecords:
         assert _messages_at(logging.ERROR, pipeline_caplog) == []
 
 
+def _model_crop_file(crops_dir, region, name):
+    """Path of the <side><name> file in the mask folder of the crop folder of region model ``region``."""
+    side = "L" if region.endswith("_left") else "R"
+    return Path(crops_dir) / find_crop_dir(str(crops_dir), region) / "mask" / f"{side}{name}"
+
+
+def _records_naming(path, pipeline_caplog):
+    """ERROR-level messages of the generate_embeddings logger containing ``path``."""
+    return [message for message in _messages_at(logging.ERROR, pipeline_caplog) if str(path) in message]
+
+
+class TestAbsentCropFileNamed:
+    """DEF-NTUI-BDRABCZUK-915B269D70E9: an absent crop input of evaluate.py is named by its path."""
+
+    def test_absent_skeleton_array_is_named(self, tmp_path, pipeline_caplog):
+        run = _run_stage(tmp_path, _Stage(_lay_array_absent))
+
+        assert len(_records_naming(crop_array(run.crops_dir, _CROPS[0], "L", _KIND), pipeline_caplog)) == 1
+
+    def test_absent_subject_csv_is_named(self, tmp_path, pipeline_caplog):
+        run = _run_stage(tmp_path, _Stage(_lay_subject_csv_absent))
+
+        assert len(_records_naming(crop_csv(run.crops_dir, _CROPS[0], "L", _KIND), pipeline_caplog)) == 1
+
+    def test_absent_crops_folder_names_each_skeleton_array(self, tmp_path, pipeline_caplog):
+        run = _run_stage(tmp_path, _Stage(_lay_nothing))
+
+        arrays = [_model_crop_file(run.crops_dir, region, "skeleton.npy") for region in _MODELS]
+        assert {str(path): len(_records_naming(path, pipeline_caplog)) for path in arrays} == {
+            str(path): 1 for path in arrays
+        }
+
+    def test_absent_crops_folder_names_each_subject_csv(self, tmp_path, pipeline_caplog):
+        run = _run_stage(tmp_path, _Stage(_lay_nothing))
+
+        csvs = [_model_crop_file(run.crops_dir, region, "skeleton_subject.csv") for region in _MODELS]
+        assert {str(path): len(_records_naming(path, pipeline_caplog)) for path in csvs} == {
+            str(path): 1 for path in csvs
+        }
+
+
 @pytest.mark.parametrize(
     "lay",
-    [_lay_disjoint, _lay_empty_array, _lay_first_crop, _lay_nothing],
-    ids=["each_subject_lost_a_region", "empty_array", "region_absent", "no_crop"],
+    [_lay_disjoint, _lay_empty_array, _lay_first_crop, _lay_nothing, _lay_array_absent, _lay_subject_csv_absent],
+    ids=["each_subject_lost_a_region", "empty_array", "region_absent", "no_crop", "array_absent", "subject_csv_absent"],
 )
 class TestNoUsableSubject:
     def test_no_qc1_row_returns_1(self, tmp_path, lay):
