@@ -15,6 +15,7 @@ scans kept), and the rows of the scan the consumer was embedding. A dry run remo
 from __future__ import annotations
 
 import dataclasses
+import functools
 import json
 import logging
 import multiprocessing
@@ -22,6 +23,7 @@ import os
 import shutil
 import tempfile
 import time
+from collections.abc import Callable, Collection, Mapping
 from concurrent.futures import FIRST_COMPLETED, BrokenExecutor, Future, ProcessPoolExecutor, wait
 
 import champollion_utils.logger  # noqa: F401 - installs Logger.trace/output
@@ -34,6 +36,7 @@ from champollion_pipeline.models.cache import ensure_models_cache_dir
 from champollion_pipeline.models.embeddings_qc import remove_subject_rows
 from champollion_pipeline.models.fetch import fetch_model_set
 from champollion_pipeline.run_cancel import RunCancelled, raise_if_cancelled
+from champollion_pipeline.scan_choice import selected_acquisitions
 from champollion_pipeline.utils.morphologist_qc import REASON_MORPHOLOGIST_FAILED
 
 from .combine import run_combine
@@ -100,6 +103,16 @@ def _worker_log(settings: StreamingSettings, scan: ScanId) -> str:
     return os.path.join(settings.log_dir, scan.path_prefix, WORKER_LOG_NAME)
 
 
+def _acquisition_selection(
+    settings: StreamingSettings, dataset: DatasetConfig
+) -> Callable[[], Mapping[str, Collection[str]]] | None:
+    """Stage 2's acquisition selection of the subjects folder outside BIDS mode (--session, --scan-choices,
+    --acquisition-default; no prompt, ScanChoiceStop and ValueError reach the caller); None in BIDS mode."""
+    if dataset.bids:
+        return None
+    return functools.partial(selected_acquisitions, dataset, settings.subjects_dir)
+
+
 def _list_scans(settings: StreamingSettings, dataset: DatasetConfig) -> list[ScanId] | None:
     """The scans to run, or None when the inputs are refused."""
     if dataset.embeddings_path:
@@ -111,7 +124,12 @@ def _list_scans(settings: StreamingSettings, dataset: DatasetConfig) -> list[Sca
     if not os.path.isdir(settings.subjects_dir):
         logger.error("subjects directory not found: %s", settings.subjects_dir)
         return None
-    scans = SubjectEligibilityChecker(settings.subjects_dir, [], bids=dataset.bids).list_scans()
+    scans = SubjectEligibilityChecker(
+        settings.subjects_dir,
+        [],
+        bids=dataset.bids,
+        acquisition_selection=_acquisition_selection(settings, dataset),
+    ).list_scans()
     if not scans:
         logger.warning("no scan under %s", settings.subjects_dir)
     return scans
