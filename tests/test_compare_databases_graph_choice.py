@@ -10,10 +10,12 @@ Requirements: REQ-COMPARE-83 (sorted-first choice), REQ-COMPARE-84 (warning on
 several matches), REQ-COMPARE-85 (single-match characterization).
 """
 
+import contextlib
 import glob
 import logging
 import re
 import sys
+from unittest import mock
 
 import pytest
 
@@ -64,6 +66,7 @@ def _graph_with_count(n_ss):
 @pytest.fixture
 def install(monkeypatch):
     """Patch glob results and ``soma.aims`` for one worker call."""
+    patches = contextlib.ExitStack()
 
     def _install(matches):
         listed = list(matches)
@@ -71,12 +74,15 @@ def install(monkeypatch):
         monkeypatch.setattr(glob, "iglob", lambda *_a, **_k: iter(list(listed)))
         graphs = {PATH_A: _graph_with_count(1), PATH_B: _graph_with_count(2), PATH_C: _graph_with_count(3)}
         fake = _FakeAims(graphs)
-        monkeypatch.setattr(sys.modules["soma"], "aims", fake)
+        # mock.patch, not monkeypatch: sys.modules["soma"] can be the conftest MagicMock
+        # stub, and pytest 9.2 monkeypatch undo deletes its auto-created child.
+        patches.enter_context(mock.patch.object(sys.modules["soma"], "aims", fake))
         # compare binds aims at import time: patch its module-level name too
         monkeypatch.setattr(compare_sulcal.brainvisa, "aims", fake)
         return fake
 
-    return _install
+    with patches:
+        yield _install
 
 
 def _sub():

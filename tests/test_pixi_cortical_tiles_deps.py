@@ -1,18 +1,15 @@
-"""cortical_tiles runtime dependencies locked in the default pixi environment.
+"""cortical_tiles runtime dependencies installed as conda packages in the default pixi environment.
 
-Task TASK-E2ECI-BDRABCZUK-38487724394D (epic TASK-E2ECI-BDRABCZUK-F3B0138F58F3).
-The env SIF installs the default environment from ``pixi.lock``; the
-cortical_tiles ``REQUIRES`` entries that conda does not cover must therefore be
-PyPI dependencies of that environment, locked, and reproducible.
+Task TASK-CONDADEPS-BDRABCZUK-DF22065CA662 (PR #17): p-tqdm, dico_toolbox,
+colorado and point-cloud-pattern-mining come from the neuro-forge conda
+channel; the default environment neither declares nor locks any of them, or
+the deprecated ``sklearn`` shim, as a PyPI package (the former git pins and the
+sklearn override are gone). Other PyPI dependencies of the default environment
+(the editable in-repo packages of TASK-INSTALL) are out of scope here. The env SIF
+installs the default environment from ``pixi.lock``, so the lock must carry the
+four as conda packages on every platform it locks for that environment.
 
-- REQ-E2ECI-BDRABCZUK-F6F7753E7051 -- the features composing the default
-  environment of ``pixi.toml`` (top-level default feature included) declare
-  p_tqdm, dico_toolbox, colorado and point-cloud-pattern-mining as PyPI
-  dependencies (PEP 503 names).
-- REQ-E2ECI-BDRABCZUK-1107408F2F52 -- on each platform locked for the default
-  environment, ``pixi.lock`` lists each of the four as a PyPI package.
-- REQ-E2ECI-BDRABCZUK-38E6C39F22DC -- the point-cloud-pattern-mining
-  dependency pins its git source to a 40-hex-character rev (not ``@main``).
+Requirement ids are in each test's docstring.
 
 Offline: reads ``pixi.toml`` and ``pixi.lock`` as text; no pixi call, no network.
 """
@@ -27,14 +24,14 @@ ROOT = Path(__file__).resolve().parent.parent
 PIXI_TOML = ROOT / "pixi.toml"
 PIXI_LOCK = ROOT / "pixi.lock"
 
-CORTICAL_TILES_PYPI_DEPS = (
-    "p_tqdm",
+CORTICAL_TILES_CONDA_DEPS = (
+    "p-tqdm",
     "dico_toolbox",
     "colorado",
     "point-cloud-pattern-mining",
 )
-PCPM = "point-cloud-pattern-mining"
-COMMIT_HASH = re.compile(r"^[0-9a-fA-F]{40}$")
+FORMER_PYPI_DEPS = (*CORTICAL_TILES_CONDA_DEPS, "sklearn")
+CONDA_SUFFIXES = (".conda", ".tar.bz2")
 
 
 def _normalise(name):
@@ -47,23 +44,56 @@ def _manifest():
         return tomllib.load(handle)
 
 
-def _default_env_pypi_dependencies():
-    """Map normalised name -> spec over the features of the default env."""
+def _default_env_feature_tables():
+    """The manifest tables of the features composing the default environment.
+
+    The top-level default feature counts unless the environment sets
+    ``no-default-feature``.
+    """
     manifest = _manifest()
     env = manifest.get("environments", {}).get("default", {})
     if isinstance(env, list):
         env = {"features": env}
     tables = []
     if not env.get("no-default-feature", False):
-        tables.append(manifest.get("pypi-dependencies", {}))
+        tables.append(manifest)
     features = manifest.get("feature", {})
-    for feature in env.get("features", []):
-        tables.append(features.get(feature, {}).get("pypi-dependencies", {}))
+    tables.extend(features.get(feature, {}) for feature in env.get("features", []))
+    return tables
+
+
+def _default_env_declared(key):
+    """Map normalised name -> spec of ``key`` over the default env's features."""
     merged = {}
-    for table in tables:
-        for name, spec in table.items():
+    for table in _default_env_feature_tables():
+        for name, spec in table.get(key, {}).items():
             merged[_normalise(name)] = spec
     return merged
+
+
+def _default_env_pypi_declarations():
+    """Map normalised name -> where declared, for every PyPI dependency of the default env's features.
+
+    Target tables (``[target.<platform>.pypi-dependencies]``) count too.
+    """
+    found = {}
+    for table in _default_env_feature_tables():
+        for name in table.get("pypi-dependencies", {}):
+            found.setdefault(_normalise(name), []).append("pypi-dependencies")
+        for target, target_table in table.get("target", {}).items():
+            for name in target_table.get("pypi-dependencies", {}):
+                found.setdefault(_normalise(name), []).append(f"target.{target}.pypi-dependencies")
+    return found
+
+
+def _conda_name(url):
+    """Package name of a conda archive URL (``<name>-<version>-<build>.conda``)."""
+    filename = url.rsplit("/", 1)[-1]
+    for suffix in CONDA_SUFFIXES:
+        if filename.endswith(suffix):
+            filename = filename[: -len(suffix)]
+            break
+    return _normalise(filename.rsplit("-", 2)[0])
 
 
 def _is_top_level_key(line):
@@ -71,14 +101,8 @@ def _is_top_level_key(line):
     return bool(line) and not line.startswith((" ", "- ", "#"))
 
 
-def _lock_default_env_pypi_names():
-    """Map platform -> normalised PyPI names locked for the default env.
-
-    Line-based reading of the pixi.lock (v6+) layout: the ``environments``
-    block lists ``- pypi: <url>`` per platform, and the top-level
-    ``packages`` block maps each ``- pypi: <url>`` to a ``name:`` line.
-    """
-    lines = PIXI_LOCK.read_text(encoding="utf-8").splitlines()
+def _lock_pypi_url_names(lines):
+    """Map ``- pypi: <url>`` -> normalised name from the top-level ``packages`` block."""
     url_to_name = {}
     in_packages = False
     current_url = None
@@ -86,8 +110,7 @@ def _lock_default_env_pypi_names():
         if _is_top_level_key(line):
             in_packages = line == "packages:"
             current_url = None
-            if in_packages:
-                continue
+            continue
         if not in_packages:
             continue
         if line.startswith("- "):
@@ -95,7 +118,19 @@ def _lock_default_env_pypi_names():
         elif current_url and line.startswith("  name: "):
             url_to_name[current_url] = _normalise(line[len("  name: ") :].strip())
             current_url = None
+    return url_to_name
 
+
+def _lock_default_env_packages():
+    """Map platform -> {"conda": names, "pypi": names} locked for the default env.
+
+    Line-based reading of the pixi.lock (v6+) layout: the ``environments``
+    block lists ``- conda: <url>`` and ``- pypi: <url>`` per platform; a conda
+    name comes from its archive file name, a PyPI name from the ``name:`` line
+    of its entry in the top-level ``packages`` block (the URL when absent).
+    """
+    lines = PIXI_LOCK.read_text(encoding="utf-8").splitlines()
+    url_to_name = _lock_pypi_url_names(lines)
     per_platform = {}
     section = None
     env = None
@@ -111,36 +146,47 @@ def _lock_default_env_pypi_names():
             platform = None
         elif env == "default" and re.match(r"^      \S.*:$", line):
             platform = line.strip().rstrip(":")
-            per_platform.setdefault(platform, set())
+            per_platform[platform] = {"conda": set(), "pypi": set()}
+        elif env == "default" and platform and line.startswith("      - conda: "):
+            per_platform[platform]["conda"].add(_conda_name(line[len("      - conda: ") :].strip()))
         elif env == "default" and platform and line.startswith("      - pypi: "):
             url = line[len("      - pypi: ") :].strip()
-            per_platform[platform].add(url_to_name.get(url, url))
+            per_platform[platform]["pypi"].add(url_to_name.get(url, url))
     return per_platform
 
 
-@pytest.mark.parametrize("name", CORTICAL_TILES_PYPI_DEPS)
-def test_default_env_declares_pypi_dependency(name):
-    """REQ-E2ECI-BDRABCZUK-F6F7753E7051."""
-    declared = _default_env_pypi_dependencies()
+@pytest.mark.parametrize("name", CORTICAL_TILES_CONDA_DEPS)
+def test_default_env_declares_conda_dependency(name):
+    """REQ-CONDADEPS-BDRABCZUK-9E5FC67FF12D: default env declares each dependency as conda."""
+    declared = _default_env_declared("dependencies")
     assert _normalise(name) in declared, (
-        f"{name} is not a PyPI dependency of any feature of the default "
+        f"{name} is not a conda dependency of any feature of the default "
         f"environment in pixi.toml (declared: {sorted(declared)})"
     )
 
 
-@pytest.mark.parametrize("name", CORTICAL_TILES_PYPI_DEPS)
-def test_default_env_locks_pypi_package(name):
-    """REQ-E2ECI-BDRABCZUK-1107408F2F52."""
-    per_platform = _lock_default_env_pypi_names()
+@pytest.mark.parametrize("name", FORMER_PYPI_DEPS)
+def test_default_env_declares_no_pypi_dependency(name):
+    """REQ-CONDADEPS-BDRABCZUK-58FEEBF001C0: default env declares none as PyPI."""
+    declared = _default_env_pypi_declarations()
+    assert _normalise(name) not in declared, (
+        f"{name} is still a PyPI dependency of the default environment in pixi.toml ({declared[_normalise(name)]})"
+    )
+
+
+@pytest.mark.parametrize("name", CORTICAL_TILES_CONDA_DEPS)
+def test_default_env_locks_conda_package(name):
+    """REQ-CONDADEPS-BDRABCZUK-84169F92406C: pixi.lock: each a conda package of the default env."""
+    per_platform = _lock_default_env_packages()
     assert per_platform, "pixi.lock locks no platform for the default environment"
-    missing = sorted(p for p, names in per_platform.items() if _normalise(name) not in names)
-    assert not missing, f"{name} is not locked as a PyPI package of the default environment on {missing}"
+    missing = sorted(p for p, packages in per_platform.items() if _normalise(name) not in packages["conda"])
+    assert not missing, f"{name} is not locked as a conda package of the default environment on {missing}"
 
 
-def test_pcpm_pinned_to_commit_hash():
-    """REQ-E2ECI-BDRABCZUK-38E6C39F22DC."""
-    spec = _default_env_pypi_dependencies().get(PCPM)
-    assert isinstance(spec, dict), f"{PCPM} is not declared with a git table in pixi.toml: {spec!r}"
-    assert spec.get("git"), f"{PCPM} declares no git source: {spec!r}"
-    rev = str(spec.get("rev", ""))
-    assert COMMIT_HASH.match(rev), f"{PCPM} git rev is not a 40-hex commit hash: {spec!r}"
+@pytest.mark.parametrize("name", FORMER_PYPI_DEPS)
+def test_default_env_locks_no_pypi_package(name):
+    """REQ-CONDADEPS-BDRABCZUK-3E37DD6BBBED: pixi.lock: none a PyPI package of the default env."""
+    per_platform = _lock_default_env_packages()
+    assert per_platform, "pixi.lock locks no platform for the default environment"
+    locked = sorted(p for p, packages in per_platform.items() if _normalise(name) in packages["pypi"])
+    assert not locked, f"{name} is still locked as a PyPI package of the default environment on {locked}"
