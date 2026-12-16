@@ -23,7 +23,7 @@ import pandas as pd
 from champollion_utils.script_builder import ScriptBuilder
 
 from champollion_pipeline.derivatives_layout import DEFAULT_MASKS_VERSION, compute_run_log_path
-from champollion_pipeline.file_indexer.scan_id import ScanId
+from champollion_pipeline.file_indexer.scan_id import ScanId, scan_key
 from champollion_pipeline.process_setup import init_pipeline_process
 from champollion_pipeline.utils.cortical_tiles_config import CROPS_DIRNAME, compute_versioned_crops_dir
 from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER
@@ -92,16 +92,28 @@ def _kept_rows_mask(qc_table: pd.DataFrame) -> pd.Series:
     return pd.to_numeric(qc_table[QC_COLUMN], errors="coerce") != 0
 
 
+def _scan_crop_id(subject: str, acquisition: str) -> str:
+    """Crop id of one scan row: the BIDS key when the acquisition holds an entity, else the classic key.
+
+    The BIDS key is the subject plus the ses-, acq-, run- and ana- entities of the acquisition folder; when
+    it is the bare subject the folder names no entity and the classic key <subject>_<folder> applies
+    (the bare subject for default_acquisition and the other NO_ACQUISITION_FOLDERS).
+    """
+    scan = ScanId(subject, acquisition, bids=True)
+    bids_id = str(scan)
+    return bids_id if bids_id != subject else scan_key(subject, scan.path_prefix + "/", False)
+
+
 def _row_crop_ids(rows: pd.DataFrame) -> set[str]:
-    """Crop ids str(ScanId(participant_id, acquisition, bids=True)) of rows. O(rows)."""
+    """Crop ids (_scan_crop_id) of rows. O(rows)."""
     return {
-        str(ScanId(subject, acquisition, bids=True))
+        _scan_crop_id(subject, acquisition)
         for subject, acquisition in zip(rows[ID_COLUMN], rows[ACQUISITION_COLUMN], strict=True)
     }
 
 
 def compute_kept_crop_ids(qc_table: pd.DataFrame) -> set[str]:
-    """Crop ids str(ScanId(participant_id, acquisition, bids=True)) of the rows whose qc is not 0. O(rows)."""
+    """Crop ids (_scan_crop_id) of the rows whose qc is not 0. O(rows)."""
     return _row_crop_ids(qc_table[_kept_rows_mask(qc_table)])
 
 
