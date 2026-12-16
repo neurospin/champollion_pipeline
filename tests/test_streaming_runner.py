@@ -75,6 +75,9 @@ Requirements (id, test):
   test_skipped_scans_without_crops_root_return_1
 - REQ-STREAMING-BDRABCZUK-537672FF1735, REQ-STREAMING-BDRABCZUK-004902F07AB2
   test_dry_run_without_ok_or_skipped_scan_returns_1
+- REQ-SCANKEY-BDRABCZUK-9C21354FB0FF test_runner_applies_scan_choices, REQ-SCANKEY-BDRABCZUK-D8FF8FD75EAF
+  test_runner_applies_acquisition_default_rule, REQ-SCANKEY-BDRABCZUK-2F659707DF96 test_runner_applies_session
+  (TASK-SCANKEY-BDRABCZUK-1AEEC9959393: the worker calls follow stage 2's acquisition selection)
 - REQ-PYTHONIC-BDRABCZUK-1218A531FCB8 (TASK-PYTHONIC-BDRABCZUK-E5CECD81D01D) test_fetch_failure_error_carries_traceback,
   test_dataset_config_failure_error_carries_traceback, test_worker_exception_error_carries_traceback,
   test_consumer_failure_error_carries_traceback, test_combine_failure_error_carries_traceback
@@ -744,3 +747,37 @@ def test_combine_failure_error_carries_traceback(ctx, pipeline_caplog):
     error = ctx.h.combine_error = FileNotFoundError("synthetic combine failure e5b7")
     assert ctx.run() == 1
     _assert_error_with_traceback(pipeline_caplog, error)
+
+
+# --- stage 2's acquisition selection (TASK-SCANKEY-BDRABCZUK-1AEEC9959393, DEF-SCANKEY-BDRABCZUK-D8B128134636) ------
+# A classic subject folder sub-04 holds three acquisition folders beside the one-folder subjects of ALL_SCANS; bids is
+# False. The worker calls must follow stage 2's selection, not one call per acquisition folder.
+
+SUB_04_SCANS = (ScanId("sub-04", "ses-1"), ScanId("sub-04", "ses-2"), ScanId("sub-04", "ses-3"))
+
+
+def _worker_scans(ctx: _Context) -> set[ScanId]:
+    return {call[0] for call in ctx.h.worker_calls}
+
+
+def test_runner_applies_scan_choices(ctx):
+    """REQ-SCANKEY-BDRABCZUK-9C21354FB0FF: the --scan-choices line of sub-04 names ses-2 alone."""
+    _make_layout(ctx.subjects_dir, SUB_04_SCANS)
+    choices = ctx.tmp_path / "scan_choices.tsv"
+    choices.write_text("participant_id\tacquisition\nsub-04\tses-2\n", encoding="utf-8")
+    ctx.run(dataset=dataclasses.replace(ctx.dataset, scan_choices=str(choices)))
+    assert _worker_scans(ctx) == {*ALL_SCANS, ScanId("sub-04", "ses-2")}
+
+
+def test_runner_applies_acquisition_default_rule(ctx):
+    """REQ-SCANKEY-BDRABCZUK-D8FF8FD75EAF: sub-04 is on no line; ses-3 comes before ses-1 in --acquisition-default."""
+    _make_layout(ctx.subjects_dir, SUB_04_SCANS)
+    ctx.run(dataset=dataclasses.replace(ctx.dataset, acquisition_default=["ses-9", "ses-3", "ses-1"]))
+    assert _worker_scans(ctx) == {*ALL_SCANS, ScanId("sub-04", "ses-3")}
+
+
+def test_runner_applies_session(ctx):
+    """REQ-SCANKEY-BDRABCZUK-2F659707DF96: --session ses-1 keeps sub-04's ses-1 alone (acq-a, acq-b, acq-c dropped)."""
+    _make_layout(ctx.subjects_dir, SUB_04_SCANS)
+    ctx.run(dataset=dataclasses.replace(ctx.dataset, session="ses-1"))
+    assert _worker_scans(ctx) == {ScanId("sub-04", "ses-1")}

@@ -10,9 +10,10 @@ so a scan is one subject plus one acquisition folder name kept verbatim
 never split into session and run.
 
 Its string form is the embeddings CSV ID and matches the sequential
-cortical_tiles subject identifier exactly: the subject alone in the classic
-format, the subject plus the ses-/acq-/run- entities found in the path with
---bids (cortical_tiles generate_skeletons.get_skeleton_filename, mirrored here).
+cortical_tiles crop id exactly: in the classic format <subject>_<acquisition>,
+or the subject alone when the acquisition folder names none; with --bids the
+subject plus the ses-/acq-/run- entities found in the path (cortical_tiles
+generate_skeletons.get_skeleton_filename, mirrored here).
 
 Covers REQ-STREAMING-BDRABCZUK-9AB08EE49DFD (three fields, acquisition verbatim),
 REQ-STREAMING-BDRABCZUK-A1A589AC7DB7 (bids defaults to False),
@@ -21,7 +22,7 @@ REQ-STREAMING-BDRABCZUK-2CAAB8E6C69A (path_prefix),
 REQ-STREAMING-BDRABCZUK-8B899B3A9B10 (frozen fields),
 REQ-STREAMING-BDRABCZUK-FA8B330C15BF (equality and hash),
 REQ-STREAMING-BDRABCZUK-E4B5FD8209E6 (ordering),
-REQ-STREAMING-BDRABCZUK-B18FBDA4F9A8 (str, classic format),
+REQ-SCANKEY-BDRABCZUK-A0E8B32FB355 (str, classic format; supersedes -B18FBDA4F9A8),
 REQ-STREAMING-BDRABCZUK-AFC4B66C3DC6 (str, BIDS format) and
 REQ-STREAMING-BDRABCZUK-22A200032839 (package-level export).
 """
@@ -72,22 +73,30 @@ class TestScanIdPathPrefix:
 
 @pytest.mark.unit
 class TestScanIdStrClassic:
-    """REQ-STREAMING-BDRABCZUK-B18FBDA4F9A8: bids False -> the subject alone, whatever the acquisition."""
+    """REQ-SCANKEY-BDRABCZUK-A0E8B32FB355 (supersedes REQ-STREAMING-BDRABCZUK-B18FBDA4F9A8): bids False -> the
+    stage 2 crop id, <subject>_<acquisition>, or the subject alone for an empty acquisition or a folder naming none.
+
+    Task TASK-SCANKEY-BDRABCZUK-1AEEC9959393 (DEF-SCANKEY-BDRABCZUK-D8B128134636): the bare subject made two
+    acquisitions of one classic subject share one embeddings ID. Expected values are written out, not computed.
+    """
 
     @pytest.mark.parametrize(
-        ("subject", "acquisition"),
+        ("subject", "acquisition", "expected"),
         [
-            ("subject_A", "default_acquisition"),
-            ("sub-01", "ses-V1"),
-            ("sub-01", "ses-1_run-1"),
+            ("sub-01", "ses-V1", "sub-01_ses-V1"),
+            ("sub-01", "ses-1_run-1", "sub-01_ses-1_run-1"),
+            ("subject_A", "3TV1", "subject_A_3TV1"),
         ],
     )
-    def test_subject_alone(self, subject, acquisition):
-        assert str(ScanId(subject, acquisition, bids=False)) == subject
+    def test_named_acquisition_gives_subject_acquisition_key(self, subject, acquisition, expected):
+        assert str(ScanId(subject, acquisition, bids=False)) == expected
 
-    def test_two_acquisitions_of_one_subject_share_the_id(self):
-        """Accepted caveat, as in the sequential pipeline."""
-        assert str(ScanId("sub-01", "default_acquisition")) == str(ScanId("sub-01", "ses-V1"))
+    @pytest.mark.parametrize(
+        "acquisition",
+        ["default_acquisition", "default_analysis", "folds", "registration", "segmentation", ""],
+    )
+    def test_default_acquisition_gives_stage_2_crop_id(self, acquisition):
+        assert str(ScanId("subject_A", acquisition, bids=False)) == "subject_A"
 
 
 @pytest.mark.unit
