@@ -30,9 +30,12 @@ def find_dataset_folder(path: str, dataset_name: str) -> str:
     The dataset_folder is the parent directory of the last component equal to
     dataset_name among the components before the first 'derivatives'
     component (all components when the path has no 'derivatives').
-    For example, '/data/TEST01/derivatives/cortical_tiles/crops/2mm' with
-    'TEST01' returns '/data', and '/data/UKB/runs/UKB/derivatives/x' with
-    'UKB' returns '/data/UKB/runs'.
+    When dataset_name occurs only after a 'derivatives' component (the dataset
+    sits below a derivatives folder), the last occurrence in the whole path is
+    used. For example, '/data/TEST01/derivatives/cortical_tiles/crops/2mm' with
+    'TEST01' returns '/data', '/data/UKB/runs/UKB/derivatives/x' with 'UKB'
+    returns '/data/UKB/runs', and '/x/SENIOR/derivatives/subj/derivatives/y'
+    with 'subj' returns '/x/SENIOR/derivatives'.
 
     Args:
         path: Absolute path containing the dataset name as a component
@@ -42,12 +45,14 @@ def find_dataset_folder(path: str, dataset_name: str) -> str:
         Absolute path to the parent of the dataset directory
 
     Raises:
-        ValueError: If dataset_name is not found before 'derivatives'
+        ValueError: If dataset_name is not found in the path
     """
-    parts = Path(path).parts
+    all_parts = Path(path).parts
+    parts = all_parts
     if "derivatives" in parts:
         parts = parts[: parts.index("derivatives")]
-    for i in range(len(parts) - 1, -1, -1):
-        if parts[i] == dataset_name:
-            return str(Path(*parts[:i]))
+    for candidate in (parts, all_parts):
+        for i in range(len(candidate) - 1, -1, -1):
+            if candidate[i] == dataset_name:
+                return str(Path(*candidate[:i]))
     raise ValueError(f"Dataset name '{dataset_name}' not found in path: {path}")

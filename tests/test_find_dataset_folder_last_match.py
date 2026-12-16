@@ -25,8 +25,3 @@ def test_without_derivatives_uses_last_occurrence():
 def test_missing_name_raises():
     with pytest.raises(ValueError):
         find_dataset_folder("/data/OTHER/derivatives/x", "UKB")
-
-
-def test_name_only_after_derivatives_raises():
-    with pytest.raises(ValueError):
-        find_dataset_folder("/data/derivatives/UKB", "UKB")
