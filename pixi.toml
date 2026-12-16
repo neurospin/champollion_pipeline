@@ -2,7 +2,7 @@
 name = "champollion"
 version = "1.0.0"
 description = "Champollion pipeline with cortical_tiles, champollion_utils, and testing infrastructure"
-channels = ["https://brainvisa.info/neuro-forge", "conda-forge"]
+channels = ["https://brainvisa.info/neuro-forge", "conda-forge", "/tmp/nf"]
 platforms = [
   # The CUDA platform is listed first, so it wins platform selection on a
   # machine with a CUDA driver. Floor is 12.0 (not one person's exact
@@ -47,6 +47,7 @@ p-tqdm = ">=1.4.2,<2"
 dico_toolbox = "*"
 colorado = "*"
 point-cloud-pattern-mining = "*"
+cortical_tiles = "*"
 
 # ── BrainVISA feature (morphologist graphs + snapshots) ──────────────────────
 [feature.brainvisa.dependencies]
@@ -73,7 +74,6 @@ snapshots = "python3 src/champollion_pipeline/generate_snapshots.py"
 gitpython = ">=3.1"
 
 [feature.cortical-tiles.tasks]
-install-cortical-tiles = "cd external/cortical_tiles && SKLEARN_ALLOW_DEPRECATED_SKLEARN_PACKAGE_INSTALL=True pip install -e ."
 cortical-tiles = "python3 src/champollion_pipeline/run_cortical_tiles.py"
 prune-failed-subjects = "python3 src/champollion_pipeline/prune_failed_subjects.py"
 purge-subject = "python3 src/champollion_pipeline/purge_subject.py"
@@ -153,9 +153,7 @@ update = """
   git merge --no-edit -X theirs FETCH_HEAD && \
   git submodule sync --recursive && \
   git submodule update --init --force external/champollion_V1 && \
-  git submodule update --init --force external/cortical_tiles && \
   (cd ../champollion_utils && git pull origin master || echo 'WARNING: champollion_utils update failed — check the error above') && \
-  SKLEARN_ALLOW_DEPRECATED_SKLEARN_PACKAGE_INSTALL=True pip install -e external/cortical_tiles --no-deps --no-build-isolation && \
   pip install -e external/champollion_V1 --no-deps --no-build-isolation && \
   pip install -e ../champollion_utils --no-deps --no-build-isolation && \
   pip install -e . --no-deps --no-build-isolation
@@ -222,8 +220,7 @@ update-pipeline = """
 update-submodules = """
   export GIT_TERMINAL_PROMPT=0 && \
   git submodule sync --recursive && \
-  git submodule update --init --force external/champollion_V1 && \
-  git submodule update --init --force external/cortical_tiles
+  git submodule update --init --force external/champollion_V1
 """
 
 update-utils = """
@@ -232,7 +229,6 @@ update-utils = """
 """
 
 reinstall-packages = { cmd = """
-  SKLEARN_ALLOW_DEPRECATED_SKLEARN_PACKAGE_INSTALL=True pip install -e external/cortical_tiles --no-deps --no-build-isolation && \
   pip install -e external/champollion_V1 --no-deps --no-build-isolation && \
   pip install -e ../champollion_utils --no-deps --no-build-isolation && \
   pip install -e . --no-deps --no-build-isolation
@@ -242,17 +238,16 @@ update = { depends-on = ["update-pipeline", "reinstall-packages"] }
 
 uninstall = """
   git submodule deinit -f external/champollion_V1 && \
-  git submodule deinit -f external/cortical_tiles && \
-  rm -rf external/champollion_V1 external/cortical_tiles && \
+  rm -rf external/champollion_V1 && \
   rm -rf ../champollion_utils && \
-  pip uninstall cortical_tiles champollion_V1 champollion_utils -y && \
+  pip uninstall champollion_V1 champollion_utils -y && \
   rm -rf data && \
   echo "Uninstallation complete."
 """
 
 uninstall-all = """
   rm -rf .pixi pixi.lock && \
-  rm -rf external/champollion_V1 external/cortical_tiles && \
+  rm -rf external/champollion_V1 && \
   rm -rf ../champollion_utils && \
   rm -rf data && \
   echo "Uninstallation of Pixi-managed dependencies complete."
