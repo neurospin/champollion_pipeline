@@ -46,12 +46,12 @@ class TestDocsFeature:
         assert "docs" in pixi_config.get("feature", {}), "pixi.toml defines no [feature.docs] block"
 
     @pytest.mark.parametrize("dependency", REQUIRED_DOCS_DEPENDENCIES)
-    def test_docs_feature_declares_pypi_dependency(self, pixi_config, dependency):
+    def test_docs_feature_declares_dependency(self, pixi_config, dependency):
         """Each Sphinx toolchain package is a pypi-dependency of the docs feature."""
         docs_feature = pixi_config.get("feature", {}).get("docs", {})
-        pypi_dependencies = docs_feature.get("pypi-dependencies", {})
-        assert dependency in pypi_dependencies, (
-            f"[feature.docs.pypi-dependencies] is missing {dependency!r}; found {sorted(pypi_dependencies)}"
+        dependencies = docs_feature.get("dependencies", {})
+        assert dependency in dependencies, (
+            f"[feature.docs.dependencies] is missing {dependency!r}; found {sorted(dependencies)}"
         )
 
     @pytest.mark.parametrize("task_name", REQUIRED_DOCS_TASKS)
