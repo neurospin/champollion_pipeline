@@ -1,6 +1,6 @@
 """Replay config of a main.py run: the effective configuration written to <logs folder>/replay_<timestamp>.yaml.
 
-main.py calls write_replay_config once per run (sequential, streaming, --dry-run), before it hands the PipelineConfig to
+main.py calls write_replay_config once per run (sequential, streaming, --plan), before it hands the PipelineConfig to
 PipelineOrchestrator or run_parallel_pipeline, so that `main.py --config <replay file>` runs the same configuration
 again without its command-line arguments. The file holds the command line, the inference and the --config YAML merged,
 with path fields made absolute; root_path, dependencies, dataset.config_path and dataset.hf_token stay out of it (a run
