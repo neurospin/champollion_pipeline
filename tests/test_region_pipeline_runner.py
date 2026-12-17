@@ -15,7 +15,7 @@ sys.path.insert(
     0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../external/cortical_tiles/cortical_tiles/brainvisa"))
 )
 
-from generate_sulcal_regions import RegionPipelineRunner
+from cortical_tiles.brainvisa.generate_sulcal_regions import RegionPipelineRunner
 
 RESOLVED_CONFIG = {
     "save_behavior": "best",
