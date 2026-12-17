@@ -6,7 +6,7 @@ nargs, choices, default, help) and adds the value kind and the config field the 
 row or PATH_ALIASES form defining it, else null). The object also lists the stages with their default
 dependencies and the accepted input kinds.
 
-cli.py adds the option right after --dry-run and calls exit_if_describe_asked before parsing, so the description
+cli.py adds the option right before --plan and calls exit_if_describe_asked before parsing, so the description
 is printed and the process exits 0 before the update check, the --env file read and any stage.
 """
 
