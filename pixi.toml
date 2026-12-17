@@ -147,7 +147,6 @@ pytorch-gpu = "*"
 # env = { LD_LIBRARY_PATH = "$CONDA_PREFIX/lib:$CONDA_PREFIX/lib/python3.11/site-packages/torch/lib:${LD_LIBRARY_PATH:-}" }
 
 [feature.embeddings.tasks]
-init-submodules = "git submodule update --init --recursive"
 install-pipeline = "pip install -e . --no-deps --no-build-isolation"
 install-embeddings = { depends-on = ["install-pipeline"] }
 update = """
@@ -156,7 +155,6 @@ update = """
   bash scripts/check_update_history.sh && \
   git checkout -- pixi.lock && \
   git merge --no-edit -X theirs FETCH_HEAD && \
-  git submodule sync --recursive && \
   pip install -e . --no-deps --no-build-isolation
 """
 champollion-config = "python3 src/champollion_pipeline/generate_champollion_config.py"
@@ -207,7 +205,7 @@ check-install-fix = "python scripts/install_health.py --fix"
 profile-report = "python src/champollion_pipeline/profile_report.py"
 pre-update = "python scripts/install_health.py --pre-update"
 
-install-all = { depends-on = ["init-submodules", "install-pipeline", "setup-data", "test-smoke", "check-install"] }
+install-all = { depends-on = ["install-pipeline", "setup-data", "test-smoke", "check-install"] }
 
 update-pipeline = """
   export GIT_TERMINAL_PROMPT=0 && \
@@ -219,7 +217,7 @@ update-pipeline = """
 
 reinstall-packages = { cmd = """
   pip install -e . --no-deps --no-build-isolation
-""", depends-on = ["update-submodules"] }
+"""}
 
 update = { depends-on = ["update-pipeline", "reinstall-packages"] }
 
