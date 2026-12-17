@@ -1,24 +1,31 @@
-"""champollion-pipeline --plan: what a sequential run would do, as one JSON object, without running it.
+"""champollion-pipeline --plan: what a run would do, without running it.
 
-build_plan assembles the plan from read-only entry points of other modules: the run's input kind, its path fields,
-the stages it would execute, the input QC rows of its first stage (stage 1 or stage 2 only), the subjects passing them
-and the open acquisition choices. It writes no file, runs no stage and reads no standard input. With --auto the
-acquisition choices are the picks --auto makes, and the input QC rows follow the acquisition, BIDS filter, labelling
-set and graph folder picks of the --auto run.
+In sequential mode, build_plan assembles the plan as one JSON object from read-only entry points of other modules: the
+run's input kind, its path fields, the stages it would execute, the input QC rows of its first stage (stage 1 or
+stage 2 only), the subjects passing them and the open acquisition choices. It writes no file, runs no stage and reads
+no standard input. With --auto the acquisition choices are the picks --auto makes, and the input QC rows follow the
+acquisition, BIDS filter, labelling set and graph folder picks of the --auto run.
 
-cli.py adds the option right after --describe-options, refuses it in streaming mode (StreamingPlanError, exit 2),
-resolves the run configuration as the command without --plan does inside prompts_off() and planning_stdout(), then
-writes the plan to the real standard output with write_plan.
+In streaming mode, --plan lists the scans that would run and processes none: plan_streaming_acquisitions and
+log_streaming_choices name the subject folders left undecided (with --auto, the picks), and the streaming runner's dry
+run lists the scans; child_stdout_to_stderr keeps the runner's child processes off standard output.
+
+cli.py adds the option right after --describe-options and refuses --dry-run, which --plan replaced
+(is_dry_run_given, DRY_RUN_REMOVED_TEXT, exit 2).
 """
 
 import argparse
+import dataclasses
 import json
 import logging
+import os
 import sys
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager, redirect_stdout
 from contextvars import ContextVar
 from typing import TextIO
+
+from champollion_utils.logger import OUTPUT
 
 from champollion_pipeline._stage_base import PipelineStage
 from champollion_pipeline.config import PipelineConfig
@@ -31,7 +38,8 @@ PLAN_OPTION = "--plan"
 SCHEMA_VERSION = 1
 PLAN_HELP = (
     "Print the input kind, paths, stages, subjects and input QC of this run as one JSON object (schema_version 1) "
-    "without running any stage or writing any file, then exit (sequential mode only)"
+    "without running any stage or writing any file, then exit; in streaming mode, list the scans that would run "
+    "instead, processing none"
 )
 PATH_FIELDS = (
     "datasets_root",
@@ -49,25 +57,74 @@ CORTICAL_TILES_STAGE = "run_cortical_tiles"
 INPUT_QC_STAGES = (MORPHOLOGIST_STAGE, CORTICAL_TILES_STAGE)
 OUTPUTS_FIELD = "outputs_path"  # the one PATH_FIELDS field of the PipelineConfig, not of config.dataset
 PIPELINE_LOGGER = "champollion_pipeline"
-STREAMING_PLAN_TEXT = (
-    "--plan plans a sequential run only: it is refused in streaming mode (--mode streaming or mode: streaming in the "
-    "--config YAML)."
+DRY_RUN_OPTION = "--dry-run"
+ARGV_END = "--"
+DRY_RUN_REMOVED_TEXT = (
+    "--dry-run is no longer an option: --plan replaced it (sequential mode: the plan of the run as one JSON object; "
+    "streaming mode: the scans that would run); nothing was run."
 )
+
+logger = logging.getLogger(__name__)
 
 # The real standard output while a planning_stdout() block runs; None outside any.
 _REAL_STDOUT: ContextVar[TextIO | None] = ContextVar("plan_real_stdout", default=None)
 
 
-class StreamingPlanError(ValueError):
-    """--plan given in streaming mode: one ERROR record and exit status 2 in cli, before any stage."""
-
-    def __init__(self) -> None:
-        super().__init__(STREAMING_PLAN_TEXT)
-
-
 def add_plan_option(parser: argparse.ArgumentParser) -> None:
     """Add --plan (store_true, dest plan, default False)."""
     parser.add_argument(PLAN_OPTION, action="store_true", help=PLAN_HELP)
+
+
+def is_dry_run_given(argv: Sequence[str]) -> bool:
+    """True when argv holds --dry-run (or --dry-run=...) before the first "--" token."""
+    for token in argv:
+        if token == ARGV_END:
+            return False
+        if token == DRY_RUN_OPTION or token.startswith(DRY_RUN_OPTION + "="):
+            return True
+    return False
+
+
+def plan_streaming_acquisitions(config: PipelineConfig) -> dict[str, list[str]]:
+    """The undecided subject folders of a streaming run, each with its acquisition folder names ({} in BIDS mode)."""
+    if config.dataset.bids:
+        return {}
+    streaming = dataclasses.replace(config, stages={**config.stages, CORTICAL_TILES_STAGE: True})
+    return plan_acquisitions(streaming).open_choices
+
+
+def log_streaming_choices(choices: Mapping[str, Sequence[str]], *, auto: bool) -> None:
+    """One OUTPUT record per undecided subject folder: its acquisition folders, or with auto the --auto pick."""
+    for subject, names in choices.items():
+        if auto:
+            logger.log(OUTPUT, "plan: subject folder %s: --auto picks acquisition folder %s", subject, names[0])
+        else:
+            logger.log(OUTPUT, "plan: subject folder %s undecided: acquisition folders %s", subject, ", ".join(names))
+
+
+@contextmanager
+def child_stdout_to_stderr() -> Iterator[None]:
+    """Within the block file descriptor 1 duplicates descriptor 2, so child processes write to standard error."""
+    _flush_std_streams()
+    try:
+        saved = os.dup(1)
+    except OSError:
+        yield
+        return
+    os.dup2(2, 1)
+    try:
+        yield
+    finally:
+        _flush_std_streams()
+        os.dup2(saved, 1)
+        os.close(saved)
+
+
+def _flush_std_streams() -> None:
+    """Flush the interpreter's original standard output and error, each when it exists."""
+    for stream in (sys.__stdout__, sys.__stderr__):
+        if stream is not None:
+            stream.flush()
 
 
 @contextmanager
