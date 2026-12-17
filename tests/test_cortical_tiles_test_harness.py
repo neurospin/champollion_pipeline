@@ -12,7 +12,11 @@ Pipeline-side requirements:
   their data paths relative to the cwd, e.g. ``data/mask/1mm/...``).
 - REQ-CTILESTEST-03 — the cortical_tiles checkout carries no pixi manifest,
   lock file or ``[tool.pixi]`` table (user constraint, 2026-09-30: the runner
-  lives in this repo's ``pixi.toml``, never upstream).
+  lives in this repo's ``pixi.toml``, never upstream). Exception (user
+  decision 2026-12-17): the submodule ``pyproject.toml`` may carry the
+  ``tool.pixi`` keys ``workspace``, ``package``, ``dependencies`` and one
+  ``tasks`` entry, ``build-package`` (REQ-PIXIPKG: conda packaging); any other
+  pixi task or key still fails.
 
 Coverage configuration (TASK-130):
 
@@ -219,9 +223,29 @@ class TestCorticalTilesTaskWorkingDirectory:
         )
 
 
+# Packaging keys a submodule pyproject.toml may carry under ``[tool.pixi]``
+# (user decision 2026-12-17: the conda route builds each package with one task).
+ALLOWED_PIXI_KEYS = {"workspace", "package", "dependencies", "tasks"}
+ALLOWED_PIXI_TASKS = {"build-package"}
+
+
+def _pixi_violations(root: Path) -> list[str]:
+    """Pixi configuration under ``root`` that the guard refuses (empty when none)."""
+    found = [f"{name} exists" for name in ("pixi.toml", "pixi.lock") if (root / name).exists()]
+    pyproject = root / "pyproject.toml"
+    if not pyproject.exists():
+        return found
+    with pyproject.open("rb") as handle:
+        pixi = tomllib.load(handle).get("tool", {}).get("pixi", {})
+    found += [f"[tool.pixi] key {key!r} is not allowed" for key in sorted(set(pixi) - ALLOWED_PIXI_KEYS)]
+    tasks = pixi.get("tasks", {})
+    found += [f"[tool.pixi.tasks] task {name!r} is not allowed" for name in sorted(set(tasks) - ALLOWED_PIXI_TASKS)]
+    return found
+
+
 @pytest.mark.smoke
 class TestNoPixiConfigInCorticalTiles:
-    """REQ-CTILESTEST-03 — encodes the user constraint; passes today by design."""
+    """REQ-CTILESTEST-03 — encodes the user constraint, with the packaging exception above."""
 
     @pytest.fixture(autouse=True)  # noqa: V105
     def _require_checkout(self):
@@ -236,12 +260,46 @@ class TestNoPixiConfigInCorticalTiles:
         )
 
     def test_no_tool_pixi_table_in_submodule_pyproject(self):
-        pyproject = CORTICAL_TILES / "pyproject.toml"
-        if not pyproject.exists():
-            return
-        with pyproject.open("rb") as handle:
-            tool = tomllib.load(handle).get("tool", {})
-        assert "pixi" not in tool, "external/cortical_tiles/pyproject.toml must not carry a [tool.pixi] table"
+        """Only the packaging keys and the ``build-package`` task may appear in the pyproject."""
+        assert _pixi_violations(CORTICAL_TILES) == []
+
+
+class TestNoPixiConfigInCorticalTilesRules:
+    """REQ-PIXIPKG (cortical_tiles guard): the packaging keys pass, any other pixi configuration fails."""
+
+    @staticmethod
+    def _root(tmp_path, pyproject: str = "", extra_files=()):
+        (tmp_path / "pyproject.toml").write_text(pyproject)
+        for name in extra_files:
+            (tmp_path / name).write_text("")
+        return tmp_path
+
+    def test_packaging_keys_and_build_package_task_pass(self, tmp_path):
+        root = self._root(
+            tmp_path,
+            '[tool.pixi.workspace]\nchannels = ["conda-forge"]\n'
+            "[tool.pixi.package]\nname = 'x'\n"
+            '[tool.pixi.dependencies]\npython = "*"\n'
+            '[tool.pixi.tasks]\nbuild-package = "rattler-build build"\n',
+        )
+        assert _pixi_violations(root) == []
+
+    def test_pyproject_without_pixi_table_passes(self, tmp_path):
+        assert _pixi_violations(self._root(tmp_path, "[project]\nname = 'x'\n")) == []
+
+    @pytest.mark.parametrize("table", ["environments", "feature", "pypi-dependencies", "activation"])
+    def test_other_tool_pixi_key_fails(self, tmp_path, table):
+        violations = _pixi_violations(self._root(tmp_path, f"[tool.pixi.{table}]\nx = 1\n"))
+        assert violations == [f"[tool.pixi] key {table!r} is not allowed"]
+
+    def test_other_pixi_task_fails(self, tmp_path):
+        root = self._root(tmp_path, '[tool.pixi.tasks]\nbuild-package = "a"\ntest = "pytest"\n')
+        assert _pixi_violations(root) == ["[tool.pixi.tasks] task 'test' is not allowed"]
+
+    @pytest.mark.parametrize("name", ["pixi.toml", "pixi.lock"])
+    def test_pixi_manifest_or_lock_fails(self, tmp_path, name):
+        root = self._root(tmp_path, '[tool.pixi.tasks]\nbuild-package = "a"\n', extra_files=[name])
+        assert _pixi_violations(root) == [f"{name} exists"]
 
 
 def _expand_pixi_root(value: str) -> str:
