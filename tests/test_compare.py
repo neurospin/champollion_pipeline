@@ -7,6 +7,7 @@ reader serving small in-memory numpy volumes, and the database mode's BrainVISA
 dependencies are injected as stub modules, so nothing touches real data.
 """
 
+import contextlib
 import csv
 import json
 import logging
@@ -15,6 +16,7 @@ import sys
 import types
 from argparse import Namespace
 from pathlib import Path
+from unittest import mock
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -266,14 +268,19 @@ class _FakeGraph:
 
 @pytest.fixture
 def fake_soma_aims(monkeypatch):
+    patches = contextlib.ExitStack()
+
     def _install(objects):
         fake = _FakeAims(objects)
-        monkeypatch.setattr(sys.modules["soma"], "aims", fake)
+        # mock.patch, not monkeypatch: sys.modules["soma"] can be the conftest MagicMock
+        # stub, and pytest 9.2 monkeypatch undo deletes its auto-created child.
+        patches.enter_context(mock.patch.object(sys.modules["soma"], "aims", fake))
         # compare binds aims at import time: patch its module-level name too
         monkeypatch.setattr(compare_sulcal.brainvisa, "aims", fake)
         return fake
 
-    return _install
+    with patches:
+        yield _install
 
 
 class TestGetSubjectVoxelCounts:
