@@ -148,9 +148,8 @@ pytorch-gpu = "*"
 
 [feature.embeddings.tasks]
 init-submodules = "git submodule update --init --recursive"
-install-champollion = { cmd = "pip install -e external/champollion_V1 --no-deps --no-build-isolation", depends-on = ["init-submodules"] }
 install-pipeline = "pip install -e . --no-deps --no-build-isolation"
-install-embeddings = { depends-on = ["install-champollion", "install-pipeline"] }
+install-embeddings = { depends-on = ["install-pipeline"] }
 update = """
   export GIT_TERMINAL_PROMPT=0 && \
   git fetch && \
@@ -158,8 +157,6 @@ update = """
   git checkout -- pixi.lock && \
   git merge --no-edit -X theirs FETCH_HEAD && \
   git submodule sync --recursive && \
-  git submodule update --init --force external/champollion_V1 && \
-  pip install -e external/champollion_V1 --no-deps --no-build-isolation && \
   pip install -e . --no-deps --no-build-isolation
 """
 champollion-config = "python3 src/champollion_pipeline/generate_champollion_config.py"
@@ -203,7 +200,6 @@ docs           = { features = ["docs"], no-default-feature = true, solve-group =
 setup-data = "mkdir -p ../data"
 
 install-pipeline = "pip install -e . --no-deps --no-build-isolation"
-install-champollion = { cmd = "pip install -e external/champollion_V1 --no-deps --no-build-isolation", depends-on = ["init-submodules"] }
 check-install = "python scripts/install_health.py"
 # Fails with ONE message naming every PyPI package of [pypi-dependencies] the environment lacks.
 check-env = "pytest tests/test_pixi_pypi_dependencies_importable.py -q --no-cov -p no:cacheprovider -n 0"
@@ -211,7 +207,7 @@ check-install-fix = "python scripts/install_health.py --fix"
 profile-report = "python src/champollion_pipeline/profile_report.py"
 pre-update = "python scripts/install_health.py --pre-update"
 
-install-all = { depends-on = ["init-submodules", "install-champollion", "install-pipeline", "setup-data", "test-smoke", "check-install"] }
+install-all = { depends-on = ["init-submodules", "install-pipeline", "setup-data", "test-smoke", "check-install"] }
 
 update-pipeline = """
   export GIT_TERMINAL_PROMPT=0 && \
@@ -221,30 +217,19 @@ update-pipeline = """
   git merge --no-edit -X theirs FETCH_HEAD
 """
 
-update-submodules = """
-  export GIT_TERMINAL_PROMPT=0 && \
-  git submodule sync --recursive && \
-  git submodule update --init --force external/champollion_V1
-"""
-
 reinstall-packages = { cmd = """
-  pip install -e external/champollion_V1 --no-deps --no-build-isolation && \
   pip install -e . --no-deps --no-build-isolation
 """, depends-on = ["update-submodules"] }
 
 update = { depends-on = ["update-pipeline", "reinstall-packages"] }
 
 uninstall = """
-  git submodule deinit -f external/champollion_V1 && \
-  rm -rf external/champollion_V1 && \
-  pip uninstall champollion_V1 -y && \
   rm -rf data && \
   echo "Uninstallation complete."
 """
 
 uninstall-all = """
   rm -rf .pixi pixi.lock && \
-  rm -rf external/champollion_V1 && \
   rm -rf data && \
   echo "Uninstallation of Pixi-managed dependencies complete."
 """
@@ -264,7 +249,6 @@ test-parallel = "pytest tests/ -v -n auto --dist loadscope -m 'not serial' && py
 test-fast = "pytest tests/ -v -x --tb=short"
 test-verbose = "pytest tests/ -vv"
 test-specific = "pytest"
-test-champollion = "pytest external/champollion_V1/test -v --cov=champollion --cov-config=.coveragerc-champollion --cov-report=term-missing --cov-fail-under=64"
 # cortical_tiles tests resolve data/ paths from the cwd; coverage data file kept out of the submodule.
 test-cortical-tiles = { cmd = "pytest tests -v --cov=cortical_tiles --cov-config=$PIXI_PROJECT_ROOT/.coveragerc-cortical-tiles --cov-report=term-missing --cov-fail-under=85", cwd = "external/cortical_tiles" }
 
