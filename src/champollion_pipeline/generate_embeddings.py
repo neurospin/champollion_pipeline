@@ -277,9 +277,7 @@ class GenerateEmbeddings(ScriptBuilder):
             self.args.models_path = tmpdir
 
         script_dir = dirname(abspath(__file__))
-        evaluate_script = abspath(
-            join(script_dir, "..", "..", "external", "champollion_V1", "champollion", "evaluate.py")
-        )
+        evaluate_script = "champollion.evaluate"
 
         datasets_root = self.args.datasets_root.rstrip("/")
         output_base = self.args.output or compute_region_embeddings_dir(datasets_root, self.args.masks)
@@ -428,6 +426,7 @@ class GenerateEmbeddings(ScriptBuilder):
 
                 cmd = [
                     sys.executable,
+                    "-m",
                     evaluate_script,
                     "-m",
                     eval_model_path,
