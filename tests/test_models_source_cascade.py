@@ -200,7 +200,7 @@ class TestStreaming:
             return 0
 
         monkeypatch.setattr(streaming_runner, "run_parallel_pipeline", fake_run_parallel_pipeline)
-        args = argparse.Namespace(dry_run=True, config=None, datasets_root=None)
+        args = argparse.Namespace(dry_run=True, plan=True, config=None, datasets_root=None)
 
         cli._run_streaming_mode(config, args, run_log_path=None)
 

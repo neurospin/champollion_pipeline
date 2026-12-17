@@ -159,10 +159,10 @@ class TestUsageStreamingSection:
         default = _module_constant(STREAMING_DIR / "settings.py", "DEFAULT_WORKER_TIMEOUT")
         _assert_block(section, r"--worker-timeout", rf"\b{default}\b", r"\bFAILED\b", where=self.where)
 
-    def test_dry_run(self, usage_section):
-        """REQ: --dry-run lists the scans without processing them."""
+    def test_plan(self, usage_section):
+        """REQ: --plan lists the scans without processing them (TASK-PLANFLAG-BDRABCZUK-9236BA70A773)."""
         section = usage_section()
-        _assert_block(section, r"--dry-run", r"\blists?\b", where=self.where)
+        _assert_block(section, r"--plan", r"\blists?\b", where=self.where)
 
     def test_log_dir_option(self, usage_section):
         """REQ: with --log DIR, DIR is the streaming log directory."""

@@ -21,11 +21,11 @@ Requirements (wording in the ledger):
     test_replay_of_prompted_run_shows_no_prompt: Replay of a prompted run shows no input kind prompt.
     test_streaming_replay_*: the same file, place and moment for a streaming run, which hands its configuration to
         run_parallel_pipeline (replaced by a recorder).
-    test_replay_written_for_dry_run: Replay file written for a --dry-run run (sequential and streaming).
     test_unwritable_replay_file_warns_and_run_goes_on: Unwritable replay file only warns.
 
-User decision 2026-11-19: every main.py run writes the replay file, sequential and streaming, --dry-run included; two
-runs started in the same second share a name and the second overwrites the first. User decision 2026-11-19 12:05: when
+User decision 2026-11-19: every main.py run writes the replay file, sequential and streaming (--dry-run is removed and
+--plan writes no file: TASK-PLANFLAG-BDRABCZUK-9236BA70A773); two runs started in the same second share a name and the
+second overwrites the first. User decision 2026-11-19 12:05: when
 the replay file cannot be written (OSError), main.py logs one warning naming the path and the error and the run goes on.
 The autouse fixture replay_files_in_tmp of conftest.py sends the replay files of every test to a temporary folder; the
 last test checks it.
@@ -480,19 +480,6 @@ def test_streaming_replay_keeps_secrets_and_exempt_keys_out(run_streaming, monke
     ]
     assert present == [], f"the streaming replay file holds the exempt keys {present}"
     assert TOKEN not in text, "the streaming replay file holds the token string"
-
-
-@pytest.mark.unit
-@pytest.mark.parametrize("mode", ["sequential", "streaming"])
-def test_replay_written_for_dry_run(run_main, run_streaming, tmp_path, mode):
-    logs = tmp_path / "logs"
-    if mode == "streaming":
-        yaml_file = _streaming_yaml(tmp_path / "in.yaml", tmp_path, log_dir=True)
-        found = run_streaming("--config", str(yaml_file), "--dry-run", logs=logs).replays_at_start[0]
-    else:
-        found = run_main("--outputs-path", str(tmp_path / "out"), "--log-dir", str(logs), "--dry-run", logs=logs)
-        found = found.replays_at_start[0]
-    assert len(found) == 1, f"the --dry-run {mode} run started with {[p.name for p in found]} in {logs}"
 
 
 # ---- A replay file that cannot be written only warns ----

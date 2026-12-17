@@ -8,7 +8,7 @@ exit status 2). Choices made at red for the plan, which a GUI runs with no termi
 - the input kind and subjects folder choices decide every later field: the plan stops as the same command without
   --plan stops without a terminal;
 - nothing is read from standard input, on a terminal too (BIDS filters keep every scan, as without a terminal);
-- streaming mode: refused, exit status 2 with one ERROR record, before any stage.
+- streaming mode: no longer refused (TASK-PLANFLAG-BDRABCZUK-9236BA70A773, tests/test_main_plan_streaming.py).
 
 Harness: tests/main_input_autodetect_harness.py (fake terminal, mocked stage scripts). Trees: names only.
 """
@@ -32,7 +32,6 @@ from tests.main_input_autodetect_harness import (
     STAGE2,
     _batch,
     _config,
-    _error_messages,
     _exit_status,
     _main_module_under_test,
     _run_stages,
@@ -44,7 +43,6 @@ pytestmark = pytest.mark.unit  # noqa: V107
 
 PLAN_OPTION = "--plan"
 ACQUISITION_DEFAULT_OPTION = "--acquisition-default"
-STREAMING_MODE = "streaming"
 ANSWERS = ("3TV0", "3TV0", "*", "*", "*", "t1", "1")
 STOP_CASES = ("both", "sourcedata", "two_outputs")
 
@@ -171,19 +169,3 @@ def test_plan_stops_on_an_input_choice_as_without_terminal(main_module, monkeypa
     status = _exit_status(main_module, monkeypatch, _config(main_module, tmp_path, dataset), PLAN_OPTION)
     assert terminal.stdin.reads == 0, f"--plan read {terminal.stdin.reads} answers from standard input"
     assert status == expected, f"--plan exit status {status}, expected {expected}"
-
-
-def test_plan_in_streaming_mode_exits_2(main_module, monkeypatch, tmp_path, pipeline_caplog):
-    """REQ-GUI-BDRABCZUK-DF840A45181F, REQ-GUI-BDRABCZUK-09B38A92BAF0: streaming mode: one ERROR record naming --plan
-    and streaming mode, exit status 2, no stage."""
-    streaming = []
-    monkeypatch.setattr(main_module, "_run_streaming_mode", lambda *a, **k: streaming.append(a) or 0)
-    _batch(monkeypatch)
-    config = _config(main_module, tmp_path, DATASETS["morphologist"](tmp_path))
-    config.mode = STREAMING_MODE  # noqa: V101
-    config.dataset.embeddings_only = True  # noqa: V101
-    status = _exit_status(main_module, monkeypatch, config, PLAN_OPTION)
-    errors = [message for message in _error_messages(pipeline_caplog) if PLAN_OPTION in message]
-    assert len(errors) == 1 and STREAMING_MODE in errors[0], _error_messages(pipeline_caplog)
-    assert streaming == [], "the streaming run started under --plan"
-    assert status == 2, f"--plan in streaming mode: exit status {status}"
