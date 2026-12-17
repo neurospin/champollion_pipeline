@@ -28,8 +28,8 @@ from unittest.mock import patch
 import pytest
 
 from champollion_pipeline.generate_embeddings import PROVENANCE_FILE_NAME, GenerateEmbeddings
-from champollion_pipeline.models.version_options import PROVENANCE_FILE_NAME as MODELS_PROVENANCE_FILE_NAME
-from champollion_pipeline.models.version_options import PROVENANCE_REGION_COLUMN, PROVENANCE_VERSION_COLUMN
+from champollion_pipeline.models.region_mask_versions import PROVENANCE_FILE_NAME as MODELS_PROVENANCE_FILE_NAME
+from champollion_pipeline.models.region_mask_versions import PROVENANCE_REGION_COLUMN, PROVENANCE_VERSION_COLUMN
 from champollion_pipeline.utils.lib import CORTICAL_TILES_VERSION
 from champollion_pipeline.utils.qc_report import read_qc_tsv
 from champollion_pipeline.utils.region_masks import REGION_MASKS_OPTION, format_region_masks

@@ -108,6 +108,40 @@ HuggingFace strategy failed: snapshot_download() got an unexpected keyword argum
 
 ---
 
+## Issue 5 — Clone made before the public release (0.2.14 and older)
+
+**Symptom:** `pixi run update` leaves `HEAD` unchanged, or asks for a GitHub username
+and fails. `git merge-base HEAD origin/main` prints nothing.
+
+**Cause:** The public history starts at `b4780ed` ("initial public release",
+2026-07-15), and `origin/main` was rewritten then. A clone made before that date
+(for example 0.2.14) shares no commit with it, so the update cannot merge. Such a
+clone also keeps `submodule.external/champollion_V1.url =
+https://github.com/neurospin/champollion_V1.git` in `.git/config`. That repository is
+not publicly readable, so the recursive `git fetch` asks for a username and fails. The
+old update task ends with `|| echo WARNING: champollion_utils update failed && pip
+install ...`, which hides the failure. Releases from 0.2.36 on share history with
+v1.0.0 and have the `check_update_history.sh` guard, so they do not have this problem.
+
+**Fix (preferred):** make a fresh clone.
+
+```bash
+git clone --branch v1.0.0 <repository-url> champollion_pipeline
+cd champollion_pipeline
+pixi run install-all
+```
+
+**Fix (in place):** back up local changes first (the reset discards them).
+
+```bash
+git fetch origin
+git reset --hard origin/main
+git submodule sync --recursive
+git submodule update --init --force
+```
+
+---
+
 ## Quick reference — full reset for a broken environment
 
 If `pixi run update` itself is broken, run these steps manually:

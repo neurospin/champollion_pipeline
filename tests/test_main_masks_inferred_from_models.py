@@ -65,7 +65,7 @@ from champollion_pipeline.derivatives_layout import MASK_VERSIONS
 from champollion_pipeline.generate_champollion_config import GenerateChampollionConfig
 from champollion_pipeline.generate_embeddings import GenerateEmbeddings
 from champollion_pipeline.models.checkpoint import find_region_models
-from champollion_pipeline.models.version_options import resolve_region_mask_versions
+from champollion_pipeline.models.region_mask_versions import resolve_region_mask_versions
 from champollion_pipeline.run_cortical_tiles import RunCorticalTiles
 from champollion_pipeline.utils.region_masks import (
     REGION_MASKS_OPTION,

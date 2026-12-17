@@ -43,6 +43,8 @@ Requirements (id, test):
 - REQ-STREAMING-BDRABCZUK-A92F4CC567DE test_writes_row_with_scan_id_in_derivatives_layout
 - REQ-STREAMING-BDRABCZUK-DB32F52053D0 test_keeps_existing_rows
 - REQ-STREAMING-BDRABCZUK-6CCBB1C29A5C test_adds_no_duplicate_row
+- REQ-SCANKEY-BDRABCZUK-3B2B005708B0 (TASK-SCANKEY-BDRABCZUK-1AEEC9959393)
+  test_two_acquisitions_of_one_subject_write_two_ids
 - REQ-STREAMING-BDRABCZUK-1448BC07E094 test_skips_scan_with_existing_embeddings
 - REQ-STREAMING-BDRABCZUK-42D1F894D6D5 test_dry_run_skips_without_engine
 - REQ-STREAMING-BDRABCZUK-0538E58D0C2D test_engine_failure_gives_failed
@@ -118,7 +120,10 @@ REGIONS = tuple(CROP_DIRS)
 CLASSIC_SCAN = ScanId("subj01", "default_acquisition")
 BIDS_SCAN = ScanId("sub-01", "ses-1_run-1", bids=True)
 OTHER_SCAN = ScanId("subj02", "default_acquisition")
-SCAN_INDEX = {CLASSIC_SCAN: 0, BIDS_SCAN: 1, OTHER_SCAN: 2}
+# Two named acquisition folders of one classic subject folder (DEF-SCANKEY-BDRABCZUK-D8B128134636).
+FIRST_ACQUISITION_SCAN = ScanId("subj03", "ses-1")
+SECOND_ACQUISITION_SCAN = ScanId("subj03", "ses-2")
+SCAN_INDEX = {CLASSIC_SCAN: 0, BIDS_SCAN: 1, OTHER_SCAN: 2, FIRST_ACQUISITION_SCAN: 3, SECOND_ACQUISITION_SCAN: 4}
 SCANS = pytest.mark.parametrize("scan", [CLASSIC_SCAN, BIDS_SCAN], ids=["classic", "bids"])
 
 
@@ -509,6 +514,20 @@ def test_adds_no_duplicate_row(ctx: _Context) -> None:
     ctx.run([CLASSIC_SCAN])
     for region in REGIONS:
         assert ctx.read_rows(region)["ID"].tolist() == [str(CLASSIC_SCAN)], region
+
+
+def test_two_acquisitions_of_one_subject_write_two_ids(ctx: _Context) -> None:
+    """bids False: each named acquisition folder of one subject folder gets its own row, ID <subject>_<acquisition>
+    (the scan key run_cortical_tiles.py gives it), so the second scan is not skipped as already embedded."""
+    scans = (FIRST_ACQUISITION_SCAN, SECOND_ACQUISITION_SCAN)
+    for scan in scans:
+        ctx.write_inputs(scan)
+    ctx.done.set()
+    ctx.run(scans)
+    for region in REGIONS:
+        rows = ctx.read_rows(region).sort_values("ID")
+        assert rows["ID"].tolist() == ["subj03_ses-1", "subj03_ses-2"], region
+        assert rows["dim1"].tolist() == [_value(scan, region) for scan in scans], region
 
 
 # --- skips ----------------------------------------------------------------------------------------------------

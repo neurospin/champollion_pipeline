@@ -30,6 +30,14 @@ def _find_classic_acquisition(path: str) -> str | None:
     return folders[index + 1] if index + 1 < len(folders) else None
 
 
+def _classic_key(subject: str, acquisition: str | None) -> str:
+    """Classic scan key (stage 2's crop id): ``subject_acquisition``, or the subject alone when ``acquisition`` is
+    empty, None or one of NO_ACQUISITION_FOLDERS."""
+    if not acquisition or acquisition in NO_ACQUISITION_FOLDERS:
+        return subject
+    return f"{subject}_{acquisition}"
+
+
 def scan_key(subject: str, path: str, bids: bool) -> str:
     """Pipeline scan key of ``subject`` and ``path``: the owner of the scan-id rule.
 
@@ -43,9 +51,7 @@ def scan_key(subject: str, path: str, bids: bool) -> str:
     if bids:
         result = "_".join([subject, *(match[0] for match in (p.search(path) for p in _SCAN_KEY_PATTERNS) if match)])
     else:
-        acquisition = _find_classic_acquisition(path)
-        no_acquisition = acquisition is None or acquisition in NO_ACQUISITION_FOLDERS
-        result = subject if no_acquisition else f"{subject}_{acquisition}"
+        result = _classic_key(subject, _find_classic_acquisition(path))
         assert result == subject or result.startswith(subject + "_"), "scan_key post: classic key"
     assert result.startswith(subject), "scan_key post: result starts with the subject"
     return result
@@ -59,7 +65,9 @@ class ScanId:
     top-level subject folder name and ``acquisition`` the acquisition folder name, kept verbatim and
     never split (``default_acquisition``, ``ses-V1``, ``ses-1_run-1``). Identity, hash and ordering are
     ``(subject, acquisition)``; ``bids`` (the subjects follow --bids naming) is not part of identity.
-    ``str()`` is the streaming pipeline's subject ID: without ``bids`` the subject itself; with ``bids``
+    ``str()`` is the streaming pipeline's subject ID: without ``bids`` stage 2's crop id,
+    ``_classic_key(subject, acquisition)`` (``subject_acquisition``, the subject alone when the acquisition is
+    empty or one of NO_ACQUISITION_FOLDERS); with ``bids``
     ``scan_key(subject, path_prefix, True)``, the subject followed by the SCAN_KEY_PARTS entities found in
     ``path_prefix``.
     """
@@ -75,5 +83,5 @@ class ScanId:
 
     def __str__(self) -> str:
         if not self.bids:
-            return self.subject
+            return _classic_key(self.subject, self.acquisition)
         return scan_key(self.subject, self.path_prefix, True)

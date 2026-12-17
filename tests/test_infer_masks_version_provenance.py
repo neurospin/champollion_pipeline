@@ -26,8 +26,8 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from champollion_pipeline.derivatives_layout import DEFAULT_REGIONS, compute_region_model_names
-from champollion_pipeline.models import version_options
-from champollion_pipeline.models.version_options import (
+from champollion_pipeline.models import region_mask_versions
+from champollion_pipeline.models.region_mask_versions import (
     MASK_CONFLICT,
     MASK_RESOLVED,
     MASK_SOURCE_FOLDER_NAME,
@@ -286,8 +286,8 @@ class TestUnreadableProvenance:
 
 @pytest.fixture
 def error_records(caplog):
-    """caplog's handler put on version_options.logger itself (propagation off meanwhile, so no record twice)."""
-    logger = version_options.logger
+    """caplog's handler put on region_mask_versions.logger itself (propagation off meanwhile, so no record twice)."""
+    logger = region_mask_versions.logger
     level, propagate = logger.level, logger.propagate
     logger.addHandler(caplog.handler)
     logger.setLevel(logging.DEBUG)

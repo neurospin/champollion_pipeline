@@ -19,7 +19,7 @@ from champollion_pipeline.models.embeddings_qc import (
     fetch_region_model_qc_rows,
 )
 from champollion_pipeline.models.model_run import ModelRun
-from champollion_pipeline.models.version_options import find_folder_mask_version
+from champollion_pipeline.models.region_mask_versions import find_folder_mask_version
 from champollion_pipeline.utils.qc_report import CROP_SIDES, fetch_grouped_crop_qc_rows
 from champollion_pipeline.utils.region_masks import REGION_MASKS_DEST, REGION_MASKS_OPTION
 

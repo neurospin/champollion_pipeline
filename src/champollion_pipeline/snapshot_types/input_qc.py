@@ -25,11 +25,17 @@ from champollion_pipeline.snapshot_types.sulcal import (
 )
 from champollion_pipeline.snapshot_types.tiles import compute_region_graph_path, find_completed_regions
 from champollion_pipeline.snapshot_types.umap import compute_umap_reference_paths
-from champollion_pipeline.utils.qc_report import write_qc_tsv
+from champollion_pipeline.utils.qc_report import read_qc_tsv, write_qc_tsv
 
 logger = logging.getLogger(__name__)
 
+# Stage statuses of stage 6 (generate_snapshots re-exports them)
+FAILED_STATUS = 1
+PARTIAL_STATUS = 3
+
 QC_FILENAME = "input_qc.tsv"
+MISSING_GRAPH_PREFIX = "missing_sulcal_graph_"
+SULCAL_RECOGNITION_OPTION = "--enable-sulcal-recognition"
 MISSING_WHITE_MESH_COLUMN = "missing_white_mesh"
 REASON_SEPARATOR = ";"
 NO_GRAPH_REASON = "no graph found"
@@ -62,6 +68,10 @@ class SnapshotsInputQC:
     def excluded(self) -> list[str]:
         """Return the subjects with at least one reason, in registration order."""
         return [subject for subject, reasons in self._reasons.items() if reasons]
+
+    def unlabelled(self) -> list[str]:
+        """Return the subjects whose reasons are all missing_sulcal_graph_<hemisphere>, in registration order."""
+        return [subject for subject, reasons in self._reasons.items() if _only_missing_graphs(reasons)]
 
     def write(self, output_dir: str) -> str:
         """Write the QC file into ``output_dir`` (header only when no subject) and return its path."""
@@ -219,3 +229,36 @@ def log_warning(label: str, names: Sequence[str]) -> None:
     """Emit one WARNING record ``<label>: <names>``; nothing when ``names`` is empty."""
     if names:
         logger.warning(f"{label}: {', '.join(names)}")
+
+
+def _only_missing_graphs(reasons: Sequence[str]) -> bool:
+    """True when ``reasons`` is not empty and each of them is a missing_sulcal_graph_<hemisphere> reason."""
+    return bool(reasons) and all(reason.startswith(MISSING_GRAPH_PREFIX) for reason in reasons)
+
+
+def report_exclusions(qc_path: str, rows_expected: bool) -> int:
+    """Log the qc 0 rows of ``qc_path`` and return the input status: FAILED_STATUS, PARTIAL_STATUS or 0.
+
+    A row whose reasons are all missing_sulcal_graph_<hemisphere> only skips that scan's sulcal snapshots (labels are
+    optional): one WARNING names those scans and points to --enable-sulcal-recognition; they give no ERROR, count as
+    usable and leave the status at 0. Every other qc 0 row gives one ERROR and PARTIAL_STATUS. FAILED_STATUS, with one
+    FAIL, when no row is usable (a zero-row file only if rows_expected).
+    """
+    records = read_qc_tsv(qc_path)
+    skipped = [
+        r["participant_id"]
+        for r in records
+        if r["qc"] == 0 and _only_missing_graphs(r["reason"].split(REASON_SEPARATOR))
+    ]
+    log_warning(
+        "sulcal snapshots skipped for scan(s) with no labelled sulcal graph; to get labelled graphs run stage 1 "
+        f"with {SULCAL_RECOGNITION_OPTION} (champollion-morphologist)",
+        skipped,
+    )
+    excluded = [r for r in records if r["qc"] == 0 and r["participant_id"] not in skipped]
+    for record in excluded:
+        logger.error(f"snapshots input QC excluded {record['participant_id']}: {record['reason']}")
+    if (records or rows_expected) and len(excluded) == len(records):
+        logger.fail(f"no subject passed the snapshots input QC, see {qc_path}")
+        return FAILED_STATUS
+    return PARTIAL_STATUS if excluded else 0

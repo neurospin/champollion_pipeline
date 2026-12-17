@@ -105,10 +105,13 @@ def test_list_scans_ignores_path_to_graph(tmp_path):
 
 @pytest.mark.parametrize(
     ("bids", "expected_str"),
-    [(False, "sub-01"), (True, "sub-01_ses-1_run-1")],
+    [(False, "sub-01_ses-1_run-1"), (True, "sub-01_ses-1_run-1")],
 )
 def test_list_scans_sets_bids_flag(tmp_path, bids, expected_str):
-    """REQ-STREAMING-BDRABCZUK-4F5581B160B3: each listed ScanId carries the checker's bids value."""
+    """REQ-STREAMING-BDRABCZUK-4F5581B160B3: each listed ScanId carries the checker's bids value.
+
+    REQ-SCANKEY-BDRABCZUK-25F366E6E7D5: a classic str() is subject + '_' + acquisition folder (stage 2's crop id).
+    """
     _scan_dir(tmp_path, "sub-01", "ses-1_run-1").mkdir(parents=True)
     _scan_dir(tmp_path, "sub-02", ACQ).mkdir(parents=True)
 

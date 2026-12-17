@@ -23,6 +23,8 @@ from champollion_pipeline.derivatives_layout import compute_run_log_path
 from champollion_pipeline.flag_aliases import add_kebab_argument
 from champollion_pipeline.process_setup import init_pipeline_process
 from champollion_pipeline.snapshot_types.input_qc import (
+    FAILED_STATUS,
+    PARTIAL_STATUS,
     SnapshotsInputQC,
     check_embedding_inputs,
     check_sulcal_inputs,
@@ -31,6 +33,7 @@ from champollion_pipeline.snapshot_types.input_qc import (
     find_missing_umap_references,
     has_kept_subject,
     log_warning,
+    report_exclusions,
 )
 from champollion_pipeline.snapshot_types.output_qc import (
     OUTPUT_QC_FILENAME,
@@ -67,7 +70,7 @@ from champollion_pipeline.snapshot_types.umap import (
 from champollion_pipeline.utils.graph_item import LooseGraphError
 from champollion_pipeline.utils.input_kind import AmbiguousSubjectsFolders, resolve_subjects_dir
 from champollion_pipeline.utils.lib import LABELLING_SESSION_CANDIDATES, ExplicitLabellingSession
-from champollion_pipeline.utils.qc_report import read_qc_tsv, write_run_qc_tsv
+from champollion_pipeline.utils.qc_report import write_run_qc_tsv
 
 logger = logging.getLogger(__name__)
 
@@ -89,26 +92,8 @@ __all__ = [
 # Camera orientation (x, y, z, w) of each hemisphere's sulcal graph snapshot
 SULCAL_VIEW_QUATERNIONS = {"left": (0.5, 0.5, 0.5, 0.5), "right": (0.5, -0.5, -0.5, 0.5)}
 
-FAILED_STATUS = 1
 # The input-error status of the command line (a loose graph outside any subject folder)
 INPUT_ERROR_STATUS = 2
-# Partial success, the status stage 2 gives a partial run
-PARTIAL_STATUS = 3
-
-
-def _report_exclusions(qc_path: str, rows_expected: bool) -> int:
-    """Log one ERROR per qc 0 row and one FAIL when no row has qc 1 (a zero-row file only if rows_expected).
-
-    Return FAILED_STATUS on that FAIL, PARTIAL_STATUS with qc 0 and qc 1 rows, else 0.
-    """
-    records = read_qc_tsv(qc_path)
-    for record in records:
-        if record["qc"] == 0:
-            logger.error(f"snapshots input QC excluded {record['participant_id']}: {record['reason']}")
-    if (records or rows_expected) and not any(record["qc"] == 1 for record in records):
-        logger.fail(f"no subject passed the snapshots input QC, see {qc_path}")
-        return FAILED_STATUS
-    return PARTIAL_STATUS if any(record["qc"] == 0 for record in records) else 0
 
 
 def _report_output_qc(report: SnapshotsOutputQC, output_dir: str) -> int:
@@ -188,6 +173,7 @@ class GenerateSnapshots(ScriptBuilder):
         self._output_qc = SnapshotsOutputQC()
         self._sulcal_items = None
         self._scans = None
+        self._unlabelled = frozenset()  # scans whose sulcal snapshots are skipped (no labelled graph)
         self._sulcal_shots = None
         self._umap_pairs = None
         self._progress = SnapshotFileProgress()
@@ -232,6 +218,9 @@ class GenerateSnapshots(ScriptBuilder):
         logger.output(f"Manifest saved to: {manifest_path}")
 
         output_status = _report_output_qc(self._output_qc, self.args.output_dir)
+        if self._unlabelled and not all_snapshots:
+            logger.fail("no snapshot was rendered: the scans without a labelled sulcal graph give no sulcal snapshot")
+            output_status = FAILED_STATUS
         return _compute_stage_status(input_status, output_status)
 
     def _stop_on_sulcal_input(self) -> int | None:
@@ -295,7 +284,11 @@ class GenerateSnapshots(ScriptBuilder):
         return candidate if osp.isdir(candidate) else tiles_dir
 
     def _run_input_qc(self, run_sulcal, run_tiles, run_umap) -> tuple[frozenset[str], int]:
-        """Check the selected steps' inputs, write the QC file, report it, and return (excluded subjects, status)."""
+        """Check the selected steps' inputs, write and report the QC file; return (excluded subjects, status).
+
+        The scans left out of the sulcal snapshots for missing labelled graphs only are kept in self._unlabelled, not in
+        the excluded subjects: their UMAP points stay.
+        """
         report = SnapshotsInputQC()
         morphologist_dir = self._morphologist_dir()
         if run_sulcal and morphologist_dir:
@@ -305,7 +298,7 @@ class GenerateSnapshots(ScriptBuilder):
         check_embedding_inputs(report, csvs)
 
         qc_path = report.write(self.args.output_dir)
-        status = _report_exclusions(qc_path, rows_expected=run_sulcal or run_umap)
+        status = report_exclusions(qc_path, rows_expected=run_sulcal or run_umap)
         if umap_dirs:
             reference_data_dir = umap_dirs[1]
             log_warning(
@@ -324,7 +317,8 @@ class GenerateSnapshots(ScriptBuilder):
                     "missing region graph file(s)",
                     find_missing_region_graphs(self.args.champollion_data_root, crops_dir, self.args.tiles_level),
                 )
-        return frozenset(report.excluded()), status
+        self._unlabelled = frozenset(report.unlabelled())
+        return frozenset(report.excluded()) - self._unlabelled, status
 
     def _run_sulcal(self, size, excluded=frozenset()):
         """Generate sulcal graph snapshots of the first scan not excluded by the input QC."""
@@ -371,7 +365,7 @@ class GenerateSnapshots(ScriptBuilder):
             return []
         if self._scans is None:
             self._scans = list_scan_graphs(morphologist_dir, self.args, self._sulcal_items)
-        by_hemi = self._scans.find_first_kept(excluded)
+        by_hemi = self._scans.find_first_kept(excluded | self._unlabelled)
         logger.trace(f"Found {sum(len(v) for v in by_hemi.values())} sulcal graph(s)")
         self._sulcal_shots = plan_sulcal_snapshots(morphologist_dir, by_hemi, self.args)
         self._output_qc.expect_each(out for _, out, _ in self._sulcal_shots)

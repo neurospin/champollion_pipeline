@@ -32,7 +32,7 @@ from champollion_pipeline.derivatives_layout import (
 )
 from champollion_pipeline.models.cache import MODEL_SET_FILE_NAME as MODEL_SET_FILE_NAME
 from champollion_pipeline.models.cache import ModelSet as ModelSet
-from champollion_pipeline.models.cache import ensure_models_cache_dir, write_json_atomic
+from champollion_pipeline.models.cache import ensure_models_cache_dir, find_marker_model_version, write_json_atomic
 from champollion_pipeline.models.cache import read_model_set as read_model_set
 from champollion_pipeline.models.cache import write_model_set as write_model_set
 from champollion_pipeline.models.checkpoint import DEFAULT_CHECKPOINT_EPOCH as DEFAULT_CHECKPOINT_EPOCH
@@ -48,9 +48,10 @@ from champollion_pipeline.models.embeddings_options import add_embeddings_argume
 from champollion_pipeline.models.embeddings_qc import (
     EMBEDDINGS_FILENAME,
     OUTPUT_QC_FILENAME,
+    compute_crop_input_paths,
     compute_excluded_subjects,
-    compute_region_side,
     fetch_named_files_qc_rows,
+    log_absent_crop_inputs,
     read_model_width,
     remove_subject_rows,
     write_model_widths,
@@ -69,6 +70,7 @@ from champollion_pipeline.models.fetch import ModelFetchStrategy as ModelFetchSt
 from champollion_pipeline.models.fetch import RemoteArchiveStrategy as RemoteArchiveStrategy
 from champollion_pipeline.models.fetch import fetch_model_set, fetch_model_set_for_args, recording_fetch_failure
 from champollion_pipeline.models.fold_progress import save_raised_fold_count
+from champollion_pipeline.models.local_model_set_check import check_local_model_set
 from champollion_pipeline.models.model_run import ModelRun, ModelRunRefused, resolve_model_run
 from champollion_pipeline.models.region_crops import (
     compute_map_provenance,
@@ -80,9 +82,7 @@ from champollion_pipeline.models.region_crops import (
     refuse_unnamed_models_folder,
 )
 from champollion_pipeline.models.version_options import (
-    check_local_model_set,
     check_version_mismatch,
-    find_marker_model_version,
     resolve_masks_default,
     resolve_model_version_alias,
 )
@@ -142,7 +142,6 @@ class GenerateEmbeddings(ScriptBuilder):
 
     def _patch_config_paths(self, config_path: str, target_folder: str) -> None:
         """Rewrite the derivatives folder in every YAML under config_path in-place."""
-
         pattern = re.compile(r"(derivatives/)([^/\n]+)(/crops(?:/[^/\n]+)*/2mm)")
         patched = 0
         for yaml_file in Path(config_path).rglob("*.yaml"):
@@ -251,7 +250,6 @@ class GenerateEmbeddings(ScriptBuilder):
     def _run_normal(self):
         """Execute the embeddings pipeline script (normal mode)."""
         local_dir = os.getcwd()
-
         original_cuda_visible_devices = os.environ.get("CUDA_VISIBLE_DEVICES")
 
         if self.args.cpu:
@@ -326,6 +324,11 @@ class GenerateEmbeddings(ScriptBuilder):
         """The crop directory name of a model region name (models.region_crops.find_crop_dir)."""
         return find_crop_dir(crops_2mm_dir, region_model_name)
 
+    def _compute_crop_inputs(self, crops_2mm_dir: str, region: str) -> tuple[str, str]:
+        """The {side}skeleton.npy and {side}skeleton_subject.csv of region model ``region``, in its crop mask folder."""
+        crops_dir = compute_region_crops_dir(self.args, self._get_derivatives_folder(), crops_2mm_dir, region)
+        return compute_crop_input_paths(join(crops_dir, self._find_crop_dir(crops_dir, region), "mask"), region)
+
     def _get_run(self) -> ModelRun:
         """The models of the run, resolved once per run; a refused models tree or epoch id exits 2."""
         if self._run is None:
@@ -343,6 +346,7 @@ class GenerateEmbeddings(ScriptBuilder):
     def _run_input_qc(self, crops_2mm_dir: str, output_base: str) -> int:
         """Write <output_base>/input_qc.tsv, keep its qc 0 subjects; return the status of _report_qc_rows."""
         regions = dict.fromkeys(entry.region for entry in self._get_run().entries)
+        log_absent_crop_inputs(logger, (path for r in regions for path in self._compute_crop_inputs(crops_2mm_dir, r)))
         derivatives = self._get_derivatives_folder()
         rows = fetch_input_qc_rows(self.args, derivatives, crops_2mm_dir, regions, self._find_crop_dir)
         self._excluded_subjects = compute_excluded_subjects(rows)
@@ -403,11 +407,7 @@ class GenerateEmbeddings(ScriptBuilder):
             epoch = run.epoch_of(entry)
             # Machine-read by champollion_sulcal_mcp (FOLD_RE): one record per model directory.
             logger.trace(f"Fold {fold}/{n_models}: {label}")
-            side = compute_region_side(region)
-            crops_dir = compute_region_crops_dir(self.args, self._get_derivatives_folder(), crops_2mm_dir, region)
-            mask_dir = join(crops_dir, self._find_crop_dir(crops_dir, region), "mask")
-            skels_path = join(mask_dir, f"{side}skeleton.npy")
-            subjects_path = join(mask_dir, f"{side}skeleton_subject.csv")
+            skels_path, subjects_path = self._compute_crop_inputs(crops_2mm_dir, region)
             saving_path = join(folders[model_path], EMBEDDINGS_FILENAME)
 
             reused, n_dropped = {}, 0

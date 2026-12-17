@@ -46,9 +46,8 @@ both in the Option column; a list option takes one or more values.
 | `--config` | `CONFIG` | none: the default PipelineConfig | - | Read the PipelineConfig from this YAML Config file (a replay file works too); the other options override its values |
 | `--enable-all-stages` | - | off: the stages of `stages` | `stages` | Turn on all six stages |
 | `--generate-config` | `OUTPUT_PATH` | none: run the pipeline | - | Write a Config file template, with the other options applied, to `OUTPUT_PATH` and exit with status 0 without running a stage |
-| `--dry-run` | - | off | - | Streaming mode only: list the scans that would run and process none |
 | `--describe-options` | - | off | - | Print every option, the stages with their default dependencies and the input kinds as one JSON object (`schema_version` 1) and exit with status 0, with no stage run, no update check and no `--env` file read |
-| `--plan` | - | off | - | Sequential mode only: print what the run would do as one JSON object (`schema_version` 1: `input_kind`, `paths`, `stages`, `input_qc` and `subjects` of stage 1 or 2, `acquisition_choices`) and exit with status 0, with no stage run, no update check, no prompt and no file written; an input kind or subjects folder choice stops it as without a terminal; streaming mode exits with status 2 |
+| `--plan` | - | off | - | Sequential mode: print what the run would do as one JSON object (`schema_version` 1: `input_kind`, `paths`, `stages`, `input_qc` and `subjects` of stage 1 or 2, `acquisition_choices`) and exit with status 0, with no stage run, no update check, no prompt and no file written; an input kind or subjects folder choice stops it as without a terminal; in streaming mode it lists the scans that would run instead, processing none, writing no file and asking nothing |
 | `--auto` | - | off | - | At each choice the run would otherwise ask at a prompt or stop on, take the first candidate in sorted read order and log the pick at INFO; a mixed input (T1 files and Morphologist outputs) takes the Morphologist outputs, T1 files below a sourcedata folder with no Morphologist output take `t1`; a choice an option, a `--scan-choices` line or the Config file decides stays decided |
 | `--data-path` | `DATA_PATH` | empty; without `--config`: `<checkout>/data` | `data_path` | Data folder; without `--config` and without a Dataset root, the Dataset root is `<data_path>/<dataset name>` |
 | `--models-path` | `MODELS_PATH` | empty: the stage 4 model source order (Model sources) | `models_path` | Local models folder, archive or Hugging Face repo id that stage 4 and streaming mode embed with, unless `dataset.hf_enabled` is true |
@@ -908,7 +907,7 @@ With `--plan --auto`, the `acquisition_choices` of the plan are the picks `--aut
 A Config file is an option, not a requirement (see [Running champollion-pipeline without a Config file](#running-champollion-pipeline-without-a-config-file)).
 
 Every `champollion-pipeline` run writes its effective PipelineConfig to `replay_<YYYYmmdd-HHMMSS>.yaml` in the run's logs folder
-(`log_dir` when set, else `./.log`, the `.log` folder of the current directory). The run is a sequential run, a streaming run or a `--dry-run`.
+(`log_dir` when set, else `./.log`, the `.log` folder of the current directory). The run is a sequential run or a streaming run; `--plan` writes no replay file.
 The file merges the command line, the inference and the `--config` YAML, with path fields made absolute.
 
 To run the same configuration again, pass the replay file as the only argument:
@@ -956,7 +955,7 @@ Options:
 
 - `--n-workers N`: number of producer worker processes; default one per CPU.
 - `--worker-timeout SECONDS`: a producer worker running longer than this (default 7200 s) ends FAILED.
-- `--dry-run`: lists the scans that would run and processes nothing; the dataset config is not written.
+- `--plan`: lists the scans of the subjects directory that would run and processes none of the listed scans: no dataset config, replay file, run_status.json or run log is written and nothing is asked; a subject folder left with several acquisition folders and no choice is listed with them, with `--auto` with the pick --auto makes.
 
 Logs. The log directory is chosen in this order:
 

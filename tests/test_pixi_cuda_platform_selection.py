@@ -39,6 +39,7 @@ Satisfying REQ-PIXICFG-02 requires:
       single-platform simplification.
 """
 
+import re
 from pathlib import Path
 
 import pytest
@@ -46,6 +47,7 @@ import tomllib
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PIXI_TOML = REPO_ROOT / "pixi.toml"
+PIXI_LOCK = REPO_ROOT / "pixi.lock"
 
 
 @pytest.fixture(scope="module")
@@ -114,3 +116,85 @@ class TestDocsFeaturePlatformScoping:
             "expected exactly one platform so the docs environment isn't "
             "solved against CUDA-selection platforms it doesn't need"
         )
+
+
+# Task TASK-CONDADEPS-BDRABCZUK-DF22065CA662 (PR #17): one named platform per
+# CUDA major version, each pulling the GPU build of PyTorch.
+CUDA_PLATFORMS = {"linux-64-cuda13": "13", "linux-64-cuda12": "12"}
+
+
+def _named_platform(platforms: list, name: str) -> dict:
+    """The ``platforms`` table entry called ``name`` ({} when absent)."""
+    return next((entry for entry in platforms if isinstance(entry, dict) and entry.get("name") == name), {})
+
+
+@pytest.mark.smoke
+@pytest.mark.parametrize("name", CUDA_PLATFORMS)
+def test_workspace_declares_cuda_platform(pixi_config, name):
+    """REQ-CONDADEPS-BDRABCZUK-7C13CCABFA07 (cuda13), REQ-CONDADEPS-BDRABCZUK-A007427E466F (cuda12).
+
+    [workspace] platforms declares ``name`` as linux-64 with its CUDA major version.
+    """
+    entry = _named_platform(pixi_config["workspace"]["platforms"], name)
+    assert entry.get("platform") == "linux-64", f"pixi.toml declares no linux-64 platform named {name!r}: {entry!r}"
+    assert str(entry.get("cuda")) == CUDA_PLATFORMS[name], (
+        f"platform {name!r} requires cuda {entry.get('cuda')!r}, expected {CUDA_PLATFORMS[name]!r}"
+    )
+
+
+@pytest.mark.smoke
+@pytest.mark.parametrize("name", CUDA_PLATFORMS)
+def test_cuda_platform_target_declares_pytorch_gpu(pixi_config, name):
+    """REQ-CONDADEPS-BDRABCZUK-42A3326E018C: CUDA platform target declares pytorch-gpu."""
+    dependencies = pixi_config.get("target", {}).get(name, {}).get("dependencies", {})
+    assert "pytorch-gpu" in dependencies, (
+        f"[target.{name}.dependencies] in pixi.toml does not declare pytorch-gpu (found {sorted(dependencies)})"
+    )
+
+
+# A locked conda file is ``<name>-<version>-<build>.conda`` (or ``.tar.bz2``);
+# a CUDA build of pytorch has a build string starting with ``cuda`` (e.g.
+# ``cuda129_mkl_py311_...``), a CPU build ``cpu_`` (e.g. ``cpu_mkl_py314_...``).
+_PYTORCH_CONDA_FILE = re.compile(r"/pytorch-(?P<version>[^-/]+)-(?P<build>[^-/]+)\.(?:conda|tar\.bz2)$")
+
+
+def _locked_pytorch_builds() -> dict:
+    """Map (environment, platform) -> pytorch conda build string locked in pixi.lock.
+
+    Line-based reading of the pixi.lock (v6+) ``environments`` block: an
+    environment name at indent 2, a platform name at indent 6 under
+    ``packages:``, then ``- conda: <url>`` lines. Pairs without a pytorch
+    conda package are absent.
+    """
+    builds = {}
+    environment = platform = None
+    in_environments = False
+    for line in PIXI_LOCK.read_text(encoding="utf-8").splitlines():
+        if line and not line.startswith(" "):
+            in_environments = line == "environments:"
+            continue
+        if not in_environments:
+            continue
+        if re.fullmatch(r"  [^ :][^:]*:", line):
+            environment, platform = line.strip()[:-1], None
+        elif re.fullmatch(r"      [^ -][^:]*:", line):
+            platform = line.strip()[:-1]
+        elif platform and line.lstrip().startswith("- conda: "):
+            match = _PYTORCH_CONDA_FILE.search(line.strip())
+            if match:
+                builds[(environment, platform)] = match.group("build")
+    return builds
+
+
+@pytest.mark.smoke
+@pytest.mark.parametrize("name", CUDA_PLATFORMS)
+def test_cuda_platform_locks_cuda_pytorch_build(name):
+    """REQ-CONDADEPS-BDRABCZUK-E741BCD22AC8: CUDA PyTorch build locked on the CUDA platforms.
+
+    On ``name``, each environment of pixi.lock locking a pytorch conda package
+    locks a build whose build string starts with ``cuda``.
+    """
+    builds = {env: build for (env, platform), build in _locked_pytorch_builds().items() if platform == name}
+    assert builds, f"pixi.lock locks no pytorch conda package on platform {name!r}"
+    cpu = {env: build for env, build in sorted(builds.items()) if not build.startswith("cuda")}
+    assert not cpu, f"on platform {name!r}, pixi.lock locks a non-CUDA pytorch build in {cpu}"

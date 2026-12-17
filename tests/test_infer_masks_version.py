@@ -17,8 +17,8 @@ import json
 import pytest
 
 from champollion_pipeline.derivatives_layout import DEFAULT_REGIONS, compute_region_model_names
-from champollion_pipeline.models import version_options
-from champollion_pipeline.models.version_options import (
+from champollion_pipeline.models import region_mask_versions
+from champollion_pipeline.models.region_mask_versions import (
     MASK_CONFLICT,
     MASK_RESOLVED,
     MASK_SOURCE_FOLDER_NAME,
@@ -140,12 +140,12 @@ class TestKnownVersionsFromMaskVersions:
     """REQ-MODELVER-BDRABCZUK-D09D0B5FC25B: known Mask versions are exactly MASK_VERSIONS."""
 
     def test_added_mask_version_resolves(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(version_options, "MASK_VERSIONS", (*MASK_VERSIONS, UNKNOWN_VERSION))
+        monkeypatch.setattr(region_mask_versions, "MASK_VERSIONS", (*MASK_VERSIONS, UNKNOWN_VERSION))
         result = resolve_region_mask_versions(_model_set(tmp_path, UNKNOWN_VERSION))
         _assert_every_name(result, MASK_RESOLVED)
         assert {entry.version for entry in result.values()} == {UNKNOWN_VERSION}
 
     def test_removed_mask_version_unresolved(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(version_options, "MASK_VERSIONS", (CORRECTED_26_1,))
+        monkeypatch.setattr(region_mask_versions, "MASK_VERSIONS", (CORRECTED_26_1,))
         result = resolve_region_mask_versions(_model_set(tmp_path, CANONICAL_25))
         _assert_every_name(result, MASK_UNRESOLVED)

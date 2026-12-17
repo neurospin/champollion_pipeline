@@ -31,6 +31,12 @@ reports skipped subjects instead of failing silently.
 - Use `champollion-pipeline` instead of `python main.py`. `main.py` still works as a shim.
 - When upgrading from 0.2.x, run `pixi run update`, then `git submodule update --init --force external/cortical_tiles`
   and `pixi run install-cortical-tiles`, because the 0.2.x update task does not move cortical_tiles.
+- Clones made before the first public release (2026-07-15, for example 0.2.14) cannot be updated by `pixi run update`:
+  the public history was rewritten, so `git merge-base HEAD origin/main` prints nothing, and the old update task asks
+  for a GitHub username (the old `champollion_V1` URL is not publicly readable) and hides the failure. Make a fresh
+  clone (`git clone --branch v1.0.0 <url> && pixi run install-all`). Or back up local changes, then run `git fetch
+  origin && git reset --hard origin/main && git submodule sync --recursive && git submodule update --init --force`.
+  See `docs/migration.md`, Issue 5.
 
 ### Added
 

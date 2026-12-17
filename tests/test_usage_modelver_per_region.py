@@ -35,10 +35,10 @@ from pathlib import Path
 import pytest
 
 from champollion_pipeline.generate_embeddings import MODEL_SET_FILE_NAME, GenerateEmbeddings, ModelSet
-from champollion_pipeline.models.version_options import (
+from champollion_pipeline.models.region_mask_versions import (
     PROVENANCE_FILE_NAME as PROVENANCE_CSV,
 )
-from champollion_pipeline.models.version_options import (
+from champollion_pipeline.models.region_mask_versions import (
     PROVENANCE_REGION_COLUMN,
     PROVENANCE_VERSION_COLUMN,
 )

@@ -2,6 +2,7 @@
 
 import csv
 import json
+import logging
 import math
 import os
 import shutil
@@ -78,6 +79,19 @@ def fetch_region_model_qc_rows(
         {ID_COLUMN: subject, QC_COLUMN: 0 if found else 1, REASON_COLUMN: REASON_SEPARATOR.join(found)}
         for subject, found in sorted(reasons.items())
     ]
+
+
+def compute_crop_input_paths(mask_dir: str, region: str) -> tuple[str, str]:
+    """The crop inputs evaluate.py reads for region model ``region``: {side}skeleton.npy, {side}skeleton_subject.csv."""
+    side = compute_region_side(region)
+    return join(mask_dir, f"{side}skeleton.npy"), join(mask_dir, f"{side}skeleton_subject.csv")
+
+
+def log_absent_crop_inputs(log: logging.Logger, paths: Iterable[str]) -> None:
+    """One ERROR-level record on ``log`` per absent file of ``paths``, in order, repeats dropped."""
+    for path in dict.fromkeys(paths):
+        if not os.path.isfile(path):
+            log.error(f"input QC: crop input absent: {path}")
 
 
 def compute_region_copy_path(output_path: str, region: str) -> str:
