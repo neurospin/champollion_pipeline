@@ -2,7 +2,7 @@
 name = "champollion"
 version = "1.0.0"
 description = "Champollion pipeline with cortical_tiles, champollion_utils, and testing infrastructure"
-channels = ["https://brainvisa.info/neuro-forge", "conda-forge", "/tmp/nf"]
+channels = ["https://brainvisa.info/neuro-forge", "conda-forge"]
 platforms = [
   # The CUDA platform is listed first, so it wins platform selection on a
   # machine with a CUDA driver. Floor is 12.0 (not one person's exact
