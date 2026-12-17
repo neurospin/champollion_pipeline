@@ -207,7 +207,7 @@ check-install-fix = "python scripts/install_health.py --fix"
 profile-report = "python src/champollion_pipeline/profile_report.py"
 pre-update = "python scripts/install_health.py --pre-update"
 
-install-all = { depends-on = ["init-submodules", "install-cortical-tiles", "install-champollion", "install-pipeline", "install-utils", "setup-data", "test-smoke", "check-install"] }
+install-all = { depends-on = ["init-submodules", "install-champollion", "install-pipeline", "install-utils", "setup-data", "test-smoke", "check-install"] }
 
 update-pipeline = """
   export GIT_TERMINAL_PROMPT=0 && \
