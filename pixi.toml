@@ -48,6 +48,7 @@ dico_toolbox = "*"
 colorado = "*"
 point-cloud-pattern-mining = "*"
 cortical_tiles = "*"
+champollion-utils = ">=0.4.3,<0.5"
 
 # ── BrainVISA feature (morphologist graphs + snapshots) ──────────────────────
 [feature.brainvisa.dependencies]
@@ -91,12 +92,6 @@ editables = ">=0.3"
 # main.py --env reads its .env file with python-dotenv (src/champollion_pipeline/env_file.py); every env that runs
 # main.py includes this feature.
 python-dotenv = ">=1.0,<2"
-
-[feature.utils.tasks]
-install-utils = """
-  cd .. && git clone https://github.com/neurospin/champollion_utils.git 2>/dev/null || echo 'champollion_utils already exists' && \
-  cd champollion_utils && pip install -e . --no-build-isolation && cd ..
-"""
 
 # ── Embeddings feature (inference + training) ─────────────────────────────────
 [feature.embeddings.dependencies]
@@ -144,7 +139,7 @@ openjpeg = { channel = "conda-forge", version = "*" }
 init-submodules = "git submodule update --init --recursive"
 install-champollion = { cmd = "pip install -e external/champollion_V1 --no-deps --no-build-isolation", depends-on = ["init-submodules"] }
 install-pipeline = "pip install -e . --no-deps --no-build-isolation"
-install-embeddings = { depends-on = ["install-champollion", "install-pipeline", "install-utils"] }
+install-embeddings = { depends-on = ["install-champollion", "install-pipeline"] }
 update = """
   export GIT_TERMINAL_PROMPT=0 && \
   git fetch && \
@@ -153,9 +148,7 @@ update = """
   git merge --no-edit -X theirs FETCH_HEAD && \
   git submodule sync --recursive && \
   git submodule update --init --force external/champollion_V1 && \
-  (cd ../champollion_utils && git pull origin master || echo 'WARNING: champollion_utils update failed — check the error above') && \
   pip install -e external/champollion_V1 --no-deps --no-build-isolation && \
-  pip install -e ../champollion_utils --no-deps --no-build-isolation && \
   pip install -e . --no-deps --no-build-isolation
 """
 champollion-config = "python3 src/champollion_pipeline/generate_champollion_config.py"
@@ -207,7 +200,7 @@ check-install-fix = "python scripts/install_health.py --fix"
 profile-report = "python src/champollion_pipeline/profile_report.py"
 pre-update = "python scripts/install_health.py --pre-update"
 
-install-all = { depends-on = ["init-submodules", "install-champollion", "install-pipeline", "install-utils", "setup-data", "test-smoke", "check-install"] }
+install-all = { depends-on = ["init-submodules", "install-champollion", "install-pipeline", "setup-data", "test-smoke", "check-install"] }
 
 update-pipeline = """
   export GIT_TERMINAL_PROMPT=0 && \
@@ -223,24 +216,17 @@ update-submodules = """
   git submodule update --init --force external/champollion_V1
 """
 
-update-utils = """
-  export GIT_TERMINAL_PROMPT=0 && \
-  cd ../champollion_utils && git pull origin master || echo 'WARNING: champollion_utils update failed — check the error above'
-"""
-
 reinstall-packages = { cmd = """
   pip install -e external/champollion_V1 --no-deps --no-build-isolation && \
-  pip install -e ../champollion_utils --no-deps --no-build-isolation && \
   pip install -e . --no-deps --no-build-isolation
-""", depends-on = ["update-submodules", "update-utils"] }
+""", depends-on = ["update-submodules"] }
 
 update = { depends-on = ["update-pipeline", "reinstall-packages"] }
 
 uninstall = """
   git submodule deinit -f external/champollion_V1 && \
   rm -rf external/champollion_V1 && \
-  rm -rf ../champollion_utils && \
-  pip uninstall champollion_V1 champollion_utils -y && \
+  pip uninstall champollion_V1 -y && \
   rm -rf data && \
   echo "Uninstallation complete."
 """
@@ -248,7 +234,6 @@ uninstall = """
 uninstall-all = """
   rm -rf .pixi pixi.lock && \
   rm -rf external/champollion_V1 && \
-  rm -rf ../champollion_utils && \
   rm -rf data && \
   echo "Uninstallation of Pixi-managed dependencies complete."
 """
