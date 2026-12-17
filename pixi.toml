@@ -2,7 +2,7 @@
 name = "champollion"
 version = "1.0.0"
 description = "Champollion pipeline with cortical_tiles, champollion_utils, and testing infrastructure"
-channels = ["https://brainvisa.info/neuro-forge", "conda-forge"]
+channels = ["https://brainvisa.info/neuro-forge", "conda-forge", "/tmp/nf"]
 platforms = [
   # The CUDA platform is listed first, so it wins platform selection on a
   # machine with a CUDA driver. Floor is 12.0 (not one person's exact
@@ -48,7 +48,8 @@ dico_toolbox = "*"
 colorado = "*"
 point-cloud-pattern-mining = "*"
 cortical_tiles = "*"
-champollion-utils = ">=0.4.3,<0.5"
+champollion-utils = "*"
+champollion_v1 = "*"
 
 # ── BrainVISA feature (morphologist graphs + snapshots) ──────────────────────
 [feature.brainvisa.dependencies]
