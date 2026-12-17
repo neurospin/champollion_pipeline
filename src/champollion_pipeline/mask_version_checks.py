@@ -15,7 +15,7 @@ from collections.abc import Sequence
 
 from champollion_pipeline.derivatives_layout import DEFAULT_REGIONS, compute_region_model_names
 from champollion_pipeline.models.checkpoint import find_region_models
-from champollion_pipeline.models.version_options import MASK_CONFLICT, MASK_RESOLVED, RegionMaskVersion
+from champollion_pipeline.models.region_mask_versions import MASK_CONFLICT, MASK_RESOLVED, RegionMaskVersion
 from champollion_pipeline.run_masks import ORIGIN_DEFAULT, ORIGIN_MAP, ORIGIN_VERSION, RunMasks
 
 ACCEPTED_SUFFIX = "; running anyway (--allow-version-mismatch)"

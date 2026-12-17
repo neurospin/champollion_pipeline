@@ -22,7 +22,7 @@ from champollion_pipeline.config import DatasetConfig
 from champollion_pipeline.derivatives_layout import DEFAULT_REGIONS, MASK_VERSIONS, compute_region_model_names
 from champollion_pipeline.models.checkpoint import find_region_models
 from champollion_pipeline.models.fetch import HuggingFaceStrategy
-from champollion_pipeline.models.version_options import (
+from champollion_pipeline.models.region_mask_versions import (
     MASK_RESOLVED,
     RegionMaskVersion,
     resolve_region_mask_versions,

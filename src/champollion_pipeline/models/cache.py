@@ -4,6 +4,7 @@ import contextlib
 import json
 import os
 import tempfile
+import warnings
 from dataclasses import dataclass
 from os.path import dirname, join
 
@@ -90,3 +91,19 @@ def write_model_set(model_set_dir: str, model_set: ModelSet) -> str:
         content["checkpoint_epoch"] = model_set.checkpoint_epoch
     write_json_atomic(path, content)
     return path
+
+
+def find_marker_model_version(fetched_models_path: str) -> str | None:
+    """The model_version of the fetched model set's model_set.json, or None when absent or unreadable."""
+    path = join(fetched_models_path, MODEL_SET_FILE_NAME)
+    if not os.path.isfile(path):
+        return None
+    try:
+        return read_model_set(fetched_models_path).model_version
+    except (ValueError, OSError) as err:
+        warnings.warn(
+            f"Could not read {path} for provenance.json ({err}); model_version falls back to --model-version",
+            UserWarning,
+            stacklevel=2,
+        )
+        return None

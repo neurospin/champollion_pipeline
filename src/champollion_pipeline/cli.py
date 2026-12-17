@@ -122,8 +122,11 @@ logger = logging.getLogger("champollion_pipeline.main")
 _MORPHOLOGIST_STAGE = "generate_morphologist_graphs"
 # Exit status of a command-line usage error, as argparse uses.
 _USAGE_ERROR_STATUS = 2
-# Stage 4's Mask version checks: their logger, and the text of each accepted-mismatch WARNING record.
-_STAGE4_CHECKS_LOGGER = "champollion_pipeline.models.version_options"
+# Stage 4's Mask version checks: their loggers, and the text of each accepted-mismatch WARNING record.
+_STAGE4_CHECKS_LOGGERS = (
+    "champollion_pipeline.models.version_options",
+    "champollion_pipeline.models.local_model_set_check",
+)
 _STAGE4_ACCEPTED_TEXT = "running anyway (--allow-version-mismatch)"
 # Help text of --auto.
 AUTO_HELP = (
@@ -630,13 +633,15 @@ def _silence_stage4_mismatch(active: bool) -> Iterator[None]:
     if not active:
         yield
         return
-    stage4_logger = logging.getLogger(_STAGE4_CHECKS_LOGGER)
+    stage4_loggers = [logging.getLogger(name) for name in _STAGE4_CHECKS_LOGGERS]
     record_filter = _AcceptedMismatchFilter()
-    stage4_logger.addFilter(record_filter)
+    for stage4_logger in stage4_loggers:
+        stage4_logger.addFilter(record_filter)
     try:
         yield
     finally:
-        stage4_logger.removeFilter(record_filter)
+        for stage4_logger in stage4_loggers:
+            stage4_logger.removeFilter(record_filter)
 
 
 def _apply_run_masks(config: PipelineConfig, run_masks: RunMasks, *, inferred: bool) -> None:

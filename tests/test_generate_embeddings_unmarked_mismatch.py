@@ -3,7 +3,7 @@
 generate_embeddings: per-region check of the crops' Mask version against each region model's Mask version for a local
 model set (MODELVER epic, TASK-MODELVER-BDRABCZUK-86405DAD28CE).
 
-The per-region Mask version resolver (models.version_options.resolve_region_mask_versions) reads, per region model
+The per-region Mask version resolver (models.region_mask_versions.resolve_region_mask_versions) reads, per region model
 name, model_set.json masks, else the PROVENANCE.csv rows of the name, else the models folder name. Stage 4 compares
 what it finds with the crops it will read (--masks, or the --region-masks map):
 
