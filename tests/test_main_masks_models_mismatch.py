@@ -1,7 +1,7 @@
 """main.py stops before any stage when a local model set and the Mask version of the run disagree
 (TASK-MODELVER-BDRABCZUK-3B2E4833B088, Defect DEF-MODELVER-BDRABCZUK-291232AA949D, user decisions 2026-11-17 09:49).
 
-The per-region Mask version resolver (models.version_options.resolve_region_mask_versions) gives each region model
+The per-region Mask version resolver (models.region_mask_versions.resolve_region_mask_versions) gives each region model
 name of a local model set its Mask version (model_set.json, else PROVENANCE.csv, else the folder name), or none
 (unresolved) or two (conflict). In sequential mode (the default; streaming mode keeps today's behaviour, user
 decision 2026-11-24 10:27) and given no per-region Mask version map, main.py checks the run's region model names

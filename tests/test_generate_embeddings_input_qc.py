@@ -21,8 +21,8 @@ import pytest
 from champollion_pipeline.derivatives_layout import compute_region_embeddings_dir
 from champollion_pipeline.generate_embeddings import GenerateEmbeddings
 from champollion_pipeline.models.region_crops import find_crop_dir
-from champollion_pipeline.models.version_options import PROVENANCE_FILE_NAME as MODELS_PROVENANCE_FILE_NAME
-from champollion_pipeline.models.version_options import PROVENANCE_REGION_COLUMN, PROVENANCE_VERSION_COLUMN
+from champollion_pipeline.models.region_mask_versions import PROVENANCE_FILE_NAME as MODELS_PROVENANCE_FILE_NAME
+from champollion_pipeline.models.region_mask_versions import PROVENANCE_REGION_COLUMN, PROVENANCE_VERSION_COLUMN
 from champollion_pipeline.utils.lib import CORTICAL_TILES_VERSION
 from champollion_pipeline.utils.qc_report import fetch_crop_qc_rows, read_qc_tsv
 from tests.log_assertions import FAIL, assert_one_subject_error

@@ -107,13 +107,35 @@ ARGV_FRAGMENTS = (
 # models_path values that are not local directories, so the parser reads no models tree.
 MODELS_PATHS = ("org/repo", "/no/such/dir/canonical_25", "/no/such/dir/models")
 
+# The reference's version_options import block, and the same names imported from the modules they moved to when
+# version_options.py was split (TASK-MODELVER-BDRABCZUK-4AAB803B8033): check_local_model_set to
+# models/local_model_set_check.py, find_marker_model_version to models/cache.py.
+REFERENCE_VERSION_OPTIONS_IMPORT = """from champollion_pipeline.models.version_options import (
+    check_local_model_set,
+    check_version_mismatch,
+    find_marker_model_version,
+    resolve_masks_default,
+    resolve_model_version_alias,
+)
+"""
+SPLIT_VERSION_OPTIONS_IMPORT = """from champollion_pipeline.models.cache import find_marker_model_version
+from champollion_pipeline.models.local_model_set_check import check_local_model_set
+from champollion_pipeline.models.version_options import (
+    check_version_mismatch,
+    resolve_masks_default,
+    resolve_model_version_alias,
+)
+"""
+
 
 def _read_reference_source() -> str:
+    """generate_embeddings.py at REFERENCE_COMMIT, its version_options import block re-pointed to the split modules."""
     shown = subprocess.run(
         ["git", "show", f"{REFERENCE_COMMIT}:{SOURCE_PATH}"], cwd=REPO_ROOT, capture_output=True, text=True, check=False
     )
     assert shown.returncode == 0, f"reference {REFERENCE_COMMIT} not readable: {shown.stderr}"
-    return shown.stdout
+    assert shown.stdout.count(REFERENCE_VERSION_OPTIONS_IMPORT) == 1, "reference version_options import block changed"
+    return shown.stdout.replace(REFERENCE_VERSION_OPTIONS_IMPORT, SPLIT_VERSION_OPTIONS_IMPORT)
 
 
 @pytest.fixture(scope="module")

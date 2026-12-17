@@ -32,7 +32,7 @@ from champollion_pipeline.derivatives_layout import (
 )
 from champollion_pipeline.models.cache import MODEL_SET_FILE_NAME as MODEL_SET_FILE_NAME
 from champollion_pipeline.models.cache import ModelSet as ModelSet
-from champollion_pipeline.models.cache import ensure_models_cache_dir, write_json_atomic
+from champollion_pipeline.models.cache import ensure_models_cache_dir, find_marker_model_version, write_json_atomic
 from champollion_pipeline.models.cache import read_model_set as read_model_set
 from champollion_pipeline.models.cache import write_model_set as write_model_set
 from champollion_pipeline.models.checkpoint import DEFAULT_CHECKPOINT_EPOCH as DEFAULT_CHECKPOINT_EPOCH
@@ -70,6 +70,7 @@ from champollion_pipeline.models.fetch import ModelFetchStrategy as ModelFetchSt
 from champollion_pipeline.models.fetch import RemoteArchiveStrategy as RemoteArchiveStrategy
 from champollion_pipeline.models.fetch import fetch_model_set, fetch_model_set_for_args, recording_fetch_failure
 from champollion_pipeline.models.fold_progress import save_raised_fold_count
+from champollion_pipeline.models.local_model_set_check import check_local_model_set
 from champollion_pipeline.models.model_run import ModelRun, ModelRunRefused, resolve_model_run
 from champollion_pipeline.models.region_crops import (
     compute_map_provenance,
@@ -81,9 +82,7 @@ from champollion_pipeline.models.region_crops import (
     refuse_unnamed_models_folder,
 )
 from champollion_pipeline.models.version_options import (
-    check_local_model_set,
     check_version_mismatch,
-    find_marker_model_version,
     resolve_masks_default,
     resolve_model_version_alias,
 )
