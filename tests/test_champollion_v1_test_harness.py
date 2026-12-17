@@ -9,7 +9,10 @@ Pipeline-side requirements:
   terminal.
 - REQ-CHAMPTEST-03 — the champollion_V1 checkout carries no pixi manifest or
   lock file (user constraint, 2026-09-30: the runner lives in this repo's
-  ``pixi.toml``, never upstream).
+  ``pixi.toml``, never upstream). Exception (user decision 2026-12-17): a
+  submodule ``pyproject.toml`` may carry the ``tool.pixi`` keys ``workspace``,
+  ``package``, ``dependencies`` and one ``tasks`` entry, ``build-package``
+  (REQ-PIXIPKG: conda packaging); any other pixi task or key still fails.
 - REQ-CHAMPTEST-04 — the pipeline's own ``test`` task keeps collecting only
   ``tests/`` (adding the upstream harness must not leak into it).
 
@@ -174,29 +177,93 @@ class TestChampollionTestTask:
         )
 
 
+# Packaging keys a submodule pyproject.toml may carry under ``[tool.pixi]``
+# (user decision 2026-12-17: the conda route builds each package with one task).
+ALLOWED_PIXI_KEYS = {"workspace", "package", "dependencies", "tasks"}
+ALLOWED_PIXI_TASKS = {"build-package"}
+
+
+def _pixi_violations(root: Path) -> list[str]:
+    """Pixi configuration under ``root`` that the guard refuses (empty when none)."""
+    refused = [f"{name} exists" for name in ("pixi.toml", "pixi.lock") if (root / name).is_file()]
+    pyproject = root / "pyproject.toml"
+    if pyproject.is_file():
+        pixi = tomllib.loads(pyproject.read_text()).get("tool", {}).get("pixi", {})
+        for key in sorted(pixi.keys() - ALLOWED_PIXI_KEYS):
+            refused.append(f"[tool.pixi] key {key!r} is not allowed")
+        for task in sorted(pixi.get("tasks", {}).keys() - ALLOWED_PIXI_TASKS):
+            refused.append(f"[tool.pixi.tasks] task {task!r} is not allowed")
+    return refused
+
+
 @pytest.mark.smoke
 class TestNoPixiConfigInChampollionV1:
-    """REQ-CHAMPTEST-03 — encodes the user constraint; passes today by design."""
+    """REQ-CHAMPTEST-03 — encodes the user constraint, with the packaging exception above."""
 
     @pytest.fixture(autouse=True)  # noqa: V105
     def _require_checkout(self):
-        if not (CHAMPOLLION_V1 / "setup.py").exists():
+        has_setup = (CHAMPOLLION_V1 / "setup.py").exists()
+        if not has_setup:
             pytest.skip("external/champollion_V1 is not checked out")
 
     @pytest.mark.parametrize("name", ["pixi.toml", "pixi.lock"])
     def test_no_pixi_file_at_submodule_root(self, name):
-        assert not (CHAMPOLLION_V1 / name).exists(), (
-            f"external/champollion_V1/{name} must not exist: pixi tasks/config for champollion_V1 "
-            "live in champollion_pipeline/pixi.toml"
+        present = (CHAMPOLLION_V1 / name).exists()
+        assert not present, (
+            f"external/champollion_V1/{name} is refused: champollion_V1 pixi config lives in pixi.toml here"
         )
 
     def test_no_tool_pixi_table_in_submodule_pyproject(self):
-        pyproject = CHAMPOLLION_V1 / "pyproject.toml"
-        if not pyproject.exists():
-            return
-        with pyproject.open("rb") as handle:
-            tool = tomllib.load(handle).get("tool", {})
-        assert "pixi" not in tool, "external/champollion_V1/pyproject.toml must not carry a [tool.pixi] table"
+        """The pyproject holds at most the packaging keys and the ``build-package`` task."""
+        refused = _pixi_violations(CHAMPOLLION_V1)
+        assert refused == [], f"external/champollion_V1 refused pixi config: {refused}"
+
+
+class TestNoPixiConfigInChampollionV1Rules:
+    """REQ-PIXIPKG (champollion_V1 guard): the packaging keys pass, any other pixi configuration fails."""
+
+    PACKAGING = (
+        '[tool.pixi.workspace]\nchannels = ["conda-forge"]\n'
+        "[tool.pixi.package]\nname = 'x'\n"
+        '[tool.pixi.dependencies]\npython = "*"\n'
+        '[tool.pixi.tasks]\nbuild-package = "rattler-build build"\n'
+    )
+
+    @pytest.mark.parametrize(
+        ("pyproject", "files", "expected"),
+        [
+            pytest.param(PACKAGING, (), [], id="packaging-keys-and-build-package"),
+            pytest.param("[project]\nname = 'x'\n", (), [], id="no-pixi-table"),
+            pytest.param(
+                "[tool.pixi.environments]\nx = 1\n",
+                (),
+                ["[tool.pixi] key 'environments' is not allowed"],
+                id="environments",
+            ),
+            pytest.param(
+                "[tool.pixi.feature]\nx = 1\n", (), ["[tool.pixi] key 'feature' is not allowed"], id="feature"
+            ),
+            pytest.param(
+                "[tool.pixi.pypi-dependencies]\nx = 1\n",
+                (),
+                ["[tool.pixi] key 'pypi-dependencies' is not allowed"],
+                id="pypi",
+            ),
+            pytest.param(
+                '[tool.pixi.tasks]\nbuild-package = "a"\ntest = "pytest"\n',
+                (),
+                ["[tool.pixi.tasks] task 'test' is not allowed"],
+                id="other-task",
+            ),
+            pytest.param(PACKAGING, ("pixi.toml",), ["pixi.toml exists"], id="pixi-toml"),
+            pytest.param(PACKAGING, ("pixi.lock",), ["pixi.lock exists"], id="pixi-lock"),
+        ],
+    )
+    def test_guard_verdict(self, tmp_path, pyproject, files, expected):
+        (tmp_path / "pyproject.toml").write_text(pyproject)
+        for name in files:
+            (tmp_path / name).touch()
+        assert _pixi_violations(tmp_path) == expected
 
 
 @pytest.mark.smoke
