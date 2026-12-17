@@ -9,7 +9,7 @@ REQ-STREAMING-BDRABCZUK-86C8EA3AF69D: streaming main() returns run_parallel_pipe
 REQ-STREAMING-BDRABCZUK-FD554C40F883: streaming without dataset.embeddings_only returns 1, no orchestrator call.
 REQ-STREAMING-BDRABCZUK-6A11F9277D6B: --n-workers N -> StreamingSettings.n_workers.
 REQ-STREAMING-BDRABCZUK-AB1478A56267: --worker-timeout SECONDS -> StreamingSettings.worker_timeout.
-REQ-STREAMING-BDRABCZUK-7160F02B7DDF: --dry-run -> StreamingSettings.dry_run.
+REQ-STREAMING-BDRABCZUK-C4F0DF464031 (TASK-PLANFLAG revision): --plan -> StreamingSettings.dry_run.
 REQ-STREAMING-BDRABCZUK-F8E09DB5668B: --bids -> DatasetConfig.bids.
 REQ-STREAMING-BDRABCZUK-BC7AEA3AD661: --log DIR -> StreamingSettings.log_dir.
 REQ-STREAMING-BDRABCZUK-7DB06C49B059: --log DIR -> no run log of the main.py run.
@@ -349,8 +349,8 @@ def test_worker_timeout_reaches_streaming_settings(streaming_main, monkeypatch):
     assert _settings(call).worker_timeout == 42
 
 
-@pytest.mark.parametrize(("extra_args", "expected"), [((), False), (("--dry-run",), True)])
-def test_dry_run_reaches_streaming_settings(streaming_main, monkeypatch, extra_args, expected):
+@pytest.mark.parametrize(("extra_args", "expected"), [((), False), (("--plan",), True)])
+def test_plan_reaches_streaming_settings(streaming_main, monkeypatch, extra_args, expected):
     call = _streaming_call(streaming_main, monkeypatch, "--mode", "streaming", *extra_args)
 
     assert _settings(call).dry_run is expected

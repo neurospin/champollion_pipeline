@@ -57,9 +57,8 @@ repository's root; OUTPUT is the dataset root (the second positional argument, o
 | `--enable-all-stages` | - | off | Turn every stage on |
 | `--stages` | `STAGE [STAGE ...]` | all six with INPUT and no config file; else `generate_embeddings` | Stages to run, the others turned off: `generate_morphologist_graphs`, `run_cortical_tiles`, `generate_champollion_config`, `generate_embeddings`, `put_together_embeddings`, `generate_snapshots` |
 | `--mode` | `{sequential,streaming}` | `sequential` | Stage by stage over all scans, or scan by scan with one worker per scan (needs `--embeddings-only`) |
-| `--dry-run` | - | off | Streaming mode: list the scans and report, without processing |
 | `--describe-options` | - | off | Print every option as one JSON object (`schema_version` 1) for a command builder and exit with status 0, without running a stage |
-| `--plan` | - | off | Sequential mode: print the input kind, paths, stages, input QC rows and subjects of this run as one JSON object (`schema_version` 1) and exit with status 0, without running a stage or writing a file; refused in streaming mode (status 2) |
+| `--plan` | - | off | Sequential mode: print the input kind, paths, stages, input QC rows and subjects of this run as one JSON object (`schema_version` 1) and exit with status 0, without running a stage or writing a file; in streaming mode it lists the scans that would run, processing none and writing no file |
 | `--auto` | - | off | At each choice the run would otherwise ask at a prompt or stop on, take the first candidate in sorted read order and log the pick at INFO; a mixed input (T1 files and Morphologist outputs) takes the Morphologist outputs, T1 files below a sourcedata folder with no Morphologist output take `t1`; a choice an option, a `--scan-choices` line or the Config file decides stays decided |
 | `--n-workers` | `N` | `0` (CPU count) | Number of parallel scan workers in streaming mode |
 | `--worker-timeout` | `SECONDS` | `7200` | Streaming mode: time limit of one scan's run; a longer run ends FAILED |

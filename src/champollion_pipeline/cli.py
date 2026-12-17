@@ -75,6 +75,7 @@ from champollion_pipeline.input_kind_choice import (
     check_input_kind_value,
     choose_input_kind,
     choose_subjects_folder,
+    is_auto,
     prompts_off,
 )
 from champollion_pipeline.mask_version_checks import MaskVersionStop, check_run_masks, compute_run_region_names
@@ -98,7 +99,17 @@ from champollion_pipeline.pipeline_stages import _compute_snapshots_embeddings_d
 from champollion_pipeline.pipeline_stages import _compute_snapshots_output_dir as _compute_snapshots_output_dir
 from champollion_pipeline.pipeline_stages import _compute_stage4_crops_dir as _compute_stage4_crops_dir
 from champollion_pipeline.pipeline_stages import _scoped_env as _scoped_env
-from champollion_pipeline.plan_mode import StreamingPlanError, add_plan_option, build_plan, planning_stdout, write_plan
+from champollion_pipeline.plan_mode import (
+    DRY_RUN_REMOVED_TEXT,
+    add_plan_option,
+    build_plan,
+    child_stdout_to_stderr,
+    is_dry_run_given,
+    log_streaming_choices,
+    plan_streaming_acquisitions,
+    planning_stdout,
+    write_plan,
+)
 from champollion_pipeline.process_setup import init_pipeline_process
 from champollion_pipeline.replay_config import write_replay_config
 from champollion_pipeline.run_cancel import raise_if_cancelled, run_cancellable
@@ -451,7 +462,7 @@ def _build_streaming_settings(
         log_dir=StreamingSettings.compute_log_dir(config, run_log_path),
         n_workers=config.n_workers,
         worker_timeout=config.worker_timeout,
-        dry_run=args.dry_run,
+        dry_run=args.plan,
     )
 
 
@@ -464,7 +475,11 @@ def _resolve_streaming_input(config: PipelineConfig, args: argparse.Namespace) -
         config.dataset.datasets_root = DatasetConfig().datasets_root
     kind = _apply_input_kind(config)
     if configless_input:
+        # The streaming run writes the versioned embeddings folder itself and refuses a non-empty embeddings_path:
+        # drop the inferred default, keep a value the command line gave.
+        given_embeddings_path = config.dataset.embeddings_path
         config = _infer_configless_paths(config, kind, args)
+        config.dataset.embeddings_path = given_embeddings_path
     return config
 
 
@@ -477,8 +492,10 @@ def _run_streaming_mode(
 ) -> int:
     """Run the scan-centric streaming mode after its two guards; run_status, when given, is opened at run level.
 
-    From the run_status.json write to the end of the run, SIGTERM or SIGINT cancels it (run_cancellable): the process
-    tree is killed, the outputs of scans stopped mid-run are removed and the exit status is 128 + the signal number.
+    With --plan the run is the streaming dry run: the scans that would run are listed, none is processed, nothing is
+    asked and no replay file or run_status.json is written. From the run_status.json write to the end of the run,
+    SIGTERM or SIGINT cancels it (run_cancellable): the process tree is killed, the outputs of scans stopped mid-run are
+    removed and the exit status is 128 + the signal number.
     """
     if not config.dataset.embeddings_only:
         logger.error(
@@ -486,22 +503,51 @@ def _run_streaming_mode(
             "or the --embeddings-only argument (training aggregates subjects and must remain batch)."
         )
         return 1
+    with _streaming_plan_guards(args.plan):
+        config, picks = _prepare_streaming(config, args, run_status)
+
+        def _run_streaming() -> int:
+            try:
+                from champollion_pipeline.streaming.runner import run_parallel_pipeline
+            except ImportError as e:
+                logger.error(f"could not import champollion_pipeline.streaming.runner: {e}")
+                return 1
+            settings = _build_streaming_settings(config, args, run_log_path)
+            models_path = _compute_models_source(config)
+            if picks is None:
+                return run_parallel_pipeline(settings, config.dataset, models_path)
+            return run_parallel_pipeline(settings, config.dataset, models_path, acquisition_picks=picks)
+
+        return run_cancellable(_run_streaming, run_status)
+
+
+@contextmanager
+def _streaming_plan_guards(plan: bool) -> Iterator[None]:
+    """With --plan: no prompt, and the child processes' standard output goes to standard error; else nothing."""
+    if not plan:
+        yield
+        return
+    with prompts_off(), child_stdout_to_stderr():
+        yield
+
+
+def _prepare_streaming(
+    config: PipelineConfig, args: argparse.Namespace, run_status: RunStatusFile | None
+) -> tuple[PipelineConfig, dict[str, list[str]] | None]:
+    """The resolved streaming config and the --plan --auto acquisition picks (else None).
+
+    With --plan the undecided subject folders are logged and nothing is written; without it the replay file is
+    written and run_status, when given, is opened.
+    """
     config = _resolve_streaming_input(config, args)
+    if args.plan:
+        choices = plan_streaming_acquisitions(config)
+        log_streaming_choices(choices, auto=is_auto())
+        return config, choices if is_auto() and choices else None
     write_replay_config(config)
     if run_status is not None:
         run_status.open(config.outputs_path, ())
-
-    def _run_streaming() -> int:
-        try:
-            from champollion_pipeline.streaming.runner import run_parallel_pipeline
-        except ImportError as e:
-            logger.error(f"could not import champollion_pipeline.streaming.runner: {e}")
-            return 1
-        return run_parallel_pipeline(
-            _build_streaming_settings(config, args, run_log_path), config.dataset, _compute_models_source(config)
-        )
-
-    return run_cancellable(_run_streaming, run_status)
+    return config, None
 
 
 def _apply_input_kind(config: PipelineConfig) -> InputKind | None:
@@ -678,11 +724,6 @@ class ChampollionPipeline(ScriptBuilder):
         self.parser.add_argument(
             "--generate-config", type=str, metavar="OUTPUT_PATH", help="Generate a template configuration file and exit"
         )
-        self.parser.add_argument(
-            "--dry-run",
-            action="store_true",
-            help="Enumerate scans and report without processing (streaming mode only).",
-        )
         add_describe_option(self.parser)
         add_plan_option(self.parser)
         self.parser.add_argument("--auto", action="store_true", help=AUTO_HELP)
@@ -699,8 +740,12 @@ class ChampollionPipeline(ScriptBuilder):
         return self._run_log_path
 
     def parse_args(self, args: list[str] | None = None) -> argparse.Namespace:
-        """Print the --describe-options description and exit 0 when asked, before any parse; else parse."""
-        exit_if_describe_asked(self.parser, sys.argv[1:] if args is None else args)
+        """Refuse --dry-run (exit 2), print the --describe-options description and exit 0 when asked; else parse."""
+        argv = sys.argv[1:] if args is None else args
+        if is_dry_run_given(argv):
+            logger.error(DRY_RUN_REMOVED_TEXT)
+            self.parser.exit(_USAGE_ERROR_STATUS)
+        exit_if_describe_asked(self.parser, argv)
         return super().parse_args(args)
 
     def build(self) -> "ChampollionPipeline":
@@ -729,7 +774,7 @@ class ChampollionPipeline(ScriptBuilder):
     def run(self) -> int:
         """Run the pipeline; InputChoiceError (its exit_status: 1; NeitherInput, its subclass DerivedVolumesOnly and
         LooseGraphInput 2), ArgumentConflictError, EnvFileError, RegionMasksError, MaskVersionStop,
-        GraphSelectionFilterError, StreamingPlanError (2): one ERROR record. With --plan, standard output carries
+        GraphSelectionFilterError (2): one ERROR record. With --plan, standard output carries
         only the plan: every other write goes to standard error. The run_status.json file, when the run opened one,
         ends with the exit status of the process. A sequential run cancelled by SIGTERM or SIGINT returns 128 + the
         signal number (run_cancel.py wrote the file's end); KeyboardInterrupt and other BaseException outside the
@@ -760,7 +805,6 @@ class ChampollionPipeline(ScriptBuilder):
             RegionMasksError,
             MaskVersionStop,
             GraphSelectionFilterError,
-            StreamingPlanError,
         ) as error:
             logger.error(str(error))
             return _USAGE_ERROR_STATUS
@@ -784,8 +828,6 @@ class ChampollionPipeline(ScriptBuilder):
         if not args.plan:
             _start_config_profiling(config, args)
         if config.mode == "streaming":
-            if args.plan:
-                raise StreamingPlanError()
             return _run_streaming_mode(config, args, run_log_path=self._run_log_path, run_status=self._run_status)
         if args.plan:
             return _print_plan(config, args, is_map_dropped)

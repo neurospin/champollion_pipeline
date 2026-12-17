@@ -164,6 +164,11 @@ def _log_dry_run(scans: list[ScanId]) -> None:
         logger.output("dry run: scan %s", scan.path_prefix)
 
 
+def _keep_picked(scans: list[ScanId], picks: dict[str, list[str]]) -> list[ScanId]:
+    """The scans of subject folders without a pick, and of picked acquisition folders; order kept."""
+    return [scan for scan in scans if scan.subject not in picks or scan.acquisition in picks[scan.subject]]
+
+
 def _ensure_config(settings: StreamingSettings, dataset: DatasetConfig) -> bool:
     try:
         root = ensure_dataset_config(settings, dataset)
@@ -399,11 +404,23 @@ def _run_streaming(state: _ProducerState, models_path: str) -> int:
         _close_worker_pool(state, pool)
 
 
-def run_parallel_pipeline(settings: StreamingSettings, dataset: DatasetConfig, models_path: str) -> int:
-    """Run one streaming run and return its exit code; ``models_path`` is the models source to fetch once."""
+def run_parallel_pipeline(
+    settings: StreamingSettings,
+    dataset: DatasetConfig,
+    models_path: str,
+    *,
+    acquisition_picks: dict[str, list[str]] | None = None,
+) -> int:
+    """Run one streaming run and return its exit code; ``models_path`` is the models source to fetch once.
+
+    ``acquisition_picks`` (subject folder -> the acquisition folder names to keep there; --plan --auto only) drops
+    every other acquisition folder of those subject folders before any listing, worker or consumer.
+    """
     scans = _list_scans(settings, dataset)
     if scans is None:
         return 1
+    if acquisition_picks:
+        scans = _keep_picked(scans, acquisition_picks)
     if not scans:
         return 0
     fetched = _fetch_models(settings, dataset, models_path)
@@ -418,7 +435,8 @@ def run_parallel_pipeline(settings: StreamingSettings, dataset: DatasetConfig, m
     logger.trace("streaming run: %d scans, %d producer workers", len(scans), settings.producer_workers)
     with tempfile.TemporaryDirectory(prefix="champollion_streaming_") as flag_dir:
         state = _ProducerState(settings, dataset, scans, _ProducersDone(os.path.join(flag_dir, "producers_done")))
-        remove_embedding_marker(settings.log_dir)
+        if not settings.dry_run:
+            remove_embedding_marker(settings.log_dir)
         try:
             return _run_streaming(state, fetched)
         except RunCancelled:

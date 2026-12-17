@@ -53,7 +53,6 @@ _CBE51D7_DEFAULTS = {
     "n_workers": None,
     "worker_timeout": None,
     "log": None,
-    "dry_run": False,
 }
 GOLDEN_COMMAND_LINES = [
     ([], dict(_CBE51D7_DEFAULTS)),
@@ -79,7 +78,6 @@ GOLDEN_COMMAND_LINES = [
             "4",
             "--worker-timeout",
             "60",
-            "--dry-run",
         ],
         {
             **_CBE51D7_DEFAULTS,
@@ -92,7 +90,6 @@ GOLDEN_COMMAND_LINES = [
             "mode": "streaming",
             "n_workers": 4,
             "worker_timeout": 60,
-            "dry_run": True,
         },
     ),
     (
@@ -106,10 +103,10 @@ GOLDEN_COMMAND_LINES = [
 ]
 
 # main.py --help at commit cbe51d7 (Python 3.11 argparse, COLUMNS=100); the --mode and --worker-timeout
-# entries carry the texts of TASK-STREAMING-BDRABCZUK-7CD70A508D2E; the --describe-options entry after --dry-run
-# is TASK-GUI-BDRABCZUK-0FB186EB96A9's, the --plan entry after it TASK-GUI-BDRABCZUK-126B74E46CA4's and the --auto
-# entry after --plan TASK-AUTO-BDRABCZUK-C7506867BC58's
-# (REQ-REFACTOR-BDRABCZUK-375DD3838DB0; usage lines are not compared).
+# entries carry the texts of TASK-STREAMING-BDRABCZUK-7CD70A508D2E; the --describe-options entry in place of the
+# --dry-run entry (removed by TASK-PLANFLAG-BDRABCZUK-9236BA70A773) is TASK-GUI-BDRABCZUK-0FB186EB96A9's and the --auto
+# entry after it TASK-AUTO-BDRABCZUK-C7506867BC58's; the --plan entry is left out of the comparison
+# (REQ-REFACTOR-BDRABCZUK-375DD3838DB0 as revised by TASK-PLANFLAG; usage lines are not compared).
 CBE51D7_HELP = """\
 usage: main.py [-h] [--config CONFIG]
                [--stages {generate_morphologist_graphs,run_cortical_tiles,generate_champollion_config,generate_embeddings,put_together_embeddings,generate_snapshots} [{generate_morphologist_graphs,run_cortical_tiles,generate_champollion_config,generate_embeddings,put_together_embeddings,generate_snapshots} ...]]
@@ -148,12 +145,8 @@ options:
   --log [DIR]           Write a run log per stage: DIR/<stage>_<YYYYmmdd-HHMMSS>.log; bare --log:
                         each stage's default log path (its derivatives .log folder). Overrides the
                         config file's log.
-  --dry-run             Enumerate scans and report without processing (streaming mode only).
   --describe-options    Print every option of this command as one JSON object (schema_version 1)
                         for a command builder, then exit
-  --plan                Print the input kind, paths, stages, subjects and input QC of this run as
-                        one JSON object (schema_version 1) without running any stage or writing
-                        any file, then exit (sequential mode only)
   --auto                At each choice the run would otherwise ask at a prompt or stop on, take
                         the first candidate in sorted read order and log the pick; a choice an
                         option, a --scan-choices line or the config file decides stays decided
@@ -304,8 +297,8 @@ _CONFIG_FLAGS = frozenset(row.flag for row in CONFIG_ARGUMENTS)
 
 
 def _is_left_out_entry(line: str) -> bool:
-    """True for the first line of the --log, --allow-prefix-ids, --output-path, --env or a CONFIG_ARGUMENTS entry."""
-    if line.startswith(("  --log", "  --allow-prefix-ids", "  --output-path")):
+    """True for the first line of a --log, --allow-prefix-ids, --output-path, --env, --plan or config flag entry."""
+    if line.startswith(("  --log", "  --allow-prefix-ids", "  --output-path", "  --plan ")):
         return True
     if not line.startswith("  --"):
         return False
@@ -317,7 +310,7 @@ def _comparable_help(text: str) -> str:
     """Help text without the usage lines, the left-out entries, the "positional arguments" and "profiling" groups.
 
     REQ-REFACTOR-BDRABCZUK-375DD3838DB0 leaves out the positional arguments section (INPUT, OUTPUT), the --log,
-    --allow-prefix-ids, --output-path and --env entries and the entry of each CONFIG_ARGUMENTS flag.
+    --allow-prefix-ids, --output-path, --env and --plan entries and the entry of each CONFIG_ARGUMENTS flag.
     --allow-prefix-ids is TEMPORARY (DEF-CORTILES-BDRABCZUK-8A44DAD7F312) and REQ-CORTILES-BDRABCZUK-937E3705E661
     requires it listed.
     """
