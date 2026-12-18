@@ -114,7 +114,7 @@ def test_root_directories_excluded(patterns, rel_path):
     [
         "sub-01_T1w.nii",
         "scans/sub-01/t1mri/default_acquisition/sub-01.nii.gz",
-        "external/cortical_tiles/data/reference/mask/R/S.C._right.nii.gz",
+        "external/cortical_tiles/share/cortical_tiles/reference/mask/R/S.C._right.nii.gz",
         "run.prof",
         "src/profiles/stage1.prof",
         "participants.csv",

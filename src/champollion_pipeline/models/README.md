@@ -26,6 +26,7 @@ the argument parser and the config can import the other modules cheaply.
 | `model_run.py` | The models of one stage 4 run: discovery, the epoch of each model, output folders and provenance entries. |
 | `region_crops.py` | The crops folder of each region model of a stage 4 run under `--region-masks`: the crop directory of a region model name, the map checks (`--legacy`, a local models folder not named after a Mask version, a region model the map leaves out), the crops directory of each region, the input QC rows and the `region_mask_versions` provenance entry. |
 | `region_mask_versions.py` | The Mask version of each region model of a local model set, from its `model_set.json`, else its `PROVENANCE.csv`, else its folder name. |
+| `source_probe.py` | What `--plan` reports about the stage 4 models source: its type (Hugging Face, URL or local) and, for Hugging Face only, one metadata request for whether the repository answers and holds the model set; never a download. |
 | `version_options.py` | Parse-time checks of the model version options: the `--masks-version` alias, the `--masks` default and the `--masks` / `--model-version` mismatch policy. |
 
 ## Entry points

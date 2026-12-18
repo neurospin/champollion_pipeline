@@ -110,6 +110,7 @@ from champollion_pipeline.plan_mode import (
     child_stdout_to_stderr,
     is_dry_run_given,
     log_streaming_choices,
+    log_streaming_models,
     plan_streaming_acquisitions,
     planning_stdout,
     write_plan,
@@ -566,6 +567,7 @@ def _prepare_streaming(
     if args.plan:
         choices = plan_streaming_acquisitions(config)
         log_streaming_choices(choices, auto=is_auto())
+        log_streaming_models(config)
         return config, choices if is_auto() and choices else None, run_log_path
     write_replay_config(config)
     if run_status is not None:
