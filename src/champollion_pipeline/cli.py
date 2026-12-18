@@ -32,9 +32,12 @@ import functools
 import logging
 import os
 import sys
+import tempfile
+from collections.abc import Callable
 from collections.abc import Iterator as Iterator
-from contextlib import AbstractContextManager, nullcontext
+from contextlib import AbstractContextManager, nullcontext, suppress
 from contextlib import contextmanager as contextmanager
+from datetime import datetime
 from pathlib import Path
 from types import ModuleType
 from typing import ClassVar
@@ -62,6 +65,7 @@ from champollion_pipeline.config import (
     check_graph_selection_filters,
     graph_selection_filters,
 )
+from champollion_pipeline.derivatives_layout import DERIVATIVES_DIRNAME, compute_run_log_path
 from champollion_pipeline.derivatives_layout import compute_champollion_configs_root as compute_champollion_configs_root
 from champollion_pipeline.derivatives_layout import compute_combined_embeddings_dir as compute_combined_embeddings_dir
 from champollion_pipeline.derivatives_layout import compute_region_embeddings_dir as compute_region_embeddings_dir
@@ -164,6 +168,16 @@ Examples:
   # Generate template config
   python main.py --generate-config my_config.yaml
         """
+
+
+class RunLogRootMissing(ValueError):
+    """A bare --log in a run with an empty dataset.datasets_root: its run log has no folder (exit status 2)."""
+
+
+_RUN_LOG_ROOT_MISSING_TEXT = (
+    "a bare --log writes the run log under the datasets root, and this run has none: give --log <PATH>, "
+    "or a datasets root (OUTPUT, --datasets-root or dataset.datasets_root)"
+)
 
 
 # ====================== Pipeline Orchestrator ======================
@@ -490,7 +504,7 @@ def _run_streaming_mode(
     config: PipelineConfig,
     args: argparse.Namespace,
     *,
-    run_log_path: str | None,
+    settle_run_files: Callable[[PipelineConfig], str | None],
     run_status: RunStatusFile | None = None,
 ) -> int:
     """Run the scan-centric streaming mode after its two guards; run_status, when given, is opened at run level.
@@ -507,7 +521,7 @@ def _run_streaming_mode(
         )
         return 1
     with _streaming_plan_guards(args.plan):
-        config, picks = _prepare_streaming(config, args, run_status)
+        config, picks, run_log_path = _prepare_streaming(config, args, run_status, settle_run_files)
 
         def _run_streaming() -> int:
             try:
@@ -535,22 +549,26 @@ def _streaming_plan_guards(plan: bool) -> Iterator[None]:
 
 
 def _prepare_streaming(
-    config: PipelineConfig, args: argparse.Namespace, run_status: RunStatusFile | None
-) -> tuple[PipelineConfig, dict[str, list[str]] | None]:
-    """The resolved streaming config and the --plan --auto acquisition picks (else None).
+    config: PipelineConfig,
+    args: argparse.Namespace,
+    run_status: RunStatusFile | None,
+    settle_run_files: Callable[[PipelineConfig], str | None],
+) -> tuple[PipelineConfig, dict[str, list[str]] | None, str | None]:
+    """The resolved streaming config, the --plan --auto acquisition picks (else None) and main.py's run log path.
 
     With --plan the undecided subject folders are logged and nothing is written; without it the replay file is
     written and run_status, when given, is opened.
     """
     config = _resolve_streaming_input(config, args)
+    run_log_path = settle_run_files(config)
     if args.plan:
         choices = plan_streaming_acquisitions(config)
         log_streaming_choices(choices, auto=is_auto())
-        return config, choices if is_auto() and choices else None
+        return config, choices if is_auto() and choices else None, run_log_path
     write_replay_config(config)
     if run_status is not None:
         run_status.open(config.outputs_path, ())
-    return config, None
+    return config, None, run_log_path
 
 
 def _apply_input_kind(config: PipelineConfig) -> InputKind | None:
@@ -704,7 +722,9 @@ class ChampollionPipeline(ScriptBuilder):
     """main.py as a ScriptBuilder script: the shared run log, profiling and process setup."""
 
     def __init__(self) -> None:
-        self._run_log_path: str | None = None
+        self._spool_path: str | None = None
+        self._run_started_at: datetime | None = None
+        self._run_root = ""
         self._run_status: RunStatusFile | None = None
         super().__init__(SCRIPT_NAME, SCRIPT_DESCRIPTION)
         self._add_pipeline_options()
@@ -737,12 +757,55 @@ class ChampollionPipeline(ScriptBuilder):
         add_env_argument(self.parser)
 
     def _resolve_log_path(self) -> str | None:  # noqa: V105 - ScriptBuilder hook
-        """main.py's own run log: only with a bare --log and no --plan, stored for the streaming log_dir.
+        """main.py's own run log: only with a bare --log and no --plan, a spool in the temporary directory first.
 
-        args.log is left as is.
+        _settle_run_files moves it to default_log_path() once the datasets root is known. args.log is left as is.
         """
-        self._run_log_path = self.default_log_path() if self.args.log == "" and not self.args.plan else None
-        return self._run_log_path
+        if self.args.log != "" or self.args.plan:
+            return None
+        self._run_started_at = datetime.now().astimezone()
+        fd, self._spool_path = tempfile.mkstemp(prefix=f"{SCRIPT_NAME}_spool_", suffix=".log")
+        os.close(fd)
+        return self._spool_path
+
+    def default_log_path(self) -> str:
+        """<datasets_root>/derivatives/.log/champollion_pipeline_<YYYYmmdd-HHMMSS>.log, stamped with the start time."""
+        return compute_run_log_path(
+            os.path.join(self._run_root, DERIVATIVES_DIRNAME), SCRIPT_NAME, self._run_started_at
+        )
+
+    def _settle_run_files(self, config: PipelineConfig) -> str | None:
+        """Refuse a run with no run-log or logs folder, then move the spool to the run log; its path, else None.
+
+        Called once per run, --plan included, before any scan-choice prompt, run file or stage. A failed move logs one
+        WARNING and the run goes on without a kept run log.
+        """
+        if self.args.log == "" and not config.dataset.datasets_root:
+            raise RunLogRootMissing(_RUN_LOG_ROOT_MISSING_TEXT)
+        replay_config.logs_folder(config)
+        if self.args.plan or self._spool_path is None:
+            return None
+        self._run_root = os.path.abspath(config.dataset.datasets_root)
+        path = self.default_log_path()
+        try:
+            self.run_log_capture.move_to(path)
+        except OSError as error:
+            logger.warning("Run log not moved to %s: %s; it is not kept", path, error)
+        return path
+
+    def _discard_spool(self) -> None:
+        """Remove the run-log spool when it is still there (a moved spool is already gone)."""
+        if self._spool_path is None:
+            return
+        with suppress(FileNotFoundError):
+            os.unlink(self._spool_path)
+
+    def main(self) -> int:
+        """ScriptBuilder.main, then the run-log spool removed whatever the outcome."""
+        try:
+            return super().main()
+        finally:
+            self._discard_spool()
 
     def parse_args(self, args: list[str] | None = None) -> argparse.Namespace:
         """Refuse --dry-run (exit 2), print the --describe-options description and exit 0 when asked; else parse."""
@@ -810,6 +873,8 @@ class ChampollionPipeline(ScriptBuilder):
             RegionMasksError,
             MaskVersionStop,
             GraphSelectionFilterError,
+            RunLogRootMissing,
+            replay_config.LogsFolderMissing,
         ) as error:
             logger.error(str(error))
             return _USAGE_ERROR_STATUS
@@ -833,10 +898,13 @@ class ChampollionPipeline(ScriptBuilder):
         if not args.plan:
             _start_config_profiling(config, args)
         if config.mode == "streaming":
-            return _run_streaming_mode(config, args, run_log_path=self._run_log_path, run_status=self._run_status)
+            return _run_streaming_mode(
+                config, args, settle_run_files=self._settle_run_files, run_status=self._run_status
+            )
         if args.plan:
-            return _print_plan(config, args, is_map_dropped)
+            return _print_plan(config, args, is_map_dropped, self._settle_run_files)
         config, _kind, accepted = _resolve_batch_config(config, args, is_map_dropped)
+        self._settle_run_files(config)
         choose_scans(config)
         choose_graphs(config)
         write_replay_config(config)
@@ -879,13 +947,19 @@ def _auto_mode(args: argparse.Namespace) -> AbstractContextManager[None]:
     return auto_choices() if args.auto else nullcontext()
 
 
-def _print_plan(config: PipelineConfig, args: argparse.Namespace, is_map_dropped: bool) -> int:
+def _print_plan(
+    config: PipelineConfig,
+    args: argparse.Namespace,
+    is_map_dropped: bool,
+    settle_run_files: Callable[[PipelineConfig], str | None],
+) -> int:
     """--plan: resolve the batch run configuration with no prompt, print its plan as JSON on standard output, 0.
 
     Every record and write of the resolution goes to standard error; no stage, replay file or run log is written.
     """
     with prompts_off(), planning_stdout() as stdout:
         config, kind, _accepted = _resolve_batch_config(config, args, is_map_dropped)
+        settle_run_files(config)
         plan = build_plan(config, kind, _compute_enabled_stages(config), PipelineOrchestrator.STAGE_REGISTRY)
     write_plan(plan, stdout)
     return 0

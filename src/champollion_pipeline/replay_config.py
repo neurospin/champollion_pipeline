@@ -11,15 +11,16 @@ Inputs:
     Working directory of main.py: the anchor of relative path fields.
 
 Outputs:
-    <log_dir>/replay_<YYYYmmdd-HHMMSS>.yaml, else ./.log/replay_<YYYYmmdd-HHMMSS>.yaml in the working directory: the
-    replay file, read back by main.py --config through ConfigLoader.load_from_yaml. When it cannot be written, one
-    warning names its path and the error and the run goes on.
+    <logs folder>/replay_<YYYYmmdd-HHMMSS>.yaml, the logs folder being log_dir, else <datasets_root>/derivatives/.log,
+    else <outputs_path>/.log, else the --log DIR folder (logs_folder): the replay file, read back by main.py --config
+    through ConfigLoader.load_from_yaml. When it cannot be written, one warning names its path and the error and the
+    run goes on. With no logs folder at all, LogsFolderMissing is raised before anything is written.
 
 ```mermaid
 flowchart LR
     main[main.py] -.calls.-> this[replay_config.py]
     cfg[(effective PipelineConfig)] --> this
-    this --> replay[(log_dir or ./.log/replay_YYYYmmdd-HHMMSS.yaml)]
+    this --> replay[(logs folder/replay_YYYYmmdd-HHMMSS.yaml)]
     replay --> rerun[main.py --config replay file]
 ```
 """
@@ -31,7 +32,7 @@ from datetime import datetime
 from pathlib import Path
 
 from champollion_pipeline.config import ConfigLoader, PipelineConfig
-from champollion_pipeline.derivatives_layout import RUN_LOG_DIRNAME
+from champollion_pipeline.derivatives_layout import RUN_LOG_DIRNAME, compute_run_logs_dir
 
 logger = logging.getLogger(__name__)
 
@@ -66,15 +67,37 @@ _DATASET_PATH_FIELDS = (
 # (REQ-ARGDISC-BDRABCZUK-F2A330948392).
 _EXEMPT_KEYS = ("root_path", "dependencies", "dataset.config_path", "dataset.acquisition_default")
 _STAMP_FORMAT = "%Y%m%d-%H%M%S"
+_LOGS_FOLDER_MISSING_TEXT = (
+    "no logs folder for this run: give --log <PATH>, --log-dir (log_dir) or a datasets root "
+    "(OUTPUT, --datasets-root or dataset.datasets_root)"
+)
+
+
+class LogsFolderMissing(ValueError):
+    """A run with no logs folder: log_dir, dataset.datasets_root, outputs_path and log are all empty."""
 
 
 def logs_folder(config: PipelineConfig) -> Path:
-    """The logs folder of the run: config.log_dir, else ./.log of the working dir, made absolute; creates nothing.
+    """The logs folder of the run, made absolute against the working directory; creates, writes and logs nothing.
 
-    The single default of pipeline.log, the replay file, the scan choices file and the streaming logs: ./.log is also
-    the folder of main.py's own run log (./.log/champollion_pipeline_<stamp>.log).
+    The first that applies: log_dir; <datasets_root>/derivatives/.log (the folder of main.py's bare --log run log);
+    <outputs_path>/.log; log (--log DIR, the folder of the per-stage logs). The single default of pipeline.log, the
+    replay file, the scan choices file and the streaming logs; never the working directory.
+
+    Raises:
+        LogsFolderMissing: log_dir, dataset.datasets_root, outputs_path and log are all empty.
     """
-    return Path(os.path.abspath(config.log_dir or RUN_LOG_DIRNAME))
+    if config.log_dir:
+        folder = config.log_dir
+    elif config.dataset.datasets_root:
+        folder = compute_run_logs_dir(config.dataset.datasets_root)
+    elif config.outputs_path:
+        folder = os.path.join(config.outputs_path, RUN_LOG_DIRNAME)
+    elif config.log:
+        folder = config.log
+    else:
+        raise LogsFolderMissing(_LOGS_FOLDER_MISSING_TEXT)
+    return Path(os.path.abspath(folder))
 
 
 def write_replay_config(config: PipelineConfig) -> str:  # noqa: V103 - used by main.py
@@ -82,7 +105,7 @@ def write_replay_config(config: PipelineConfig) -> str:  # noqa: V103 - used by 
 
     The name is replay_<local time of writing, seconds>.yaml: a second run of the same second and folder overwrites it.
     OSError (folder or file not writable) is not raised: one warning names the path and the error, the path tried is
-    returned and the run goes on.
+    returned and the run goes on. LogsFolderMissing (no logs folder at all) is raised before anything is written.
     """
     assert config is not None, "replay_config.write_replay_config pre: config is not None"
     effective = copy.deepcopy(config)

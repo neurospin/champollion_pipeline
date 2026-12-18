@@ -61,10 +61,10 @@ both in the Option column; a list option takes one or more values.
 | `--verbose`, `--no-verbose` | - | `false` | `verbose` | On: verbose output; without `--log-level` the log level becomes `DEBUG` |
 | `--parallel`, `--no-parallel` | - | `false` | `parallel` | On: stage 1 schedules Morphologist through soma-workflow |
 | `--log-level` | `{DEBUG,INFO,WARNING,ERROR,CRITICAL}` | `INFO` (`DEBUG` with `--verbose`) | `log_level` | Level of the pipeline logger |
-| `--log-dir` | `LOG_DIR` | empty: `./.log` | `log_dir` | Folder of `pipeline.log` and of the replay file |
+| `--log-dir` | `LOG_DIR` | empty: `<datasets_root>/derivatives/.log`, else `<outputs_path>/.log` | `log_dir` | Folder of `pipeline.log` and of the replay file |
 | `--log-to-file`, `--no-log-to-file` | - | `true` | `log_to_file` | On: write `pipeline.log` in the log folder |
 | `--log-to-console`, `--no-log-to-console` | - | `true` | `log_to_console` | On: show the pipeline log on the console |
-| `--log` | `[DIR]` | none: no run log files | `log` | Write a run log per stage, `DIR/<stage>_<YYYYmmdd-HHMMSS>.log`; bare: each stage's default log path plus this run's log `./.log/champollion_pipeline_<YYYYmmdd-HHMMSS>.log` |
+| `--log` | `[DIR]` | none: no run log files | `log` | Write a run log per stage, `DIR/<stage>_<YYYYmmdd-HHMMSS>.log`; bare: each stage's default log path plus this run's log `<datasets_root>/derivatives/.log/champollion_pipeline_<YYYYmmdd-HHMMSS>.log` |
 | `--dataset-name` | `DATASET_NAME` | `example_dataset`; config-less input run: the Dataset root's folder name | `dataset.name` | Dataset name, given to stage 3 |
 | `--dataset-localization` | `DATASET_LOCALIZATION` | `local` | `dataset.dataset_localization` | Training setting kept in the Config file; no stage of `champollion-pipeline` reads it |
 | `--datasets-root` | `DATASETS_ROOT` | empty; without `--config`: `<data_path>/<dataset name>`; config-less input run: inferred from `INPUT` | `dataset.datasets_root` | Dataset root that holds `derivatives/`; every inferred output path sits below it |
@@ -907,7 +907,7 @@ With `--plan --auto`, the `acquisition_choices` of the plan are the picks `--aut
 A Config file is an option, not a requirement (see [Running champollion-pipeline without a Config file](#running-champollion-pipeline-without-a-config-file)).
 
 Every `champollion-pipeline` run writes its effective PipelineConfig to `replay_<YYYYmmdd-HHMMSS>.yaml` in the run's logs folder
-(`log_dir` when set, else `./.log`, the `.log` folder of the current directory). The run is a sequential run or a streaming run; `--plan` writes no replay file.
+(`log_dir` when set, else `<datasets_root>/derivatives/.log`, else `<outputs_path>/.log`). The run is a sequential run or a streaming run; `--plan` writes no replay file.
 The file merges the command line, the inference and the `--config` YAML, with path fields made absolute.
 
 To run the same configuration again, pass the replay file as the only argument:
@@ -960,9 +960,9 @@ Options:
 Logs. The log directory is chosen in this order:
 
 - with `--log DIR`, DIR is the streaming log directory;
-- a bare `--log` gives `./.log/champollion_pipeline_<YYYYmmdd-HHMMSS>/`, next to the run log of the same
+- a bare `--log` gives `<datasets_root>/derivatives/.log/champollion_pipeline_<YYYYmmdd-HHMMSS>/`, next to the run log of the same
   name;
-- without `--log`, the YAML `log` value, else `log_dir`, else `./.log`.
+- without `--log`, the YAML `log` value, else `log_dir`, else `<datasets_root>/derivatives/.log`, else `<outputs_path>/.log`.
 
 Inside it, each scan's producer worker writes `<log directory>/<subject>/t1mri/<acquisition>/worker.log`, and the
 inference consumer writes `<log directory>/consumer.log`. Each FAILED scan is logged with the path of its log.

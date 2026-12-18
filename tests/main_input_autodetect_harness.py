@@ -248,10 +248,28 @@ def _stop_config(main_module, tmp_path: Path, input_path: Path | str):
     return _config(main_module, tmp_path, input_path, datasets_root=str(tmp_path / "out"))
 
 
+def _outputs_path_args(config, args: tuple[str, ...]) -> tuple[str, ...]:
+    """``--outputs-path <config.outputs_path>``; nothing for no config, an empty one or ``args`` naming it or --config.
+
+    A config-less input run drops the outputs_path of create_default_config's config (cli.py
+    _prepare_configless_input_run). With no inferable dataset root, an empty log and an empty log_dir, such a run
+    would have no logs folder and stop with exit 2 before any stage (REQ-LOGDEFAULT-BDRABCZUK-2ADF32AB7BC3, user
+    decision 2026-12-17). Giving the config's outputs path (below tmp_path) on the command line keeps the run going,
+    its run files in <outputs_path>/.log below tmp_path; a run with a dataset root keeps
+    <datasets_root>/derivatives/.log.
+    """
+    if config is None or not config.outputs_path or "--outputs-path" in args or "--config" in args:
+        return ()
+    return ("--outputs-path", config.outputs_path)
+
+
 def _exit_status(main_module, monkeypatch, config, *args: str) -> int | str | None:
-    """Run main() on ``config`` with ``args``; return its exit status, from a return or a SystemExit."""
+    """Run main() on ``config`` with ``args``; return its exit status, from a return or a SystemExit.
+
+    ``--outputs-path <config.outputs_path>`` is appended as _outputs_path_args says.
+    """
     monkeypatch.setattr(main_module, "create_default_config", lambda: config)
-    monkeypatch.setattr("sys.argv", ["main.py", *args])
+    monkeypatch.setattr("sys.argv", ["main.py", *args, *_outputs_path_args(config, args)])
     try:
         return main_module.main()
     except SystemExit as stop:

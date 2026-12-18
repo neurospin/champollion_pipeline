@@ -170,16 +170,25 @@ class TestUsageStreamingSection:
         _assert_block(section, r"--log[ =]`?DIR\b", where=self.where)
 
     def test_log_dir_bare_log(self, usage_section):
-        """REQ: a bare --log gives ./.log/champollion_pipeline_<YYYYmmdd-HHMMSS>/ as the log directory."""
+        """REQ-STREAMING-BDRABCZUK-3AA16F5A5403 (head REQ-STREAMING-BDRABCZUK-4BD45F775791, user decision D4):
+        a bare --log gives <datasets_root>/derivatives/.log/champollion_pipeline_<YYYYmmdd-HHMMSS>/ as the log
+        directory."""
         section = usage_section()
         name = _module_constant(CLI_PY, "SCRIPT_NAME")
-        expected = rf"\./\.log/{re.escape(name)}_<YYYYmmdd-HHMMSS>/?(?!\.log)"
+        expected = rf"<datasets_root>/derivatives/\.log/{re.escape(name)}_<YYYYmmdd-HHMMSS>/?(?!\.log)"
         _assert_block(section, r"\bbare\b", expected, where=self.where)
 
     def test_log_dir_default(self, usage_section):
-        """REQ: without --log, the YAML log value, else log_dir, else ./.log (user decision 2026-12-08)."""
+        """REQ-STREAMING-BDRABCZUK-71A2BBD79A25 (superseded, user decisions 2026-12-17 17:30 and Q2): without --log,
+        the YAML log value, else log_dir, else <datasets_root>/derivatives/.log, else <outputs_path>/.log."""
         section = usage_section()
-        _assert_block(section, r"\blog_dir\b", r"\./\.log(?![\w.])", where=self.where)
+        _assert_block(
+            section,
+            r"\blog_dir\b",
+            r"else `?<datasets_root>/derivatives/\.log`?, else `?<outputs_path>/\.log`?",
+            where=self.where,
+        )
+        assert not re.search(r"\./\.log(?![\w.])", section), f"{self.where} still gives ./.log as a log directory"
         assert "<outputs_path>/logs" not in section, f"{self.where} still gives <outputs_path>/logs as the log default"
 
     def test_worker_log_path(self, usage_section):

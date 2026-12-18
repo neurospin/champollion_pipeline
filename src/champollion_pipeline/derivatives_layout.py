@@ -222,6 +222,15 @@ def compute_run_log_path(derivatives_dir: str, stage: str, started_at: datetime)
     return join(derivatives_dir, RUN_LOG_DIRNAME, f"{stage}_{started_at.strftime(RUN_LOG_TIMESTAMP_FORMAT)}.log")
 
 
+def compute_run_logs_dir(datasets_root: str) -> str:
+    """Return join(datasets_root, DERIVATIVES_DIRNAME, RUN_LOG_DIRNAME): <datasets_root>/derivatives/.log.
+
+    The folder of main.py's own run log (bare --log) and the default logs folder of main.py's run files
+    (replay_config.logs_folder, rule 2). datasets_root is used as given (no abspath, no check). O(len(datasets_root)).
+    """
+    return join(datasets_root, DERIVATIVES_DIRNAME, RUN_LOG_DIRNAME)
+
+
 def compute_model_output_dir(
     output_base: str, region: str, model_id: str, region_model_count: int, per_model_folders: bool
 ) -> str:
