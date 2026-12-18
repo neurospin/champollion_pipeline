@@ -37,7 +37,7 @@ Requirements (one test or more each):
 - REQ-E2ECI-BDRABCZUK-2990533B4239 cortical_tiles stub git repository
 - REQ-E2ECI-BDRABCZUK-64105AF4EB36 no .git besides the cortical_tiles stub
 - REQ-E2ECI-BDRABCZUK-F492C1BA6242 no CSV or notebook in the code directory
-- REQ-E2ECI-BDRABCZUK-F739E440AD84 no cortical_tiles fixture data
+- REQ-E2ECI-BDRABCZUK-DD5682707AFD no cortical_tiles fixture data (share/cortical_tiles)
 - REQ-E2ECI-BDRABCZUK-CAF7D528AF36 banned data path refused
 - REQ-E2ECI-BDRABCZUK-A3647BB89083 unknown commit refused (supersedes DCB90F0A86A0)
 - REQ-E2ECI-BDRABCZUK-6B6D8FF0CBF0 absent or empty E2E_CODE_DIR refused
@@ -69,7 +69,7 @@ BASH = shutil.which("bash")
 GIT = shutil.which("git")
 
 SUBMODULES = ("external/champollion_V1", "external/cortical_tiles")
-CT_FIXTURE_DIRS = ("data/source", "data/reference", "data/target")
+CT_FIXTURE_DIRS = ("share/cortical_tiles/source", "share/cortical_tiles/reference", "share/cortical_tiles/target")
 UTILS_URL = "git+https://github.com/neurospin/champollion_utils.git"
 
 pytestmark = pytest.mark.skipif(BASH is None or GIT is None, reason="bash or git not available")  # noqa: V107
@@ -138,13 +138,13 @@ CT_A = {
     "cortical_tiles/info.py": "__version__ = '1.0.0'\n",
     "cortical_tiles/brainvisa/utils/logs.py": "import git\n",
     "cortical_tiles/brainvisa/masks.ipynb": '{"cells": []}\n',
-    "data/README.rst": "Masks and fixtures\n",
-    "data/sulci_regions_gridsearch.json": "{}\n",
-    "data/mask/canonical_25/2mm/L/S.C._left.nii.gz": b"\x1f\x8bMASK-L\x00\x01",
-    "data/mask/canonical_25/2mm/R/S.C._right.nii.gz": b"\x1f\x8bMASK-R\x00\x02",
-    "data/source/supervised/sujet01/Lskeleton_sujet01.nii.gz": b"\x1f\x8bSKEL\x00",
-    "data/reference/benchmark/skeleton_100206_suppr.nii.gz": b"\x1f\x8bREF\x00",
-    "data/target/Lcrops/100206_normalized.nii.gz": b"\x1f\x8bTGT\x00",
+    "share/cortical_tiles/README.rst": "Masks and fixtures\n",
+    "share/cortical_tiles/sulci_regions_gridsearch.json": "{}\n",
+    "share/cortical_tiles/mask/canonical_25/2mm/L/S.C._left.nii.gz": b"\x1f\x8bMASK-L\x00\x01",
+    "share/cortical_tiles/mask/canonical_25/2mm/R/S.C._right.nii.gz": b"\x1f\x8bMASK-R\x00\x02",
+    "share/cortical_tiles/source/supervised/sujet01/Lskeleton_sujet01.nii.gz": b"\x1f\x8bSKEL\x00",
+    "share/cortical_tiles/reference/benchmark/skeleton_100206_suppr.nii.gz": b"\x1f\x8bREF\x00",
+    "share/cortical_tiles/target/Lcrops/100206_normalized.nii.gz": b"\x1f\x8bTGT\x00",
     "tests/data/benchmark/abnormality.csv": "id,score\n1,0.5\n",
 }
 UTILS_TAGGED = {
@@ -433,7 +433,7 @@ def test_cortical_tiles_packed_at_gitlink(packed):
         for rel, c in w.tree(w.upstream_ct, w.ct_a).items()
         if _packable(rel) and not rel.startswith(tuple(d + "/" for d in CT_FIXTURE_DIRS))
     }
-    assert "data/mask/canonical_25/2mm/L/S.C._left.nii.gz" in expected
+    assert "share/cortical_tiles/mask/canonical_25/2mm/L/S.C._left.nii.gz" in expected
     _assert_holds_tree(packed.code, SUBMODULES[1], expected)
     assert not (packed.code / SUBMODULES[1] / "cortical_tiles" / "later.py").exists(), "a file of the checked-out CT"
 
@@ -537,7 +537,7 @@ def test_no_csv_or_notebook(packed):
     assert found == [], f"CSV or notebook files packed: {found}"
 
 
-# --- REQ-E2ECI-BDRABCZUK-F739E440AD84: no cortical_tiles fixture data --------------
+# --- REQ-E2ECI-BDRABCZUK-DD5682707AFD: no cortical_tiles fixture data --------------
 
 
 def test_no_cortical_tiles_fixture_data(packed):

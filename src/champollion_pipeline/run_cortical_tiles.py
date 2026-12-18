@@ -65,6 +65,7 @@ from champollion_pipeline.run_cortical_tiles_whole_brain import (
 )
 from champollion_pipeline.utils.cortical_tiles_config import (
     INPUT_TYPES_DEFAULT,
+    RESOURCES_DIR,
     CorticalTilesConfig,
     CorticalTilesConfigFactory,
     CropPass,
@@ -117,6 +118,7 @@ LABELLING_SESSION_DEFAULT = LABELLING_SESSION_CANDIDATES[0]
 TRANSFORM_QC_FILENAME = "transform_qc.tsv"
 INPUT_QC_FILENAME = "input_qc.tsv"
 OUTPUT_QC_FILENAME = "output_qc.tsv"
+BRAIN_REGIONS_JSON: str = join(RESOURCES_DIR, "sulci_regions_champollion_V1.json")  # packaged, cwd-independent
 SkipLists = dict[str, list[SkipEntry]]  # side -> skip-list entries
 
 
@@ -557,6 +559,7 @@ class RunCorticalTiles(ScriptBuilder):
         if self.args.skel_seed is not None:
             cmd.extend(["--skel_seed", str(self.args.skel_seed)])
 
+        cmd.extend(["--brain_regions_json", BRAIN_REGIONS_JSON])
         cmd.extend(["-y", *self._list_input_types()])
         return cmd
 

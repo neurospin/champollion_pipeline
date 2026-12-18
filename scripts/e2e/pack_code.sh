@@ -126,7 +126,7 @@ import sys
 
 root, commit, sha_v1, sha_ct, utils, sha_utils, patterns, dest = sys.argv[1:9]
 SUBMODULES = ("external/champollion_V1", "external/cortical_tiles")
-CT_FIXTURE_DIRS = ("data/source/", "data/reference/", "data/target/")
+CT_FIXTURE_DIRS = ("share/cortical_tiles/source/", "share/cortical_tiles/reference/", "share/cortical_tiles/target/")
 EXCLUDED_SUFFIXES = (".csv", ".ipynb")
 trees = [
     (root, commit, "", ()),

@@ -15,7 +15,7 @@ Usage
       --path_to_graph_a t1mri/t1/default_analysis/folds/3.3/base2018_manual \\
       --path_to_graph_b t1mri/t1/default_analysis/folds/3.3/base2018b_manual \\
       --label_a base2018 --label_b base2018b \\
-      --masks_a external/cortical_tiles/data/mask/canonical_25/2mm \\
+      --masks_a external/cortical_tiles/share/cortical_tiles/mask/canonical_25/2mm \\
       --masks_b /path/to/sulci_masks_2018/2.0 \\
       --output /tmp/db_comparison.csv
 
