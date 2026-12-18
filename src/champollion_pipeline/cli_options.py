@@ -35,7 +35,8 @@ _DECIMAL_INTEGER = re.compile(r"[+-]?[0-9]+")
 # Help texts of the options main.py wrote by hand before the registry, kept word for word.
 _LOG_HELP = (
     "Write a run log per stage: DIR/<stage>_<YYYYmmdd-HHMMSS>.log; bare --log: each stage's default log path "
-    "(its derivatives .log folder) plus this run's own log at ./.log/champollion_pipeline_<YYYYmmdd-HHMMSS>.log. "
+    "(its derivatives .log folder) plus this run's own log at "
+    "<datasets_root>/derivatives/.log/champollion_pipeline_<YYYYmmdd-HHMMSS>.log. "
     "Overrides the config file's log."
 )
 _BIDS_HELP = (

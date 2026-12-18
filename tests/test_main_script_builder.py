@@ -35,8 +35,9 @@ ORCHESTRATOR_MARKER = "orchestrator-run-output-marker"
 STAGE_MARKER = "combine-stage-run-output-marker"
 STAMP_FORMAT = "%Y%m%d-%H%M%S"
 HELP_COLUMNS = "100"
-# User decision 2026-12-08: with an empty log_dir the replay file of a run goes to ./.log of the working directory.
-CWD_REPLAY_FILE = re.compile(r"\.log/replay_\d{8}-\d{6}\.yaml")
+# User decision D4 2026-12-17 (TASK-LOGDEFAULT): with an empty log_dir the replay file of a run goes to
+# <datasets_root>/derivatives/.log, never to the working directory.
+REPLAY_FILE = re.compile(r"replay_\d{8}-\d{6}\.yaml")
 
 # Golden command lines and what parse_arguments() of main.py at commit cbe51d7 gave for each:
 # the option values (vars of the namespace) or, for a refused command line, the exit status.
@@ -242,17 +243,24 @@ class _Harness:
     def files_under(self, root: Path) -> list[Path]:
         return sorted(p for p in root.rglob("*") if p.is_file()) if root.exists() else []
 
-    def assert_cwd_holds_only_replay_file(self) -> None:
-        """The working directory holds one file, .log/replay_<YYYYmmdd-HHMMSS>.yaml, and nothing else.
+    @property
+    def datasets_root(self) -> Path:
+        """The dataset root below tmp_path the tests give a run, on the command line or in the --config file."""
+        return self.tmp_path / "dataset"
 
-        REQ-EMBSKIP-BDRABCZUK-E3031373CBD6 puts the replay file of a run with an empty log_dir in ./.log; any other
-        file, in ./.log or elsewhere under the working directory, is one main.py should not have written.
+    def assert_run_files_hold_only_replay_file(self) -> None:
+        """The working directory holds no file; <datasets_root>/derivatives/.log holds one replay_<stamp>.yaml only.
+
+        REQ-EMBSKIP-BDRABCZUK-574215A92CFB puts the replay file of a run with an empty log_dir and a non-empty
+        datasets_root in <datasets_root>/derivatives/.log; REQ-LOGDEFAULT-BDRABCZUK-48661501C15F: no .log folder below
+        the working directory. Any other file there is one main.py should not have written.
         """
-        written = [p.relative_to(self.cwd).as_posix() for p in self.files_under(self.cwd)]
-        outside = [name for name in written if not name.startswith(".log/")]
-        assert outside == [], f"main.py wrote files in the working directory outside .log: {outside!r}"
-        assert len(written) == 1 and CWD_REPLAY_FILE.fullmatch(written[0]), (
-            f"the working directory .log holds {written!r}, expected only .log/replay_<YYYYmmdd-HHMMSS>.yaml"
+        in_cwd = [p.relative_to(self.cwd).as_posix() for p in self.files_under(self.cwd)]
+        assert in_cwd == [], f"main.py wrote files in the working directory: {in_cwd!r}"
+        logs = self.datasets_root / "derivatives" / ".log"
+        written = [p.relative_to(logs).as_posix() for p in self.files_under(logs)]
+        assert len(written) == 1 and REPLAY_FILE.fullmatch(written[0]), (
+            f"{logs} holds {written!r}, expected only replay_<YYYYmmdd-HHMMSS>.yaml"
         )
 
 
@@ -338,8 +346,10 @@ def _comparable_help(text: str) -> str:
 
 
 def _write_config(module, path: Path, log) -> Path:
+    """create_default_config's config with ``log``, its dataset root below tmp_path (``path``'s grandparent)."""
     config = module.create_default_config()
     config.log = log
+    config.dataset.datasets_root = str(path.parent.parent / "dataset")  # noqa: V101
     path.parent.mkdir(parents=True, exist_ok=True)
     module.ConfigLoader.save_to_yaml(config, str(path))
     return path
@@ -354,16 +364,23 @@ def test_main_defines_one_script_builder_subclass():
     assert len(classes) == 1, f"main.py defines {classes!r}, expected exactly one ScriptBuilder subclass"
 
 
-# REQ-REFACTOR-BDRABCZUK-46E516AB195C
-def test_default_log_path_names_champollion_pipeline():
-    script = _script_class(_load_main_module())()
+# REQ-REFACTOR-BDRABCZUK-46E516AB195C (head REQ-REFACTOR-BDRABCZUK-29DC508C9967, user decision D4 2026-12-17):
+# a bare --log writes main.py's run log to <datasets_root>/derivatives/.log/champollion_pipeline_<stamp>.log.
+def test_default_log_path_names_champollion_pipeline(harness):
+    stub = harness.stub_orchestrator()
+    datasets_root = harness.tmp_path / "dataset"
     before = datetime.now().astimezone().replace(microsecond=0)
-    path = script.default_log_path()
+    assert harness.run("--datasets-root", str(datasets_root), "--log") == 0
     after = datetime.now().astimezone()
-    match = re.fullmatch(r"\./\.log/champollion_pipeline_(\d{8}-\d{6})\.log", path)
-    assert match, f"default_log_path() returned {path!r}"
+    assert len(stub.configs) == 1, f"the orchestrator got {len(stub.configs)} configs, expected one"
+    log_folder = Path(stub.configs[0].dataset.datasets_root) / "derivatives" / ".log"
+    names = [p.name for p in harness.files_under(log_folder) if p.name.startswith(f"{SCRIPT_NAME}_")]
+    assert len(names) == 1, f"{log_folder} holds {names!r}, expected one {SCRIPT_NAME}_<YYYYmmdd-HHMMSS>.log"
+    match = re.fullmatch(rf"{SCRIPT_NAME}_(\d{{8}}-\d{{6}})\.log", names[0])
+    assert match, f"main.py run log named {names[0]!r}, expected {SCRIPT_NAME}_<YYYYmmdd-HHMMSS>.log"
     stamp = datetime.strptime(match.group(1), STAMP_FORMAT).replace(tzinfo=before.tzinfo)
-    assert before <= stamp <= after, f"stamp {stamp} outside the call window [{before}, {after}]"
+    assert before <= stamp <= after, f"stamp {stamp} outside the run window [{before}, {after}]"
+    assert (log_folder / names[0]).read_text().startswith(RUN_LOG_HEADER)
 
 
 # --- main.py's own run log ----------------------------------------------------------------------------
@@ -395,10 +412,10 @@ def test_log_dir_creates_no_main_run_log(harness):
     main_log = harness.tmp_path / "main_logs" / "main.log"
     harness.patch_main_default_log_path(main_log, required=False)
     log_dir = harness.tmp_path / "run_logs"
-    assert harness.run(f"--log={log_dir}") == 0
+    assert harness.run("--datasets-root", str(harness.datasets_root), f"--log={log_dir}") == 0
     assert harness.files_under(log_dir) == [], "main.py --log=DIR wrote a run log of its own into DIR"
     assert not main_log.exists(), "main.py --log=DIR wrote a run log at default_log_path()"
-    harness.assert_cwd_holds_only_replay_file()
+    harness.assert_run_files_hold_only_replay_file()
 
 
 # REQ-REFACTOR-BDRABCZUK-517850E82143
@@ -410,7 +427,7 @@ def test_no_log_option_creates_no_main_run_log(harness, config_log):
     config_file = _write_config(harness.module, harness.tmp_path / "cfg" / "pipeline.yaml", config_log)
     assert harness.run("--config", str(config_file)) == 0
     assert not main_log.exists(), "main.py without --log wrote a run log at default_log_path()"
-    harness.assert_cwd_holds_only_replay_file()
+    harness.assert_run_files_hold_only_replay_file()
     assert harness.files_under(harness.tmp_path / "main_logs") == []
 
 

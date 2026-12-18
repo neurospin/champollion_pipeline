@@ -73,5 +73,5 @@ scripts/*.csv
 # Regenerable asciinema cast (scripts/record_install_demo.sh); README shows the GIF
 docs/_static/install-demo.cast
 
-# Run logs of main.py (./.log in the working directory)
+# Run logs (.log folders); main.py writes none in the working directory by default
 .log/

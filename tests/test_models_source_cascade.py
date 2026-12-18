@@ -202,7 +202,8 @@ class TestStreaming:
         monkeypatch.setattr(streaming_runner, "run_parallel_pipeline", fake_run_parallel_pipeline)
         args = argparse.Namespace(dry_run=True, plan=True, config=None, datasets_root=None)
 
-        cli._run_streaming_mode(config, args, run_log_path=None)
+        # No bare --log run log: settle_run_files keeps none (it replaced run_log_path=None, TASK-LOGDEFAULT).
+        cli._run_streaming_mode(config, args, settle_run_files=lambda _config: None)
 
         assert calls == [_models_source(config)], f"streaming models_path {calls!r} differs from stage 4's"
         assert calls == [str(entry)], f"streaming models_path {calls!r}; expected the models cache entry {entry}"
