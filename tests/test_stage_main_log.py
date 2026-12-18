@@ -78,6 +78,10 @@ CONSOLE_SCRIPTS = sorted(_console_scripts())
 # champollion-pipeline keeps the --log=DIR folder meaning of main.py (REQ-RUNLOG-BDRABCZUK-29718A5CDD2D).
 LOG_DIR_SCRIPTS = ("champollion-pipeline",)
 LOG_PATH_SCRIPTS = [name for name in CONSOLE_SCRIPTS if name not in LOG_DIR_SCRIPTS]
+# champollion-pipeline moves the run log of a bare --log to default_log_path() in run(), once the PipelineConfig is
+# resolved and before any stage (user decision D4 2026-12-17, TASK-LOGDEFAULT-BDRABCZUK-74919FDD8DF4): its stub run()
+# settles the run files of a config whose datasets_root lies below tmp_path, as the real run() does.
+SETTLING_SCRIPTS = ("champollion-pipeline",)
 
 
 def test_every_console_script_has_a_command_line():
@@ -98,13 +102,31 @@ def _entry_point_and_script_class(name: str):
     return module, getattr(module, function_name), classes[0]
 
 
+def _stub_run_settling_run_files(monkeypatch, module, script_class, calls: list, datasets_root: Path) -> None:
+    """run() stub recording the call, then settling the run files of a config with ``datasets_root``; returns 0."""
+
+    def _run(self) -> int:
+        calls.append(self)
+        config = module.create_default_config()
+        config.dataset.datasets_root = str(datasets_root)  # noqa: V101
+        self._settle_run_files(config)
+        return 0
+
+    monkeypatch.setattr(script_class, "run", _run)
+
+
 @pytest.fixture
-def stubbed_entry_point(monkeypatch):
-    """Return a function (name, log_arg) -> (exit code, run calls) running the entry point with run() stubbed."""
+def stubbed_entry_point(monkeypatch, tmp_path):
+    """Return a function (name, log_arg) -> (exit code, run calls) running the entry point with run() stubbed.
+
+    A SETTLING_SCRIPTS run() stub also settles the run files, its datasets_root tmp_path/dataset.
+    """
 
     def _run(name: str, log_arg: str):
         module, entry_point, script_class = _entry_point_and_script_class(name)
         calls = stub_script_entry_point(monkeypatch, module, script_class, [name, *ENTRY_POINT_ARGV[name], log_arg])
+        if name in SETTLING_SCRIPTS:
+            _stub_run_settling_run_files(monkeypatch, module, script_class, calls, tmp_path / "dataset")
         return entry_point(), calls
 
     return _run

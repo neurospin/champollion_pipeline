@@ -1,8 +1,10 @@
 """main.py replay config: every run writes replay_<timestamp>.yaml (TASK-INPUTKIND-BDRABCZUK-29C188034B6A).
 
 User answers 2026-11-05: the config file is written only to replay a run without its arguments; the replay file is
-timestamped and sits beside the run log, in the logs folder (PipelineConfig.log_dir, else ./.log, the .log folder of the
-working directory: user decision 2026-12-08, TASK-EMBSKIP-BDRABCZUK-900432676EA3; was <outputs_path>/logs). It holds
+timestamped and sits beside the run log, in the logs folder (PipelineConfig.log_dir, else
+<datasets_root>/derivatives/.log, else <outputs_path>/.log: user decisions 2026-12-17,
+TASK-LOGDEFAULT-BDRABCZUK-74919FDD8DF4; was ./.log of the working directory, TASK-EMBSKIP-BDRABCZUK-900432676EA3).
+It holds
 the effective configuration (command line, inference and the --config YAML merged) with absolute paths; root_path,
 dependencies, dataset.config_path and dataset.hf_token stay out of it. A replay of a run whose input kind prompt was
 answered never prompts again.
@@ -12,7 +14,8 @@ Requirements (wording in the ledger):
         configuration (system).
     test_replay_file_in_log_dir_before_orchestrator: Replay file in PipelineConfig.log_dir before the orchestrator
         starts.
-    test_replay_file_in_working_directory_log_without_log_dir: Replay file in ./.log when log_dir is empty.
+    test_replay_file_in_datasets_root_derivatives_log_without_log_dir: Replay file in <datasets_root>/derivatives/.log
+        when log_dir is empty.
     test_replay_holds_the_effective_configuration: Replay file holds the effective configuration.
     test_replay_leaves_out_exempt_keys: Replay file leaves out the exempt keys.
     test_replay_holds_no_hf_token_string: Replay file holds no Hugging Face token string.
@@ -180,8 +183,13 @@ def run_main(monkeypatch, work_dir):
 
 
 def _logs_folder(config: PipelineConfig) -> Path:
-    """The run's logs folder: PipelineConfig.log_dir, else ./.log, against the working directory."""
-    folder = Path(config.log_dir) if config.log_dir else Path(".log")
+    """The logs folder: log_dir, else <datasets_root>/derivatives/.log, else <outputs_path>/.log, made absolute."""
+    if config.log_dir:
+        folder = Path(config.log_dir)
+    elif config.dataset.datasets_root:
+        folder = Path(config.dataset.datasets_root) / "derivatives" / ".log"
+    else:
+        folder = Path(config.outputs_path) / ".log"
     return Path(os.path.abspath(folder))
 
 
@@ -275,12 +283,14 @@ def test_replay_file_in_log_dir_before_orchestrator(run_main, tmp_path):
 
 
 @pytest.mark.unit
-def test_replay_file_in_working_directory_log_without_log_dir(run_main, work_dir, tmp_path):
-    logs = work_dir / ".log"
-    run = run_main("--outputs-path", str(tmp_path / "out"), logs=logs)
+def test_replay_file_in_datasets_root_derivatives_log_without_log_dir(run_main, work_dir, tmp_path):
+    datasets_root = tmp_path / "data" / "replayed"
+    logs = datasets_root / "derivatives" / ".log"
+    run = run_main("--outputs-path", str(tmp_path / "out"), "--datasets-root", str(datasets_root), logs=logs)
     assert run.configs[0].log_dir == "", f"log_dir {run.configs[0].log_dir!r} is set; this case needs it empty"
     found = run.replays_at_start[0]
     assert len(found) == 1, f"PipelineOrchestrator started with {[p.name for p in found]} in {logs}"
+    assert not (work_dir / ".log").exists(), "the run wrote a .log folder in the working directory"
 
 
 # ---- What the replay file holds ----
@@ -435,16 +445,21 @@ def run_streaming(monkeypatch, work_dir):
 
 
 def _streaming_yaml(path: Path, tmp_path: Path, *, log_dir: bool) -> Path:
-    fields = {"mode": "streaming", "outputs_path": str(tmp_path / "out"), "dataset_embeddings_only": True}
+    fields = {
+        "mode": "streaming",
+        "outputs_path": str(tmp_path / "out"),
+        "dataset_embeddings_only": True,
+        "dataset_datasets_root": str(tmp_path / "data" / "streamed"),
+    }
     if log_dir:
         fields["log_dir"] = str(tmp_path / "logs")
     return _write_config(path, **fields)
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("case", ["log_dir", "working_directory_log"])
+@pytest.mark.parametrize("case", ["log_dir", "datasets_root_derivatives_log"])
 def test_streaming_replay_before_runner(run_streaming, work_dir, tmp_path, case):
-    logs = tmp_path / "logs" if case == "log_dir" else work_dir / ".log"
+    logs = tmp_path / "logs" if case == "log_dir" else tmp_path / "data" / "streamed" / "derivatives" / ".log"
     yaml_file = _streaming_yaml(tmp_path / "in.yaml", tmp_path, log_dir=case == "log_dir")
     run = run_streaming("--config", str(yaml_file), "--njobs", "4", logs=logs)
     found = run.replays_at_start[0]
@@ -502,9 +517,16 @@ def test_unwritable_replay_file_warns_and_run_goes_on(run_main, tmp_path, caplog
 
 @pytest.mark.unit
 def test_replay_files_of_tests_stay_outside_the_repo(monkeypatch):
+    """A logs folder that resolves inside the repository (here <outputs_path>/.log with a relative outputs_path and
+    the repository as working directory) is redirected out of it by the conftest fixture.
+
+    An all-empty PipelineConfig() has no logs folder at all since the EDGE decision of 2026-12-17 18:01 (main.py
+    exits 2), so the config names a relative outputs_path that lands inside the repository.
+    """
     repo = Path(__file__).resolve().parent.parent
     monkeypatch.chdir(repo)
-    written = Path(write_replay_config(PipelineConfig()))
+    written = Path(write_replay_config(PipelineConfig(outputs_path="outputs")))
     assert written.is_file(), f"no replay file at {written}"
     assert not written.is_relative_to(repo), f"the replay file {written} sits in the repository {repo}"
     assert not (repo / "outputs" / "logs").exists(), "a test left outputs/logs in the repository"
+    assert not (repo / "outputs" / ".log").exists(), "a test left outputs/.log in the repository"

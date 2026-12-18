@@ -67,10 +67,10 @@ repository's root; OUTPUT is the dataset root (the second positional argument, o
 | `--trailer-input-check`, `--no-trailer-input-check` | - | off | Stage 1: judge each gzip-compressed input by its gzip size trailer instead of decompressing it; blind spot: a file damaged before an intact size trailer gets qc 1 |
 | `--verbose`, `--no-verbose` | - | off | Verbose output; sets the log level to DEBUG unless `--log-level` is given |
 | `--log-level` | `{DEBUG,INFO,WARNING,ERROR,CRITICAL}` | `INFO` | Log level of the pipeline logger |
-| `--log-dir` | `LOG_DIR` | `./.log` | Folder of the pipeline log file `pipeline.log` |
+| `--log-dir` | `LOG_DIR` | `<datasets_root>/derivatives/.log`, else `<outputs_path>/.log` | Folder of the pipeline log file `pipeline.log` |
 | `--log-to-file`, `--no-log-to-file` | - | on | Write `pipeline.log` in the log folder |
 | `--log-to-console`, `--no-log-to-console` | - | on | Show the pipeline log on the console |
-| `--log` | `[DIR]` | no run log | Write a run log per stage in DIR; bare `--log`: each stage's default log folder, plus this run's log in `./.log/` |
+| `--log` | `[DIR]` | no run log | Write a run log per stage in DIR; bare `--log`: each stage's default log folder, plus this run's log in `<datasets_root>/derivatives/.log/` |
 | `--profile` | `DIR` | off | Profile this run and its Python children into DIR (same as `CHAMPOLLION_PROFILE=DIR`) |
 | `--profile-mode` | `{cpu,light}` | `cpu` | Profiling mode; needs `--profile` |
 | `--env` | `[PATH]` | not read | Read `HF_TOKEN` and the `CHAMPOLLION_*` root paths from the .env file PATH; bare `--env`: `./.env` |
@@ -273,7 +273,7 @@ A bare `--log` writes it to the script's default folder, in a file named `<stage
 | `champollion-prune` | `<dataset>/derivatives/.log` |
 | `champollion-purge` | `<dataset>/derivatives/.log` |
 | `champollion-labelling-qc` | `.log` next to the output TSV |
-| `champollion-pipeline` | `./.log` |
+| `champollion-pipeline` | `<datasets_root>/derivatives/.log` |
 | `generate_masks.py` | `<--output_dir>/.log` |
 
 A bare `--log` placed just before a positional argument takes that argument as its PATH: pass `--log=PATH`,
