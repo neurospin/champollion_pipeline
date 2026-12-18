@@ -1,7 +1,3 @@
-[build-system]
-requires = ["setuptools>=65.0"]
-build-backend = "setuptools.build_meta"
-
 [project]
 name = "champollion-pipeline"
 version = "1.0.0"
@@ -9,27 +5,21 @@ description = "End-to-end pipeline: raw T1 MRI → sulcal embeddings via cortica
 requires-python = ">=3.10"
 license = { text = "CeCILL" }
 authors = [{ name = "Neurospin", email = "barth.drabczuk@gmail.com" }]
-dependencies = [
-    "champollion-utils @ git+https://github.com/neurospin/champollion_utils.git@v0.4.3",
-    "huggingface-hub>=0.20.0",
-    "scipy>=1.10",
-    "numpy>=1.24",
-    "joblib>=1.3",
-    "umap-learn>=0.5",
-    "python-dotenv>=1.0,<2",
-]
-
-[project.optional-dependencies]
-embeddings = [
-    "torch",
-    "pandas>=1.5",
-]
-xlsx = [
-    "openpyxl>=3.1.5,<4",
-]
+dependencies = []  # if we build pip packages, we shoud consider filling this
 
 [project.urls]
+Homepage = "https://github.com/neurospin/champollion_pipeline"
 Repository = "https://github.com/neurospin/champollion_pipeline"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/champollion_pipeline"]
+
+[tool.hatch.build.targets.sdist]
+include = ["CHANGELOG.md", "CONTRIBUTING.md", "docs", "LICENSE", "main.py", "pixi.toml", "pyproject.toml", "README.md", "ruff.toml", "scripts", "src", "tests"]
 
 [project.scripts]
 champollion-morphologist = "champollion_pipeline.generate_morphologist_graphs:main"
@@ -43,6 +33,9 @@ champollion-prune = "champollion_pipeline.prune_failed_subjects:main"
 champollion-purge = "champollion_pipeline.purge_subject:main"
 champollion-labelling-qc = "champollion_pipeline.generate_labelling_qc:main"
 champollion-pipeline = "champollion_pipeline.cli:main"
+
+# the following is a remaining of the former setuptools-based build.
+# We now use hatchling so it should be useless.
 
 [tool.setuptools.packages.find]
 where = ["src"]

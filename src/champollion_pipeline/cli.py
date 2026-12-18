@@ -385,12 +385,14 @@ def _default_stage_indexer(config: PipelineConfig) -> StageIndexer:
 
 def create_default_config() -> PipelineConfig:
     """Create default configuration."""
+    import champollion
+
     root_path = Path(PipelineConfig().root_path)
     config = PipelineConfig(
         root_path=str(root_path),
         data_path=str(root_path / "data"),
         outputs_path=str(root_path / "outputs"),
-        champollion_v1_path=str(root_path / "external" / "champollion_V1"),
+        champollion_v1_path=os.path.dirname(os.path.dirname(champollion.__file__)),
     )
     config.dataset.datasets_root = _compute_default_datasets_root(config)
     return config

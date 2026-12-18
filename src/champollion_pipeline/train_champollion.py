@@ -37,12 +37,13 @@ from champollion_pipeline.utils.qc_report import (
     write_qc_tsv,
     write_run_qc_tsv,
 )
+import champollion
 
 logger = logging.getLogger(__name__)
 
 _SCRIPT_DIR = dirname(abspath(__file__))
-_CONTRASTIVE_DIR = abspath(join(_SCRIPT_DIR, "..", "..", "external", "champollion_V1", "champollion"))
-_PIPELINE_DATA_DIR = abspath(join(_SCRIPT_DIR, "..", "..", "data"))
+_CONTRASTIVE_DIR = dirname(champollion.__file__)
+_PIPELINE_DATA_DIR = "/tmp/data"  # default data path should be removed
 _SWF_UNSUPPORTED_MESSAGE = (
     "--swf is not supported yet by train_champollion: soma-workflow submission "
     "for training is not implemented. Re-run without --swf to train locally, "

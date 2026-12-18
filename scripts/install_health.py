@@ -44,45 +44,9 @@ PACKAGES = {
         "fix_cmd": [sys.executable, "-m", "pip", "install", "-e", ".", "--no-deps", "--no-build-isolation"],
         "fix_cwd": PROJECT_ROOT,
     },
-    "champollion": {
-        "src": PROJECT_ROOT / "external" / "champollion_V1",
-        "fix_cmd": [
-            sys.executable,
-            "-m",
-            "pip",
-            "install",
-            "-e",
-            "external/champollion_V1",
-            "--no-deps",
-            "--no-build-isolation",
-        ],
-        "fix_cwd": PROJECT_ROOT,
-    },
-    "cortical_tiles": {
-        "src": PROJECT_ROOT / "external" / "cortical_tiles",
-        "fix_cmd": [
-            sys.executable,
-            "-m",
-            "pip",
-            "install",
-            "-e",
-            "external/cortical_tiles",
-            "--no-deps",
-            "--no-build-isolation",
-        ],
-        "fix_cwd": PROJECT_ROOT,
-        "env_extra": {"SKLEARN_ALLOW_DEPRECATED_SKLEARN_PACKAGE_INSTALL": "True"},
-    },
-    "champollion_utils": {
-        "src": UTILS_DIR,
-        "fix_cmd": [sys.executable, "-m", "pip", "install", "-e", str(UTILS_DIR), "--no-deps", "--no-build-isolation"],
-        "fix_cwd": PROJECT_ROOT,
-    },
 }
 
 SUBMODULES = {
-    "external/champollion_V1": PROJECT_ROOT / "external" / "champollion_V1",
-    "external/cortical_tiles": PROJECT_ROOT / "external" / "cortical_tiles",
 }
 
 # ── Data classes ──────────────────────────────────────────────────────────────
