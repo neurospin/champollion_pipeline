@@ -31,6 +31,14 @@ OPTION = "--brain_regions_json"
 # The package directory, read from the module under test (champollion_pipeline/run_cortical_tiles.py).
 PACKAGED_TABLE = Path(run_cortical_tiles.__file__).resolve().parent / "resources" / "sulci_regions_champollion_V1.json"
 SCRIPT_PATH = "/opt/cortical_tiles/brainvisa/generate_sulcal_regions.py"
+# Since REQ-CONDA-BDRABCZUK-DB64FEF313D2, stage 2 runs the crop as ``python -m <module>``.
+CROP_MODULE = "cortical_tiles.brainvisa.generate_sulcal_regions"
+
+
+def _is_crop_launcher(token):
+    """``token`` names the crop step: the module (``-m`` form) or a generate_sulcal_regions.py script path."""
+    token = str(token)
+    return token == CROP_MODULE or token.endswith("generate_sulcal_regions.py")
 
 
 def _assert_carries_packaged_table(cmd):
@@ -71,8 +79,8 @@ def test_run_from_another_cwd_passes_packaged_brain_regions_json(tmp_path, monke
     crop_calls = [
         call.args[0]
         for call in run_mocked(script).call_args_list
-        if any(str(token).endswith("generate_sulcal_regions.py") for token in call.args[0])
+        if any(_is_crop_launcher(token) for token in call.args[0])
     ]
-    assert crop_calls, "generate_sulcal_regions.py was never launched"
+    assert crop_calls, "generate_sulcal_regions was never launched"
     for cmd in crop_calls:
         _assert_carries_packaged_table(cmd)

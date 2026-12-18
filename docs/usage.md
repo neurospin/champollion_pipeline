@@ -52,7 +52,7 @@ both in the Option column; a list option takes one or more values.
 | `--data-path` | `DATA_PATH` | empty; without `--config`: `<checkout>/data` | `data_path` | Data folder; without `--config` and without a Dataset root, the Dataset root is `<data_path>/<dataset name>` |
 | `--models-path` | `MODELS_PATH` | empty: the stage 4 model source order (Model sources) | `models_path` | Local models folder, archive or Hugging Face repo id that stage 4 and streaming mode embed with, unless `dataset.hf_enabled` is true |
 | `--outputs-path` | `OUTPUTS_PATH` | empty; without `--config`: `<checkout>/outputs`; config-less input run: `<Dataset root>/derivatives/champollion_V1` | `outputs_path` | Pipeline output folder; streaming mode writes there |
-| `--champollion-v1-path` | `CHAMPOLLION_V1_PATH` | empty; without `--config`: `<checkout>/external/champollion_V1` | `champollion_v1_path` | Path of the champollion_V1 checkout; Config file field, read by no stage and not by champollion-train; kept so existing YAML files load |
+| `--champollion-v1-path` | `CHAMPOLLION_V1_PATH` | empty; without `--config`: the installed champollion_V1 (directory holding the `champollion` package) | `champollion_v1_path` | Path of the champollion_V1 checkout; Config file field, read by no stage and not by champollion-train; kept so existing YAML files load |
 | `--stages` | `STAGE [STAGE ...]`, each one of `generate_morphologist_graphs`, `run_cortical_tiles`, `generate_champollion_config`, `generate_embeddings`, `put_together_embeddings`, `generate_snapshots` | `generate_embeddings` only; config-less input run: all six | `stages` | Run only the named stages, in dependency order; the stages it does not name are turned off |
 | `--mode` | `{sequential,streaming}` | `sequential` | `mode` | `sequential` runs stage by stage; `streaming` runs inference scan by scan (see [Streaming mode](#streaming-mode)) |
 | `--n-workers` | `N` | `0`: one worker per CPU | `n_workers` | Streaming mode only: number of producer worker processes |
@@ -322,7 +322,7 @@ pixi run champollion-config \
     --masks canonical_25
 ```
 
-By default, YAMLs are written to `/data/myproject/derivatives/champollion_V1/configs/` — the dataset's own derivatives tree. Pass `--output <dir>` to choose a different configs root; region YAMLs then land at `{output}/dataset/{dataset}/`. Use `--config-dir <dir>` in `champollion-train` when the configs root is not the default.
+By default, YAMLs are written to `/data/myproject/derivatives/champollion_V1/configs/` — the dataset's own derivatives tree. Pass `--output <dir>` to choose a different configs root; region YAMLs then land at `{output}/dataset/{dataset}/`. Pass that configs root to `champollion-train` with `--config-dir <dir>`: without `--config-dir`, training reads the champollion_V1 configs alone.
 
 This writes region YAML files to `configs/dataset/myproject/` and sets `dataset_folder` in `dataset_localization/local.yaml` so the model knows where your data lives. This config directory is consumed by `champollion-train` (see "Console scripts" in the README), not by `champollion-embeddings`.
 
@@ -357,7 +357,7 @@ pixi run champollion-config \
 | Option | Argument | Default | Effect |
 |---|---|---|---|
 | `--dataset` | `NAME` | none: required | **Required.** Name of the dataset, used in the YAML files and their paths. |
-| `--champollion-loc` | `PATH` | `external/champollion_V1` (in the pipeline checkout) | Path to champollion_V1 checkout. Read only by default — never written to unless `--output` / `--external-config` point inside it. |
+| `--champollion-loc` | `PATH` | the installed champollion_V1 (directory holding the `champollion` package) | Path to champollion_V1 checkout. Read only by default — never written to unless `--output` / `--external-config` point inside it. |
 | `--output` | `DIR` | `<D>/<dataset>/derivatives/champollion_V1/configs`, `<D>` being the parent of the `<dataset>` directory in `crop_path` | Configs root; region YAMLs land at `{output}/dataset/{dataset}/`. |
 | `--external-crops` | - | off | Use the exact crop path instead of assuming the standard derivatives layout; `--dataset` still names the config files. |
 | `--external-config` | `PATH` | `{configs root}/dataset_localization/` | Where to write `local.yaml`: a directory (file lands at `{dir}/dataset_localization/{localization}.yaml`) or a file path. |

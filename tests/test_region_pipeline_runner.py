@@ -15,7 +15,7 @@ sys.path.insert(
     0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../external/cortical_tiles/cortical_tiles/brainvisa"))
 )
 
-from generate_sulcal_regions import RegionPipelineRunner
+from cortical_tiles.brainvisa.generate_sulcal_regions import RegionPipelineRunner
 
 RESOLVED_CONFIG = {
     "save_behavior": "best",
@@ -76,6 +76,11 @@ class TestRegionPipelineRunnerInit:
         assert runner.config["threshold"] == 1
 
 
+# The module RegionPipelineRunner was imported from: the brainvisa directory's top-level
+# generate_sulcal_regions, or the installed cortical_tiles.brainvisa.generate_sulcal_regions.
+_RUN_WITH_PARAMS = f"{RegionPipelineRunner.__module__}.run_with_params"
+
+
 class TestRegionPipelineRunnerRun:
     def test_run_with_params_called_once_per_side_input_type(self):
         """run() must call run_with_params exactly sides × input_types times."""
@@ -83,7 +88,7 @@ class TestRegionPipelineRunnerRun:
         sides = ["L", "R"]
         input_types = ["skeleton", "foldlabel"]
 
-        with patch("generate_sulcal_regions.run_with_params") as mock_run:
+        with patch(_RUN_WITH_PARAMS) as mock_run:
             runner.run(sides, input_types, njobs=4)
 
         assert mock_run.call_count == len(sides) * len(input_types)
@@ -92,7 +97,7 @@ class TestRegionPipelineRunnerRun:
         """Each run_with_params call receives the right side and input_type."""
         runner = RegionPipelineRunner(RESOLVED_CONFIG, "S.C.-sylv.")
 
-        with patch("generate_sulcal_regions.run_with_params") as mock_run:
+        with patch(_RUN_WITH_PARAMS) as mock_run:
             runner.run(["L"], ["skeleton"], njobs=2)
 
         cfg_passed = mock_run.call_args[0][0]
@@ -103,7 +108,7 @@ class TestRegionPipelineRunnerRun:
         """njobs is forwarded to run_with_params."""
         runner = RegionPipelineRunner(RESOLVED_CONFIG, "S.C.-sylv.")
 
-        with patch("generate_sulcal_regions.run_with_params") as mock_run:
+        with patch(_RUN_WITH_PARAMS) as mock_run:
             runner.run(["L"], ["skeleton"], njobs=8)
 
         cfg_passed = mock_run.call_args[0][0]
@@ -114,7 +119,7 @@ class TestRegionPipelineRunnerRun:
         runner = RegionPipelineRunner(RESOLVED_CONFIG, "S.C.-sylv.")
         original_side = runner.config.get("side")
 
-        with patch("generate_sulcal_regions.run_with_params"):
+        with patch(_RUN_WITH_PARAMS):
             runner.run(["L", "R"], ["skeleton"], njobs=2)
 
         assert runner.config.get("side") == original_side
@@ -124,7 +129,7 @@ class TestRegionPipelineRunnerRun:
         runner = RegionPipelineRunner(RESOLVED_CONFIG, "F.C.L.p.-subsc.-F.C.L.a.-INSULA.")
 
         configs_seen = []
-        with patch("generate_sulcal_regions.run_with_params", side_effect=lambda cfg: configs_seen.append(dict(cfg))):
+        with patch(_RUN_WITH_PARAMS, side_effect=lambda cfg: configs_seen.append(dict(cfg))):
             runner.run(["L", "R"], ["skeleton"], njobs=2)
 
         left_cfg = next(c for c in configs_seen if c["side"] == "L")
@@ -137,7 +142,7 @@ class TestRegionPipelineRunnerRun:
         runner = RegionPipelineRunner(RESOLVED_CONFIG, "S.C.-sylv.")
         configs_seen = []
 
-        with patch("generate_sulcal_regions.run_with_params", side_effect=lambda cfg: configs_seen.append(cfg)):
+        with patch(_RUN_WITH_PARAMS, side_effect=lambda cfg: configs_seen.append(cfg)):
             runner.run(["L", "R"], ["skeleton", "foldlabel"], njobs=2)
 
         # All 4 configs must be distinct objects

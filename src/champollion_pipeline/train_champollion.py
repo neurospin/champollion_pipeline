@@ -11,7 +11,8 @@ import os
 import re
 from collections.abc import Callable
 from datetime import datetime
-from os.path import abspath, basename, dirname, exists, isdir, join
+from importlib.util import find_spec
+from os.path import abspath, basename, dirname, exists, expanduser, isabs, isdir, join
 from pathlib import Path
 
 import numpy as np
@@ -20,11 +21,7 @@ from champollion_utils.script_builder import ScriptBuilder
 from tensorboard.backend.event_processing.event_file_loader import EventFileLoader
 from tensorboard.util.tensor_util import make_ndarray
 
-from champollion_pipeline.derivatives_layout import (
-    compute_champollion_configs_root,
-    compute_run_log_derivatives_dir,
-    compute_run_log_path,
-)
+from champollion_pipeline.derivatives_layout import RUN_LOG_TIMESTAMP_FORMAT, compute_run_log_path
 from champollion_pipeline.models.checkpoint import DEFAULT_CHECKPOINT_EPOCH, has_region_weights
 from champollion_pipeline.process_setup import init_pipeline_process
 from champollion_pipeline.utils.qc_report import (
@@ -41,8 +38,42 @@ from champollion_pipeline.utils.qc_report import (
 logger = logging.getLogger(__name__)
 
 _SCRIPT_DIR = dirname(abspath(__file__))
-_CONTRASTIVE_DIR = abspath(join(_SCRIPT_DIR, "..", "..", "external", "champollion_V1", "champollion"))
-_PIPELINE_DATA_DIR = abspath(join(_SCRIPT_DIR, "..", "..", "data"))
+
+
+def _find_champollion_dir() -> str | None:
+    """Package directory of the importable champollion module, found without importing it; None when absent. O(1)."""
+    try:
+        spec = find_spec("champollion")
+    except ValueError:  # sys.modules["champollion"] is None or has no __spec__
+        return None
+    if spec is None or not spec.submodule_search_locations:
+        return None
+    return str(next(iter(spec.submodule_search_locations)))
+
+
+def _user_log_dir() -> str:
+    """<XDG_STATE_HOME>/champollion_pipeline/logs when XDG_STATE_HOME is absolute, else
+    <home>/.local/state/champollion_pipeline/logs. Never under the pipeline installation. O(1)."""
+    state_home = os.environ.get("XDG_STATE_HOME", "")
+    if not isabs(state_home):
+        state_home = join(expanduser("~"), ".local", "state")
+    return join(state_home, "champollion_pipeline", "logs")
+
+
+_CONTRASTIVE_DIR = _find_champollion_dir()  # str | None: the champollion package directory (tests monkeypatch it)
+
+
+def _require_champollion_dir() -> str:
+    """_CONTRASTIVE_DIR, else raise ModuleNotFoundError(name="champollion") whose message names champollion_V1."""
+    if _CONTRASTIVE_DIR is None:
+        raise ModuleNotFoundError(
+            "champollion_V1 is not installed: no importable champollion module (install the champollion_v1 "
+            "package, or run pixi run install-champollion from a source checkout).",
+            name="champollion",
+        )
+    return _CONTRASTIVE_DIR
+
+
 _SWF_UNSUPPORTED_MESSAGE = (
     "--swf is not supported yet by train_champollion: soma-workflow submission "
     "for training is not implemented. Re-run without --swf to train locally, "
@@ -155,9 +186,8 @@ class TrainChampollion(ScriptBuilder):
                 "--config-dir",
                 "Root of a Hydra configs directory that takes precedence over the built-in "
                 "champollion_V1 configs, which remain the fallback. Must contain "
-                "dataset/{dataset}/{region}.yaml. Default: "
-                "data/{dataset}/derivatives/champollion_V1/configs (where "
-                "generate_champollion_config.py writes for crops under data/).",
+                "dataset/{dataset}/{region}.yaml. Default: none, the champollion_V1 configs alone "
+                "(pass the configs root generate_champollion_config.py wrote).",
                 default=None,
             )
             .add_optional_argument(
@@ -195,12 +225,11 @@ class TrainChampollion(ScriptBuilder):
             )
         )
 
-    def _resolve_config_dir(self) -> str:
-        """Return abspath(--config-dir) if given, else
-        compute_champollion_configs_root(_PIPELINE_DATA_DIR, dataset). O(1)."""
+    def _resolve_config_dir(self) -> str | None:
+        """Return abspath(--config-dir) when given, else None. O(1)."""
         if self.args.config_dir:
             return abspath(self.args.config_dir)
-        return compute_champollion_configs_root(_PIPELINE_DATA_DIR, self.args.dataset)
+        return None
 
     def _resolve_output_dir(self):
         """Return absolute output path, defaulting to the pipeline derivatives tree."""
@@ -222,27 +251,42 @@ class TrainChampollion(ScriptBuilder):
 
     def _validate_inputs(self):
         """Refuse "${" in the output and config dirs, then check that the Hydra dataset config exists."""
+        builtin_configs = join(_require_champollion_dir(), "configs")
         _refuse_hydra_interpolation(self._resolve_output_dir(), "--output_dir")
-        _refuse_hydra_interpolation(self._resolve_config_dir(), "--config-dir")
-        builtin_path = join(_CONTRASTIVE_DIR, "configs", "dataset", self.args.dataset, f"{self.args.region}.yaml")
-        local_path = join(self._resolve_config_dir(), "dataset", self.args.dataset, f"{self.args.region}.yaml")
-        if not exists(local_path) and not exists(builtin_path):
-            raise FileNotFoundError(
-                f"Dataset config not found in either location:\n"
-                f"  local   : {local_path}\n"
-                f"  built-in: {builtin_path}\n"
-                f"Run generate_champollion_config.py --dataset {self.args.dataset} first.\n"
-                f"pass --config-dir for configs elsewhere"
-            )
+        config_dir = self._resolve_config_dir()
+        relative_path = join("dataset", self.args.dataset, f"{self.args.region}.yaml")
+        builtin_path = join(builtin_configs, relative_path)
+        if config_dir is None:
+            if not exists(builtin_path):
+                raise FileNotFoundError(
+                    f"Dataset config not found: {builtin_path}\n"
+                    f"Run generate_champollion_config.py --dataset {self.args.dataset}, "
+                    f"then pass its configs root with --config-dir."
+                )
+        else:
+            _refuse_hydra_interpolation(config_dir, "--config-dir")
+            local_path = join(config_dir, relative_path)
+            if not exists(local_path) and not exists(builtin_path):
+                raise FileNotFoundError(
+                    f"Dataset config not found in either location:\n"
+                    f"  local   : {local_path}\n"
+                    f"  built-in: {builtin_path}\n"
+                    f"Run generate_champollion_config.py --dataset {self.args.dataset} first.\n"
+                    f"pass --config-dir for configs elsewhere"
+                )
 
         valid_modes = ("encoder", "classifier", "regresser")
         if self.args.mode not in valid_modes:
             raise ValueError(f"Invalid --mode '{self.args.mode}'. Choose from: {', '.join(valid_modes)}.")
 
     def _find_config_file(self, relative_path: str) -> str:
-        """Return relative_path under the resolved config dir when present there, else under the checkout's configs."""
-        local_path = join(self._resolve_config_dir(), relative_path)
-        return local_path if exists(local_path) else join(_CONTRASTIVE_DIR, "configs", relative_path)
+        """Return relative_path under --config-dir when given and present there, else under champollion_V1's configs."""
+        builtin_path = join(_require_champollion_dir(), "configs", relative_path)
+        config_dir = self._resolve_config_dir()
+        if config_dir is None:
+            return builtin_path
+        local_path = join(config_dir, relative_path)
+        return local_path if exists(local_path) else builtin_path
 
     def _is_augmented(self) -> bool:
         """Return apply_augmentations of the augmentations group of config.yaml's defaults list.
@@ -296,12 +340,12 @@ class TrainChampollion(ScriptBuilder):
         return exists(output_dir) and not self.args.overwrite and not _has_refused_report(output_dir)
 
     def default_log_path(self) -> str:
-        """Run-log path of a bare --log: .log/training_<stamp>.log in the dataset's champollion_V1/<masks> folder."""
-        return compute_run_log_path(
-            compute_run_log_derivatives_dir("training", join(_PIPELINE_DATA_DIR, self.args.dataset)),
-            "training",
-            datetime.now().astimezone(),
-        )
+        """Run-log path of a bare --log: <output_dir>/.log/training_<stamp>.log with --output_dir, else
+        training_<stamp>.log in the per-user log folder (_user_log_dir)."""
+        started_at = datetime.now().astimezone()
+        if self.args.output_dir:
+            return compute_run_log_path(self.args.output_dir, "training", started_at)
+        return join(_user_log_dir(), f"training_{started_at.strftime(RUN_LOG_TIMESTAMP_FORMAT)}.log")
 
     def run(self):
         """Execute the training pipeline."""
@@ -324,6 +368,22 @@ class TrainChampollion(ScriptBuilder):
             else:
                 os.environ["CUDA_VISIBLE_DEVICES"] = original_cuda
 
+    def _config_dir_overrides(self, config_dir: str) -> list[str]:
+        """Return the hydra.searchpath override of --config-dir, then ++dataset_folder when its localization YAML
+        names one. O(1)."""
+        overrides = ["hydra.searchpath=[" + _encode_hydra_value("file://" + config_dir) + "]"]
+        # Explicit dataset_folder override: redundant when --config-path makes
+        # config_dir Hydra's primary source (its localization YAML already wins),
+        # but still needed when only hydra.searchpath applies, where the checkout's
+        # localization YAML would otherwise take precedence.
+        # local.yaml uses @package _global_, so dataset_folder is at the config
+        # root, not nested under dataset_localization.
+        local_yaml_path = join(config_dir, "dataset_localization", f"{self.args.localization}.yaml")
+        dataset_folder = _find_dataset_folder(local_yaml_path)
+        if dataset_folder is not None:
+            overrides.append("++dataset_folder=" + _encode_hydra_value(dataset_folder))
+        return overrides
+
     def _run_training(self, local_dir):
         """Run train.py from the champollion_V1 champollion package directory."""
         output_dir = self._resolve_output_dir()
@@ -337,7 +397,8 @@ class TrainChampollion(ScriptBuilder):
         os.makedirs(output_dir, exist_ok=True)
         if self._run_input_qc(output_dir) == FAILED_STATUS:
             return FAILED_STATUS
-        os.chdir(_CONTRASTIVE_DIR)
+        champollion_dir = _require_champollion_dir()
+        os.chdir(champollion_dir)
         try:
             platform = "cpu" if self.args.cpu else "cuda"
 
@@ -351,32 +412,22 @@ class TrainChampollion(ScriptBuilder):
                 "hydra.run.dir=" + _encode_hydra_value(output_dir),
             ]
 
-            config_dir = self._resolve_config_dir()
-            overrides.append("hydra.searchpath=[" + _encode_hydra_value("file://" + config_dir) + "]")
-            # Explicit dataset_folder override: redundant when --config-path makes
-            # config_dir Hydra's primary source (its localization YAML already wins),
-            # but still needed when only hydra.searchpath applies, where the checkout's
-            # localization YAML would otherwise take precedence.
-            # local.yaml uses @package _global_, so dataset_folder is at the config
-            # root, not nested under dataset_localization.
-            local_yaml_path = join(config_dir, "dataset_localization", f"{self.args.localization}.yaml")
-            dataset_folder = _find_dataset_folder(local_yaml_path)
-            if dataset_folder is not None:
-                overrides.append("++dataset_folder=" + _encode_hydra_value(dataset_folder))
-
             overrides.append(f"load_sparse={'true' if self.args.load_sparse else 'false'}")
 
             if self.args.njobs is not None:
                 overrides.append(f"num_cpu_workers={self.args.njobs}")
 
+            config_dir = self._resolve_config_dir()
+            if config_dir is not None:
+                overrides.extend(self._config_dir_overrides(config_dir))
             cmd = ["python3", "train.py", *overrides]
-            if isdir(config_dir):
+            if config_dir is not None and isdir(config_dir):
                 if exists(join(config_dir, "config.yaml")):
                     logger.warning(
                         f"{join(config_dir, 'config.yaml')} replaces the champollion_V1 "
                         f"config.yaml (--config-dir is Hydra's primary config path)."
                     )
-                cmd += ["--config-path", config_dir, "--config-dir", join(_CONTRASTIVE_DIR, "configs")]
+                cmd += ["--config-path", config_dir, "--config-dir", join(champollion_dir, "configs")]
             status = self.execute_command(cmd, shell=False)
         finally:
             os.chdir(local_dir)

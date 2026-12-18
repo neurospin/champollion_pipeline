@@ -29,7 +29,7 @@ from tests.stage2_layout import add_graphs
 pytestmark = pytest.mark.unit  # noqa: V107
 
 LOGGER_NAME = "champollion_pipeline.run_cortical_tiles"
-CORTICAL_TILES_SCRIPT = "generate_sulcal_regions.py"
+CORTICAL_TILES_SCRIPT = "generate_sulcal_regions"
 QC_FILENAME = "transform_qc.tsv"
 SIDES = ("L", "R")
 MINF_BYTES = b"attributes = {'format': 'TRM'}\n"  # identical for every ID, as BrainVISA writes it
@@ -64,7 +64,7 @@ def _run(temp_dir: str, transforms: dict[tuple[str, str], str], exit_code: int =
         add_graphs(input_dir, subject)
 
     def execute(command, *_args, **_kwargs):
-        if any(str(part).endswith(CORTICAL_TILES_SCRIPT) for part in command):
+        if any(CORTICAL_TILES_SCRIPT in str(part) for part in command):
             _write_transforms(output_dir, transforms)
             return exit_code
         return 0

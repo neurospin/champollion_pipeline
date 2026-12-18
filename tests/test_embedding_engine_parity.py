@@ -4,8 +4,8 @@
 - REQ-STREAMING-BDRABCZUK-13EBB548262B: best-weights stand-in region: embed_crops equals the evaluate.py CSV.
 - REQ-STREAMING-BDRABCZUK-74EA68F55B3A: embed, given the skeletons and subjects evaluate.py reads, equals its CSV.
 
-The reference is the embeddings stage itself: GenerateEmbeddings._run_per_region runs the real
-external/champollion_V1/champollion/evaluate.py (read-only) as one subprocess per region, with the -m directory
+The reference is the embeddings stage itself: GenerateEmbeddings._run_per_region runs the real installed
+champollion_V1 module champollion.evaluate (read-only, python -m) as one subprocess per region, with the -m directory
 evaluation_model_dir gives, and writes <out>/<region>/full_embeddings.csv. CUDA is hidden from that subprocess so
 both sides run on CPU. Equal means: same ID values in the same order, same column names, and values within
 numpy.allclose(engine, reference, rtol=1e-5, atol=1e-6) (float32 encoders; the CSV round-trip is the only loss).
@@ -15,6 +15,7 @@ weights, so a region or weights mix-up cannot pass. Each best-weights region als
 another epoch, which neither side may use. Both hemispheres are covered on both weights paths.
 """
 
+from importlib.util import find_spec
 from pathlib import Path
 
 import numpy as np
@@ -28,8 +29,7 @@ from champollion_pipeline.generate_embeddings import GenerateEmbeddings
 
 pytestmark = pytest.mark.integration  # noqa: V107
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-EVALUATE = REPO_ROOT / "external" / "champollion_V1" / "champollion" / "evaluate.py"
+EVALUATE_MODULE = "champollion.evaluate"
 RTOL, ATOL = 1e-5, 1e-6
 IN_SHAPE = (1, 8, 8, 8)
 DIMS = 4
@@ -115,7 +115,7 @@ def dataset(tmp_path_factory):
 @pytest.fixture(scope="module")
 def reference(dataset):
     """Region -> the full_embeddings.csv the embeddings stage writes by running evaluate.py, CPU only."""
-    assert EVALUATE.is_file(), f"champollion_V1 evaluate.py not found at {EVALUATE}"
+    assert find_spec(EVALUATE_MODULE) is not None, f"champollion_V1 module {EVALUATE_MODULE} is not importable"
     out = dataset["root"] / "evaluate_out"
     script = GenerateEmbeddings()
     script.parse_args([str(dataset["models"]), str(dataset["root"] / "dataset"), "--masks", "canonical_25"])
@@ -123,7 +123,7 @@ def reference(dataset):
     script.args.overwrite = True
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("CUDA_VISIBLE_DEVICES", "")
-        code = script._run_per_region(str(EVALUATE), str(dataset["crops"]), str(out))
+        code = script._run_per_region(EVALUATE_MODULE, str(dataset["crops"]), str(out))
     assert code == 0, f"evaluate.py failed for at least one region (exit {code})"
     tables = {}
     for region in REGIONS:

@@ -44,7 +44,7 @@ from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER
 from tests.stage2_layout import add_crop_marker, add_crops, add_graphs, crop_array, crop_csv, parsed_script
 
 _MODULE = "champollion_pipeline.run_cortical_tiles"
-_CROP_SCRIPT = "generate_sulcal_regions.py"
+_CROP_SCRIPT = "generate_sulcal_regions"
 _VERSION = "canonical_corrected_26_1"
 _REGIONS = ("S.C.-sylv.", "S.T.s.")
 _KINDS = ("skeleton", "foldlabel")

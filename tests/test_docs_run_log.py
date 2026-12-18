@@ -8,8 +8,8 @@ and champollion_utils >= 0.3.0):
   the run log at the script's ``default_log_path()``, named ``<stage>_<YYYYmmdd-HHMMSS>.log``
   in a ``.log`` folder; ``--log=PATH`` writes that file.
 * Bare ``--log`` folders: morphologist ``<root>/derivatives/morphologist-6.0/.log``; cortical tiles
-  ``<output>/cortical_tiles-2026/.log``; config, embeddings and training
-  ``derivatives/champollion_V1/<masks version>/.log`` (training: ``canonical_25``); combine
+  ``<output>/cortical_tiles-2026/.log``; config and embeddings
+  ``derivatives/champollion_V1/<masks version>/.log``; training ``<--output_dir>/.log``; combine
   ``<--output_path>/.log``; snapshots ``<--output_dir>/.log``; prune and purge
   ``<dataset>/derivatives/.log``; generate_masks ``<--output_dir>/.log``; labelling QC ``.log`` next
   to the output TSV.
@@ -65,7 +65,7 @@ README_LOCATIONS: dict[str, tuple[str, ...]] = {
     "champollion-embeddings": (CHAMPOLLION_LOG_DIR, "/.log"),
     "champollion-combine": ("--output-path", ".log"),
     "champollion-snapshots": ("--output-dir", ".log"),
-    "champollion-train": ("derivatives/champollion_V1/canonical_25/.log",),
+    "champollion-train": ("--output_dir", ".log"),
     "champollion-prune": ("derivatives/.log",),
     "champollion-purge": ("derivatives/.log",),
     "champollion-labelling-qc": ("TSV", ".log"),

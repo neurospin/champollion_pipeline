@@ -22,6 +22,7 @@ import pytest
 
 from champollion_pipeline.generate_embeddings import GenerateEmbeddings
 from tests.log_assertions import FAIL, LOG
+from tests.region_model_dirs import evaluate_model_arg
 
 pytestmark = pytest.mark.unit  # noqa: V107
 
@@ -69,7 +70,7 @@ def embeddings_table(subjects=COHORT, width=WIDTH, seed=0) -> bytes:
 
 def model_of_command(command) -> str:
     """The real path of the model directory whose checkpoint the -m directory of an evaluate.py command holds."""
-    ckpts = sorted(Path(command[command.index("-m") + 1]).glob("logs/lightning_logs/version_0/checkpoints/*.ckpt"))
+    ckpts = sorted(Path(evaluate_model_arg(command)).glob("logs/lightning_logs/version_0/checkpoints/*.ckpt"))
     if not ckpts:
         return ""
     # <model>/logs/lightning_logs/version_<n>/checkpoints/<ckpt>
@@ -101,7 +102,7 @@ class FakeEvaluate:
         saving = Path(command[command.index("-s") + 1])
         ckpts = [
             path.name
-            for path in sorted(Path(command[command.index("-m") + 1]).glob("logs/lightning_logs/*/checkpoints/*.ckpt"))
+            for path in sorted(Path(evaluate_model_arg(command)).glob("logs/lightning_logs/*/checkpoints/*.ckpt"))
         ]
         if model in {os.path.realpath(path) for path in self.failing}:
             self.calls.append(EvaluateCall(model, saving, ckpts, b""))

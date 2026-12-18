@@ -82,7 +82,7 @@ repository's root; OUTPUT is the dataset root (the second positional argument, o
 | `--dataset-name` | `DATASET_NAME` | name of the dataset root folder | Dataset name, used in the generated Champollion configuration |
 | `--outputs-path` | `OUTPUTS_PATH` | `OUTPUT/derivatives/champollion_V1` | Champollion output folder |
 | `--models-path` | `MODELS_PATH` | empty: stage 4 model source order | Local models folder, used when Hugging Face download is off |
-| `--champollion-v1-path` | `CHAMPOLLION_V1_PATH` | `<repo>/external/champollion_V1` | Path of the champollion_V1 checkout; Config file field, read by no stage and not by champollion-train; kept so existing YAML files load |
+| `--champollion-v1-path` | `CHAMPOLLION_V1_PATH` | the installed champollion_V1 (directory holding the `champollion` package) | Path of the champollion_V1 checkout; Config file field, read by no stage and not by champollion-train; kept so existing YAML files load |
 | `--morphologist-graphs` | `MORPHOLOGIST_GRAPHS` | `OUTPUT/derivatives/morphologist-6.0` | Morphologist subjects folder read by stage 2 |
 | `--path-to-graph` | `PATH_TO_GRAPH` | `t1mri/*/default_analysis/folds/3.3/base` | Folder of the sulcal graphs below each subject |
 | `--graph-label` | `LABEL [LABEL ...]` | empty: none | Label of a labelling set (the text after the last underscore of a graph folder name, for example `auto` for `default_session_auto`), repeatable, in priority order: each subject folder holding several labelling sets takes the first given name it holds; a `--scan-choices` `graph_label` wins (see the Scan choices section of docs/usage.md) |
@@ -269,7 +269,7 @@ A bare `--log` writes it to the script's default folder, in a file named `<stage
 | `champollion-embeddings` | `<datasets_root>/derivatives/champollion_V1/<masks>/.log` |
 | `champollion-combine` | `<--output-path>/.log` |
 | `champollion-snapshots` | `<--output-dir>/.log` |
-| `champollion-train` | `data/<dataset>/derivatives/champollion_V1/canonical_25/.log` |
+| `champollion-train` | `<--output_dir>/.log`; without `--output_dir`: `~/.local/state/champollion_pipeline/logs` (`$XDG_STATE_HOME/champollion_pipeline/logs` when set) |
 | `champollion-prune` | `<dataset>/derivatives/.log` |
 | `champollion-purge` | `<dataset>/derivatives/.log` |
 | `champollion-labelling-qc` | `.log` next to the output TSV |

@@ -8,9 +8,11 @@ unpushed commit can be packed, with no network):
 - the repository's files tracked at ``<commit>``;
 - external/champollion_V1 and external/cortical_tiles at the gitlinks recorded
   in ``<commit>`` (not what the submodules check out);
-- champollion_utils at the reference after ``@`` in the ``champollion-utils``
-  pin of ``pyproject.toml`` at ``<commit>``, read from the champollion_utils
-  clone beside the repository root (where the pixi install-utils task clones it);
+- champollion_utils at the highest ``v<MAJOR>.<MINOR>.<PATCH>`` tag whose version the
+  ``champollion-utils`` specifier of the ``[package.run-dependencies]`` table of
+  ``pixi.toml`` at ``<commit>`` admits, read from the champollion_utils clone beside
+  the repository root (where the pixi install-utils task clones it). User decision
+  2026-12-18 (origin/conda_cp): pyproject.toml declares no champollion-utils;
 - a stub git repository at external/cortical_tiles (cortical_tiles logs.py asks
   gitpython for a HEAD), a COMMIT file and a sha256 MANIFEST;
 
@@ -70,7 +72,7 @@ GIT = shutil.which("git")
 
 SUBMODULES = ("external/champollion_V1", "external/cortical_tiles")
 CT_FIXTURE_DIRS = ("share/cortical_tiles/source", "share/cortical_tiles/reference", "share/cortical_tiles/target")
-UTILS_URL = "git+https://github.com/neurospin/champollion_utils.git"
+UTILS_SPEC = ">=0.2.0,<0.4"  # admits v0.2.0 and v0.3.0 of the fake clone, not v0.4.0
 
 pytestmark = pytest.mark.skipif(BASH is None or GIT is None, reason="bash or git not available")  # noqa: V107
 
@@ -112,15 +114,28 @@ def _write(root: Path, files: dict[str, str | bytes]) -> None:
             path.write_text(content)
 
 
-def _pyproject(pin: str) -> str:
-    return f"""[project]
+PYPROJECT = """[project]
 name = "champollion-pipeline"
 version = "0.2.32"
 dependencies = [
-    "{pin}",
     "scipy>=1.10",
 ]
 """
+
+
+def _pixi_toml(utils_spec: str | None) -> str:
+    """A pixi.toml whose [package.run-dependencies] pins champollion-utils to ``utils_spec`` (None: no entry)."""
+    utils = "" if utils_spec is None else f'champollion-utils = "{utils_spec}"\n'
+    return f"""[workspace]
+name = "champollion-pipeline"
+
+[package]
+name = "champollion-pipeline"
+version = "0.2.32"
+
+[package.run-dependencies]
+python = ">=3.10"
+{utils}"""
 
 
 V1_A = {
@@ -146,6 +161,11 @@ CT_A = {
     "share/cortical_tiles/reference/benchmark/skeleton_100206_suppr.nii.gz": b"\x1f\x8bREF\x00",
     "share/cortical_tiles/target/Lcrops/100206_normalized.nii.gz": b"\x1f\x8bTGT\x00",
     "tests/data/benchmark/abnormality.csv": "id,score\n1,0.5\n",
+}
+UTILS_OLD = {
+    "pyproject.toml": '[project]\nname = "champollion-utils"\nversion = "0.2.0"\n',
+    "src/champollion_utils/__init__.py": 'VERSION = "0.2.0"\n',
+    "src/champollion_utils/legacy.py": "LEGACY = True\n",
 }
 UTILS_TAGGED = {
     "pyproject.toml": '[project]\nname = "champollion-utils"\nversion = "0.3.0"\n',
@@ -285,16 +305,22 @@ def _build_world(base: Path) -> World:
     _write(w.upstream_ct, {"cortical_tiles/info.py": "__version__ = '1.1.0'\n", "cortical_tiles/later.py": "X = 1\n"})
     w.ct_b = w.commit_all(w.upstream_ct, "CT B")
 
-    # champollion_utils clone beside the pipeline: tag v0.3.0, then a newer HEAD.
-    _init_repo(w.git, w.utils, UTILS_TAGGED)
+    # champollion_utils clone beside the pipeline: tags v0.2.0, v0.3.0 (the highest UTILS_SPEC admits), v0.4.0.
+    _init_repo(w.git, w.utils, UTILS_OLD)
+    w.commit_all(w.utils, "utils 0.2.0")
+    w.git(w.utils, "tag", "v0.2.0")
+    (w.utils / "src" / "champollion_utils" / "legacy.py").unlink()
+    _write(w.utils, UTILS_TAGGED)
     w.utils_tag = w.commit_all(w.utils, "utils 0.3.0")
     w.git(w.utils, "tag", "v0.3.0")
-    _write(w.utils, {"src/champollion_utils/__init__.py": 'VERSION = "0.4.0.dev0"\n', "src/champollion_utils/x.py": ""})
-    w.commit_all(w.utils, "utils dev")
+    _write(w.utils, {"src/champollion_utils/__init__.py": 'VERSION = "0.4.0"\n', "src/champollion_utils/x.py": ""})
+    w.commit_all(w.utils, "utils 0.4.0")
+    w.git(w.utils, "tag", "v0.4.0")
 
     # Pipeline repository with the script under test and the shared settings file.
     files: dict[str, str | bytes] = dict(PIPELINE_C1)
-    files["pyproject.toml"] = _pyproject(f"champollion-utils @ {UTILS_URL}@v0.3.0")
+    files["pyproject.toml"] = PYPROJECT
+    files["pixi.toml"] = _pixi_toml(UTILS_SPEC)
     files["scripts/e2e/e2e.env"] = _settings(code_dir_line=f"E2E_CODE_DIR={base / 'codedirs'}")
     _init_repo(w.git, w.pipeline, files)
     if SCRIPT.is_file():
@@ -446,7 +472,9 @@ def test_utils_packed_at_pinned_ref(packed):
     w = packed.world
     expected = {rel: c for rel, c in w.tree(w.utils, w.utils_tag).items() if _packable(rel)}
     _assert_holds_tree(packed.code, "champollion_utils", expected)
-    assert not (packed.code / "champollion_utils" / "src" / "champollion_utils" / "x.py").exists()
+    utils_src = packed.code / "champollion_utils" / "src" / "champollion_utils"
+    assert not (utils_src / "x.py").exists(), "a file of v0.4.0, which UTILS_SPEC excludes"
+    assert not (utils_src / "legacy.py").exists(), "a file of v0.2.0, not the highest admitted tag"
 
 
 # --- REQ-E2ECI-BDRABCZUK-5A82654637E4: location printed ----------------------------
@@ -599,20 +627,20 @@ def test_missing_submodule_commit_refused(world, submodule):
 # --- REQ-E2ECI-BDRABCZUK-1B3F8705020E: missing champollion_utils pin refused -------
 
 
-def _commit_pin(world: World, pin: str) -> str:
-    _write(world.pipeline, {"pyproject.toml": _pyproject(pin)})
-    world.git(world.pipeline, "add", "pyproject.toml")
+def _commit_pin(world: World, utils_spec: str | None) -> str:
+    _write(world.pipeline, {"pixi.toml": _pixi_toml(utils_spec)})
+    world.git(world.pipeline, "add", "pixi.toml")
     world.git(world.pipeline, "commit", "-q", "-m", "pin")
     return world.git(world.pipeline, "rev-parse", "HEAD")
 
 
 def test_unpinned_utils_refused(world):
-    commit = _commit_pin(world, "champollion-utils>=0.3")
+    commit = _commit_pin(world, None)
     _assert_refused(world, world.run(commit), "champollion-utils", commit)
 
 
 def test_unknown_utils_ref_refused(world):
-    commit = _commit_pin(world, f"champollion-utils @ {UTILS_URL}@v9.9.9")
+    commit = _commit_pin(world, ">=9.9")
     _assert_refused(world, world.run(commit), "champollion-utils", commit)
 
 

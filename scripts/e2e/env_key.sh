@@ -5,7 +5,8 @@
 #
 # The key is the first 12 hex characters of a SHA-256 over the eight inputs that
 # shape the environment, in this order: pixi.lock, E2E_PIXI_VERSION and
-# E2E_PIXI_SHA256 (from scripts/e2e/e2e.env), the champollion-utils specifier of pyproject.toml, the
+# E2E_PIXI_SHA256 (from scripts/e2e/e2e.env), the champollion-utils specifier of the
+# [package.run-dependencies] table of pixi.toml, the
 # champollion_V1 and cortical_tiles setup.py, cortical_tiles/info.py and
 # .github/Dockerfile.base. Each input contributes `label NUL sha256(content) LF`.
 # ROOT defaults to this script's repository. --sif-name prints E2E_ENV_SIF_NAME
@@ -59,22 +60,25 @@ read_setting() {
     )
 }
 
-# The one champollion-utils entry of [project].dependencies, stripped; empty when none or several.
+# The version specifier of the one champollion-utils key of pixi.toml's [package.run-dependencies], stripped
+# (a string value, or the version string of a table value); empty when none, several or no specifier string.
 utils_specifier() {
-    python3 -I - "$ROOT/pyproject.toml" <<'PY'
+    python3 -I - "$ROOT/pixi.toml" <<'PY'
 import re
 import sys
 import tomllib
 
 with open(sys.argv[1], "rb") as handle:
-    dependencies = tomllib.load(handle).get("project", {}).get("dependencies", [])
-matches = []
-for entry in dependencies:
-    name = re.match(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)", entry)
-    if name and re.sub(r"[-_.]+", "-", name.group(1)).lower() == "champollion-utils":
-        matches.append(entry.strip())
+    run_dependencies = tomllib.load(handle).get("package", {}).get("run-dependencies", {})
+matches = [
+    value for name, value in run_dependencies.items() if re.sub(r"[-_.]+", "-", name).lower() == "champollion-utils"
+]
 if len(matches) == 1:
-    sys.stdout.write(matches[0])
+    value = matches[0]
+    if isinstance(value, dict):
+        value = value.get("version")
+    if isinstance(value, str) and value.strip():
+        sys.stdout.write(value.strip())
 PY
 }
 
@@ -91,11 +95,11 @@ else
     missing+=("scripts/e2e/e2e.env")
 fi
 UTILS_PIN=""
-if [ -f "$ROOT/pyproject.toml" ]; then
+if [ -f "$ROOT/pixi.toml" ]; then
     UTILS_PIN="$(utils_specifier)" || UTILS_PIN=""
     [ -n "$UTILS_PIN" ] || missing+=("champollion-utils")
 else
-    missing+=("pyproject.toml")
+    missing+=("pixi.toml")
 fi
 for rel in "${FILE_INPUTS[@]}"; do
     [ -f "$ROOT/$rel" ] || missing+=("$rel")

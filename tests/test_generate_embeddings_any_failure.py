@@ -16,6 +16,7 @@ import pytest
 
 from champollion_pipeline.generate_embeddings import GenerateEmbeddings
 from tests.log_assertions import LOG
+from tests.region_model_dirs import evaluate_model_arg
 from tests.test_generate_embeddings_best_weights import record_text
 
 pytestmark = pytest.mark.unit  # noqa: V107
@@ -48,7 +49,7 @@ def make_script(argv: list[str]) -> GenerateEmbeddings:
 
 def region_of(cmd: list[str]) -> str:
     """Region name from the evaluate command's -m model path."""
-    return Path(cmd[cmd.index("-m") + 1]).name
+    return Path(evaluate_model_arg(cmd)).name
 
 
 class FakeEvaluate:

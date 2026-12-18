@@ -10,6 +10,7 @@ in the package, under ``resources/``.
 Each test below pins down one of the five affected call sites.
 """
 
+import importlib.util
 from pathlib import Path
 from unittest.mock import patch
 
@@ -38,10 +39,13 @@ class TestExternalPathResolution:
         assert (REPO_ROOT / "src").is_dir()
         assert EXTERNAL_DIR.is_dir()
 
-    def test_default_champollion_loc_points_at_repo_root_external(self):
-        """generate_champollion_config._DEFAULT_CHAMPOLLION_LOC -> <root>/external/champollion_V1."""
+    def test_default_champollion_loc_points_at_installed_champollion(self):
+        """generate_champollion_config._DEFAULT_CHAMPOLLION_LOC -> the directory holding the importable champollion
+        package directory (REQ-MCPCLI-BDRABCZUK-063A168E62CF, user decision 2026-12-18)."""
 
-        assert Path(_DEFAULT_CHAMPOLLION_LOC) == EXTERNAL_DIR / "champollion_V1"
+        spec = importlib.util.find_spec("champollion")
+        assert spec is not None and spec.origin is not None, "champollion is not importable"
+        assert Path(_DEFAULT_CHAMPOLLION_LOC) == Path(spec.origin).parent.parent
 
     def test_reference_yaml_source_is_packaged_resource(self):
         """generate_champollion_config's own directory holds reference.yaml under resources/."""
@@ -71,10 +75,9 @@ class TestExternalPathResolution:
 
         assert (output / "SC-sylv_left_embeddings.csv").exists()
 
-    def test_run_cortical_tiles_invokes_repo_root_external_script(self, temp_dir):
-        """run_cortical_tiles.run() invokes <root>/external/cortical_tiles/.../generate_sulcal_regions.py."""
-
-        expected = EXTERNAL_DIR / "cortical_tiles" / "cortical_tiles" / "brainvisa" / "generate_sulcal_regions.py"
+    def test_run_cortical_tiles_invokes_generate_sulcal_regions_module(self, temp_dir):
+        """run_cortical_tiles.run() runs the installed cortical_tiles.brainvisa.generate_sulcal_regions module
+        (REQ-CONDA-BDRABCZUK-DB64FEF313D2), not a script path under external/."""
 
         add_graphs(temp_dir)
         script = RunCorticalTiles()
@@ -99,11 +102,10 @@ class TestExternalPathResolution:
         ):
             script.run()
 
-        invoked = [
-            arg
+        commands = [
+            [str(arg) for arg in call_args[0][0]]
             for call_args in mock_exec.call_args_list
-            for arg in call_args[0][0]
-            if str(arg).endswith("generate_sulcal_regions.py")
+            if any("generate_sulcal_regions" in str(arg) for arg in call_args[0][0])
         ]
-        assert invoked, "generate_sulcal_regions.py was never invoked"
-        assert Path(invoked[0]) == expected
+        assert commands, "generate_sulcal_regions was never invoked"
+        assert commands[0][1:3] == ["-m", "cortical_tiles.brainvisa.generate_sulcal_regions"], commands[0]

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Pack the code directory of one commit for the e2e runs: the repository files
 # tracked at <commit>, external/champollion_V1 and external/cortical_tiles at
-# their recorded gitlinks, champollion_utils at its pyproject pin, a stub git
+# their recorded gitlinks, champollion_utils at the highest v-tag its pixi.toml
+# [package.run-dependencies] specifier admits, a stub git
 # repository at external/cortical_tiles, a COMMIT file and a sha256 MANIFEST.
 #
 # Usage: scripts/e2e/pack_code.sh <commit>
@@ -89,29 +90,54 @@ for sub in "${SUBMODULES[@]}"; do
         || die "$sub: commit ${GITLINK[$sub]} not in the local submodule repository"
 done
 
-# champollion_utils at the reference after "@" in the pyproject pin.
-PYPROJECT="$(git -C "$ROOT" show "$COMMIT40:pyproject.toml" 2>/dev/null)" \
-    || die "champollion-utils: pyproject.toml absent at $COMMIT40"
-UTILS_REF="$(printf '%s' "$PYPROJECT" | python3 -I -c '
-import re, sys, tomllib
-dependencies = tomllib.loads(sys.stdin.read()).get("project", {}).get("dependencies", [])
-pins = []
-for entry in dependencies:
-    name = re.match(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)", entry)
-    if name and re.sub(r"[-_.]+", "-", name.group(1)).lower() == "champollion-utils":
-        pins.append(entry)
-if len(pins) != 1:
-    sys.exit(f"{len(pins)} champollion-utils entries in [project].dependencies, expected 1")
-url = re.match(r"[^@]*@\s*(\S+)", pins[0])
-if not url:
-    sys.exit(f"pin {pins[0].strip()!r} is not of the form name @ URL")
-ref = re.search(r"@([^/@]+)$", url.group(1).split("#", 1)[0])
-if not ref:
-    sys.exit(f"pin URL {url.group(1)!r} names no reference after @")
-print(ref.group(1))
-' 2>&1)" || die "champollion-utils: $UTILS_REF"
+# champollion_utils at the highest v<MAJOR>.<MINOR>.<PATCH> tag that the champollion-utils specifier of
+# pixi.toml's [package.run-dependencies] admits (conda version spec, comma-separated clauses; fail closed).
+PIXI_TOML="$(git -C "$ROOT" show "$COMMIT40:pixi.toml" 2>/dev/null)" \
+    || die "champollion-utils: pixi.toml absent at $COMMIT40"
 git -C "$UTILS" rev-parse --git-dir >/dev/null 2>&1 \
     || die "champollion-utils: $UTILS is not a git repository"
+UTILS_TAGS="$(git -C "$UTILS" tag --list)"
+UTILS_REF="$(printf '%s' "$PIXI_TOML" | UTILS_TAGS="$UTILS_TAGS" python3 -I -c '
+import operator, os, re, sys, tomllib
+run_dependencies = tomllib.loads(sys.stdin.read()).get("package", {}).get("run-dependencies", {})
+specs = [v for k, v in run_dependencies.items() if re.sub(r"[-_.]+", "-", k).lower() == "champollion-utils"]
+if len(specs) != 1:
+    sys.exit(f"{len(specs)} champollion-utils entries in [package.run-dependencies] of pixi.toml, expected 1")
+spec = specs[0].get("version") if isinstance(specs[0], dict) else specs[0]
+if not isinstance(spec, str) or not spec.strip():
+    sys.exit("no version specifier string in [package.run-dependencies] of pixi.toml")
+VERSION = r"[0-9]+(?:\.[0-9]+){0,2}"
+CLAUSE = re.compile(rf"(>=|<=|==|!=|>|<)?({VERSION})(\.\*)?|\*")
+OPS = {">=": operator.ge, ">": operator.gt, "<=": operator.le, "<": operator.lt, "==": operator.eq, "!=": operator.ne}
+
+def as_tuple(text):
+    parts = [int(p) for p in text.split(".")]
+    return tuple(parts + [0] * (3 - len(parts)))
+
+tests = []
+for clause in spec.split(","):
+    clause = clause.strip()
+    match = CLAUSE.fullmatch(clause)
+    if not match or (match.group(3) and match.group(1) not in (None, "==")):
+        sys.exit(f"unsupported specifier clause {clause!r} in {spec.strip()!r}")
+    if clause == "*":
+        continue
+    op, version, prefix = match.group(1), match.group(2), match.group(3)
+    if prefix:
+        head = tuple(int(p) for p in version.split("."))
+        tests.append(lambda v, head=head: v[: len(head)] == head)
+    else:
+        tests.append(lambda v, f=OPS[op or "=="], b=as_tuple(version): f(v, b))
+tags = {}
+for name in os.environ["UTILS_TAGS"].split():
+    tag = re.fullmatch(r"v([0-9]+)\.([0-9]+)\.([0-9]+)", name)
+    if tag:
+        tags[tuple(int(g) for g in tag.groups())] = name
+admitted = [v for v in tags if all(test(v) for test in tests)]
+if not admitted:
+    sys.exit(f"no v<MAJOR>.<MINOR>.<PATCH> tag admitted by {spec.strip()!r}")
+print(tags[max(admitted)])
+' 2>&1)" || die "champollion-utils: $UTILS_REF"
 SHA_UTILS="$(git -C "$UTILS" rev-parse --verify --quiet --end-of-options "$UTILS_REF^{commit}")" \
     || die "champollion-utils: reference $UTILS_REF not found in $UTILS"
 

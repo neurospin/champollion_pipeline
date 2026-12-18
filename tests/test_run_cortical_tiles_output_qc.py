@@ -40,7 +40,7 @@ from tests.stage2_layout import (
 _MODULE = "champollion_pipeline.run_cortical_tiles"
 _LOGGER_NAME = _MODULE
 _QC_FILE = "output_qc.tsv"
-_CROP_SCRIPT = "generate_sulcal_regions.py"
+_CROP_SCRIPT = "generate_sulcal_regions"
 _TRANSFORM_QC_FILE = "transform_qc.tsv"
 _PARTIAL_STATUS = 3
 _STOPPING_STATUSES = (1, 2, 4)

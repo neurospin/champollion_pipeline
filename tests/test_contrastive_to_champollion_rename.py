@@ -74,14 +74,19 @@ class TestPutTogetherEmbeddingsRename:
 @pytest.mark.smoke
 class TestTrainChampollionRename:
     def test_module_dir_constant_targets_champollion_package(self):
-        """train_champollion.py's champollion checkout dir constant is renamed."""
-        lines = [ln for ln in _code_lines(_read(PKG / "train_champollion.py")) if "champollion_V1" in ln and "=" in ln]
-        assert lines, "no champollion_V1 directory constant found in train_champollion.py"
-        assignment = lines[0]
-        assert '"champollion_V1", "champollion"' in assignment, (
-            f"module dir constant must end with champollion_V1/champollion, got: {assignment.strip()}"
+        """train_champollion.py finds the champollion package directory by the renamed module name.
+
+        The champollion_V1/champollion path constant was replaced by a lookup of the installed
+        module (TASK-CONDA-BDRABCZUK-9B0C436CD368): the module name looked up must be champollion,
+        never contrastive.
+        """
+        lines = [ln for ln in _code_lines(_read(PKG / "train_champollion.py")) if "find_spec(" in ln]
+        assert lines, "no find_spec(...) module lookup found in train_champollion.py"
+        assert any('find_spec("champollion")' in ln for ln in lines), (
+            f"the module lookup must name the champollion package, got: {[ln.strip() for ln in lines]}"
         )
-        assert "contrastive" not in assignment
+        offenders = [ln.strip() for ln in lines if "contrastive" in ln]
+        assert not offenders, f"module lookups still naming contrastive: {offenders}"
 
 
 @pytest.mark.smoke

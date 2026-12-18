@@ -1,5 +1,5 @@
 [workspace]
-name = "champollion"
+name = "champollion-pipeline"
 version = "1.0.0"
 description = "Champollion pipeline with cortical_tiles, champollion_utils, and testing infrastructure"
 channels = ["https://brainvisa.info/neuro-forge", "conda-forge"]
@@ -13,6 +13,7 @@ platforms = [
 ]
 # Rich-platform tables above need pixi >= 0.71; 0.80.0 is the verified floor.
 requires-pixi = ">=0.80.0"
+preview = ["pixi-build"]  # required by [package]
 
 [target.linux-64-cuda13.dependencies]
 cuda-version = "13.*"
@@ -47,6 +48,10 @@ p-tqdm = ">=1.4.2,<2"
 dico_toolbox = "*"
 colorado = "*"
 point-cloud-pattern-mining = "*"
+# cortical_tiles = "*"
+# champollion-utils = "*"
+# champollion_v1 = "*"
+python-dotenv = ">=1.0"
 
 # ── BrainVISA feature (morphologist graphs + snapshots) ──────────────────────
 [feature.brainvisa.dependencies]
@@ -290,3 +295,83 @@ test-cortical-tiles = { cmd = "pytest tests -v --cov=cortical_tiles --cov-config
 generate-masks = "python3 src/champollion_pipeline/generate_masks.py"
 compare-databases = "python3 src/compare_databases.py"
 setup = "python scripts/setup_wizard.py"
+
+build-package = { cmd = "pixi publish --target-dir dist", description = "Build the conda package into dist/" }
+
+# --------------------------------------------------------------------------- #
+# Pixi: development workspace and conda package
+#
+#   pixi run build-package      build the conda package into dist/
+#   pixi publish --to CHANNEL   build and publish the conda package
+#
+# The conda package takes its name and version from [package] (the version equals
+# the pyproject.toml [project] version) and its entry points from pyproject.toml;
+# its conda run-dependencies are declared in [package.run-dependencies].
+# --------------------------------------------------------------------------- #
+
+[package]
+name = "champollion-pipeline"
+version = "1.0.0"
+
+[package.build.backend]
+name = "pixi-build-python"
+version = "0.8.*"
+channels = ["conda-forge"]
+
+[package.build.config]
+noarch = true
+
+[package.host-dependencies]
+hatchling = "*"
+python = ">=3.10"
+
+[package.run-dependencies]
+python = ">=3.10"
+pytest = ">=7.0"
+pytest-cov = ">=4.0"
+pytest-mock = ">=3.10"
+pytest-xdist = ">=3.6"
+git-filter-repo = ">=2.47.0,<3"
+# hatchling = ">=1.18"
+editables = ">=0.3"
+ruff = ">=0.9.0"
+vulture = ">=2.10"
+pip-audit = ">=2.7.0"
+hypothesis = ">=6.0"
+scipy = ">=1.10"
+numpy = ">=1.24"
+joblib = ">=1.3"
+rich = ">=13.0"
+openpyxl = ">=3.1.5,<4"
+p-tqdm = ">=1.4.2,<2"
+dico_toolbox = "*"
+colorado = "*"
+point-cloud-pattern-mining = "*"
+cortical_tiles = "*"
+champollion-utils = ">=0.5.0,<0.6"
+champollion_v1 = "*"
+morphologist = ">=6.0.19"
+datasets = ">=2.16.0,<4.5"
+tensorboard = ">=2.0"
+matplotlib = ">=3.5"
+pytorch-lightning = "==2.1.3"
+hydra-core = ">=1.3"
+hydra-joblib-launcher = ">=1.2"
+scikit-image = ">=0.19"
+psutil = ">=5.0"
+statsmodels = ">=0.14"
+transformers = ">=4.36.0"
+umap-learn = ">=0.5"
+omegaconf = ">=2.3"
+lightly = ">=1.4"
+kornia = ">=0.6"
+timm = ">=0.9"
+captum = ">=0.6"
+wandb = ">=0.15"
+toolz = ">=0.12"
+odfpy = ">=1.4"
+python-kaleido = ">=0.2"
+huggingface_hub = ">=0.20.0"
+torchinfo = ">=1.4"
+python-dotenv = ">=1.0"
+setuptools = ">=65.0,<81"

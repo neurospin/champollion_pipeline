@@ -528,12 +528,16 @@ class RunCorticalTiles(ScriptBuilder):
         )
 
     def _build_crop_command(
-        self, script_path: str, sk_qc_abs: str, crop_pass: CropPass | None = None, regions: list[str] | None = None
+        self, script_mod: str, sk_qc_abs: str, crop_pass: CropPass | None = None, regions: list[str] | None = None
     ) -> list[str]:
-        """Command line of generate_sulcal_regions.py: the run's (-r ``regions`` if given), or a crop pass's."""
+        """Command line of generate_sulcal_regions: the run's (-r ``regions`` if given), or a crop pass's.
+
+        ``script_mod`` is a module name, run through ``python -m <script_mod>`` with the stage's interpreter.
+        """
         cmd = [
             sys.executable,
-            script_path,
+            "-m",
+            script_mod,
             "-d",
             abspath(self.args.output),
             *(
@@ -559,12 +563,11 @@ class RunCorticalTiles(ScriptBuilder):
         if self.args.skel_seed is not None:
             cmd.extend(["--skel_seed", str(self.args.skel_seed)])
 
-        cmd.extend(["--brain_regions_json", BRAIN_REGIONS_JSON])
-        cmd.extend(["-y", *self._list_input_types()])
+        cmd.extend(["--brain_regions_json", BRAIN_REGIONS_JSON, "-y", *self._list_input_types()])
         return cmd
 
     def _run_crop_passes(
-        self, script_path: str, sk_qc_abs: str, output_abs: str, to_crop: dict[str, list[str]]
+        self, script_mod: str, sk_qc_abs: str, output_abs: str, to_crop: dict[str, list[str]]
     ) -> tuple[int, SkipLists, dict[str, frozenset[str]]]:
         """Delete the marker of each version to crop, run the crop subprocess(es) (one without a map, one per crop
         pass with one, up to a status outside (0, 3)), then drop empty-crop subjects; return the crop status, merged
@@ -574,17 +577,16 @@ class RunCorticalTiles(ScriptBuilder):
             remove_scan_crop_files(crops_dir, self._lacking[version], self._input_rows, self.args.bids, scope)
         # Before the first crop subprocess: a run stopping in any pass leaves no marker listing a name it crops.
         priors = {v: remove_marker(self._compute_crops_dir(output_abs, v)) for v, names in to_crop.items() if names}
-        script_dir = dirname(script_path)  # the script runs from its own directory
         if self.args.region_mask_versions is None:
             ((version, names),) = to_crop.items()
             regions, cropped = plan_unmapped_crop(names, self._list_run_regions())
-            cmd = self._build_crop_command(script_path, sk_qc_abs, regions=regions)
-            result = self.execute_command(cmd, shell=False, cwd=script_dir)
+            cmd = self._build_crop_command(script_mod, sk_qc_abs, regions=regions)
+            result = self.execute_command(cmd, shell=False)
             return result, self._read_skip_lists(output_abs), {version: priors[version].union(cropped)}
         merged, done, status = {}, [], 0  # skip lists, crop passes run, crop status
         for crop_pass in plan_crop_passes(to_crop, self._list_run_regions()):
-            cmd = self._build_crop_command(script_path, sk_qc_abs, crop_pass)
-            result = self.execute_command(cmd, shell=False, cwd=script_dir)
+            cmd = self._build_crop_command(script_mod, sk_qc_abs, crop_pass)
+            result = self.execute_command(cmd, shell=False)
             done.append(crop_pass)
             merge_skip_lists(merged, self._read_skip_lists(output_abs))
             status = max(status, result) if result in (0, CROP_STATUS_PARTIAL) else result
@@ -699,12 +701,10 @@ class RunCorticalTiles(ScriptBuilder):
 
         if self.args.njobs >= cpu_count():
             logger.warning(f"{self.args.njobs} jobs requested but only {cpu_count()} cores available.")
-
-        brainvisa_dir = join(dirname(__file__), "..", "..", "external", "cortical_tiles", "cortical_tiles", "brainvisa")
-        script_path = abspath(join(brainvisa_dir, "generate_sulcal_regions.py"))
+        script_mod = "cortical_tiles.brainvisa.generate_sulcal_regions"
 
         with self._open_graphs_file(graphs):
-            result, skips, markers = self._run_crop_passes(script_path, crop_sk_qc, output_abs, to_crop)
+            result, skips, markers = self._run_crop_passes(script_mod, crop_sk_qc, output_abs, to_crop)
         self._drop_failing_scans(output_abs)
         if result not in (0, CROP_STATUS_PARTIAL):
             return result

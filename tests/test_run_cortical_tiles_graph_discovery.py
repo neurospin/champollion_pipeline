@@ -59,7 +59,7 @@ from tests.stage2_layout import (  # noqa: F401
 from tests.whole_brain_step import _make_skeletons, _RemoveVentricleRecorder
 
 SKELETON_DIR = "skeleton"
-CROP_SCRIPT = "generate_sulcal_regions.py"
+CROP_SCRIPT = "generate_sulcal_regions"
 GRAPHS_OPTION = "--graphs"
 PATH_TO_GRAPH_OPTION = "--path_to_graph"
 SIDES = ("L", "R")
@@ -119,7 +119,7 @@ def _run(script: RunCorticalTiles, recorder: _RemoveVentricleRecorder | None = N
 
     def execute(cmd, *args, **kwargs):
         command = [str(arg) for arg in cmd]
-        if any(arg.endswith(CROP_SCRIPT) for arg in command):
+        if any(CROP_SCRIPT in arg for arg in command):
             run.commands.append(command)
             graphs_file = _option_value(command, GRAPHS_OPTION)
             run.graphs_maps.append(json.loads(Path(graphs_file).read_text()) if graphs_file else None)

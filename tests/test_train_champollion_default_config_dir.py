@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """
-Default --config-dir of train_champollion.py (REQ-CFGLOC-04).
+Omitted --config-dir of train_champollion.py (TASK-CONDA-BDRABCZUK-9B0C436CD368).
 
-Without --config-dir, training must resolve dataset configs exactly as if
-``--config-dir <P>/data/<dataset>/derivatives/champollion_V1/configs`` were
-given (``<P>`` = champollion_pipeline repo root), i.e. where stage 3 now writes
-them by default (REQ-CFGLOC-01/02).
+User decision 2026-12-18 12:27: train_champollion has no hard-coded data directory default (WIP read
+``<P>/data/<dataset>/derivatives/champollion_V1/configs``, origin/conda_cp ``/tmp/data/...``). Without
+--config-dir, dataset configs come from the champollion_V1 configs directory alone; configs anywhere else
+need the --config-dir value. This supersedes REQ-CFGLOC-BDRABCZUK-A889B01D6E42 (the <P>/data default).
 
-Nothing is written under ``<P>/data``: the dataset name is unique to this
-module, ``exists`` / ``chdir`` / ``execute_command`` are patched, and the
-built-in champollion_V1 config dir is redirected to an empty tmp_path.
+Nothing is written under ``<P>/data`` or ``/tmp/data``: the dataset name is unique to this module,
+``exists`` / ``chdir`` / ``execute_command`` are patched, and the built-in champollion_V1 config dir is
+redirected to an empty tmp_path.
 """
 
 import os
@@ -20,10 +20,11 @@ import pytest
 from champollion_pipeline import train_champollion
 from champollion_pipeline.train_champollion import TrainChampollion
 
-DATASET = "CFGLOC_DEFAULT_TEST"
+DATASET = "CONDA_NO_DATA_DEFAULT_TEST"
 REGION = "cingulate_left"
 PIPELINE_ROOT = os.path.abspath(os.path.join(os.path.dirname(train_champollion.__file__), "..", ".."))
-DEFAULT_CONFIG_ROOT = os.path.join(PIPELINE_ROOT, "data", DATASET, "derivatives", "champollion_V1", "configs")
+# The two data directory defaults train_champollion has had: <P>/data (WIP) and /tmp/data (origin/conda_cp).
+FORMER_DATA_DEFAULTS = {"pipeline-data": os.path.join(PIPELINE_ROOT, "data"), "tmp-data": "/tmp/data"}
 
 
 def _make_script(*extra):
@@ -33,16 +34,20 @@ def _make_script(*extra):
 
 
 @pytest.mark.unit
-class TestDefaultConfigDir:
-    """REQ-CFGLOC-04: omitted --config-dir acts as <P>/data/<dataset>/derivatives/champollion_V1/configs."""
+class TestOmittedConfigDir:
+    """REQ-CONDA-BDRABCZUK-AD637F16325F: omitted --config-dir reads the champollion_V1 configs directory alone."""
 
-    def test_validation_accepts_config_present_only_at_derivatives_default(self, tmp_path, monkeypatch):
+    @pytest.mark.parametrize("data_dir", list(FORMER_DATA_DEFAULTS.values()), ids=list(FORMER_DATA_DEFAULTS))
+    def test_validation_ignores_configs_under_pipeline_data(self, tmp_path, monkeypatch, data_dir):
         monkeypatch.setattr(train_champollion, "_CONTRASTIVE_DIR", str(tmp_path / "builtin_missing"))
-        default_yaml = os.path.join(DEFAULT_CONFIG_ROOT, "dataset", DATASET, f"{REGION}.yaml")
+        configs_root = os.path.join(data_dir, DATASET, "derivatives", "champollion_V1", "configs")
+        default_yaml = os.path.join(configs_root, "dataset", DATASET, f"{REGION}.yaml")
         monkeypatch.setattr(train_champollion, "exists", lambda p: os.path.abspath(p) == default_yaml)
-        _make_script()._validate_inputs()  # must not raise
 
-    def test_hydra_searchpath_points_at_derivatives_default(self, tmp_path):
+        with pytest.raises(FileNotFoundError, match="--config-dir"):
+            _make_script()._validate_inputs()
+
+    def test_train_command_adds_no_config_search_path(self, tmp_path):
         captured = {}
 
         def fake_execute(cmd, shell=False):
@@ -53,5 +58,7 @@ class TestDefaultConfigDir:
         script.execute_command = fake_execute
         with patch.object(train_champollion.os, "chdir"):
             script._run_training(str(tmp_path))
-        expected = f"hydra.searchpath=[file://{DEFAULT_CONFIG_ROOT}]"
-        assert expected in captured["cmd"], f"{expected!r} missing from train.py overrides {captured['cmd']}"
+
+        cmd = captured["cmd"]
+        assert not [part for part in cmd if str(part).startswith("hydra.searchpath=")], cmd
+        assert "--config-path" not in cmd, cmd

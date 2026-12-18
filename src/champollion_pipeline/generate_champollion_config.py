@@ -19,6 +19,7 @@ from datetime import datetime
 from os.path import abspath, dirname, exists, isfile, join
 from typing import NamedTuple
 
+import champollion
 import numpy as np
 import yaml
 from champollion_utils.script_builder import ScriptBuilder
@@ -56,7 +57,7 @@ logger = logging.getLogger(__name__)
 
 # Get the script's directory for reliable path resolution
 _SCRIPT_DIR = dirname(abspath(__file__))
-_DEFAULT_CHAMPOLLION_LOC = abspath(join(_SCRIPT_DIR, "..", "..", "external", "champollion_V1"))
+_DEFAULT_CHAMPOLLION_LOC = dirname(dirname(champollion.__file__))
 _LOCALIZATION_TEMPLATE = "# @package _global_\ndataset_folder: {dataset_folder}\n"
 INPUT_QC_FILENAME = "input_qc.tsv"
 INPUT_QC_KINDS = (*INPUT_TYPES_DEFAULT, CROP_KIND_MASK)
@@ -201,7 +202,7 @@ class GenerateChampollionConfig(ScriptBuilder):
             type=str,
             default=_DEFAULT_CHAMPOLLION_LOC,
             help=(
-                "Path to the champollion_V1 checkout (default: external/champollion_V1). "
+                "Path to the champollion_V1 checkout (default: current install). "
                 "Read only: never written to unless --output / --external-config point inside it."
             ),
         )

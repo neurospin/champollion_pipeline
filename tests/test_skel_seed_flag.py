@@ -34,7 +34,7 @@ def _run(input_dir, output_dir, extra_args=()):
     """
     script = parsed_script(input_dir, output_dir, "--njobs", "1", *extra_args)
     cmd = run_mocked(script).call_args[0][0]
-    assert any(str(token).endswith("generate_sulcal_regions.py") for token in cmd), cmd
+    assert any("generate_sulcal_regions" in str(token) for token in cmd), cmd
     return script, cmd
 
 

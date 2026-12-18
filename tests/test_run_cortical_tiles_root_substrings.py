@@ -17,7 +17,7 @@ from tests.stage2_layout import add_graphs
 pytestmark = pytest.mark.unit  # noqa: V107
 
 LOGGER_NAME = "champollion_pipeline.run_cortical_tiles"
-CORTICAL_TILES_SCRIPT = "generate_sulcal_regions.py"
+CORTICAL_TILES_SCRIPT = "generate_sulcal_regions"
 SUBSTRINGS = ["ses-", "acq-", "run-", "_cropped"]
 
 

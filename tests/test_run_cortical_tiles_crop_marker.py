@@ -28,7 +28,7 @@ from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER, LABELLING_SESSION
 from tests.stage2_layout import CROP_MARKER, GRAPH_DIR, TEMPLATE_CONFIG, add_crop_marker, add_crops, add_graphs
 
 _MODULE = "champollion_pipeline.run_cortical_tiles"
-_CROP_SCRIPT = "generate_sulcal_regions.py"
+_CROP_SCRIPT = "generate_sulcal_regions"
 _PARTIAL_STATUS = 3
 _STOPPING_STATUSES = (1, 2, 4)
 _MASKS_DEFAULT = "canonical_25"
