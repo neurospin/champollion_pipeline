@@ -27,6 +27,7 @@ from champollion_pipeline.utils.archive import extract_archive, remove_stale_cac
 logger = logging.getLogger(__name__)
 
 HF_FALLBACK_REPO_ID = "neurospin/Champollion_V1"
+SYSTEM_CA_BUNDLE = "/etc/ssl/certs/ca-certificates.crt"
 
 # The one INFO record of a --auto download in place of the local copy prompt; {what} names the subfolder or the whole
 # repository.
@@ -34,6 +35,17 @@ AUTO_DOWNLOAD_RECORD = (
     "Local copy picked by --auto: no (candidates: no, yes); models source not found: {source}; "
     "downloading {what} of the Hugging Face fallback repository {repo_id}"
 )
+
+
+def use_system_ca_bundle() -> None:
+    """Point SSL_CERT_FILE at the system CA bundle when neither SSL_CERT_FILE nor REQUESTS_CA_BUNDLE is set.
+
+    The env's certifi bundle can be incomplete (e.g. behind a corporate proxy with a custom root CA); the Hugging Face
+    download and the --plan metadata request (models.source_probe) both apply this rule.
+    """
+    is_unset = not os.environ.get("SSL_CERT_FILE") and not os.environ.get("REQUESTS_CA_BUNDLE")
+    if is_unset and os.path.exists(SYSTEM_CA_BUNDLE):
+        os.environ["SSL_CERT_FILE"] = SYSTEM_CA_BUNDLE
 
 
 class ModelFetchStrategy(ABC):
@@ -135,12 +147,7 @@ class HuggingFaceStrategy(ModelFetchStrategy):
             if huggingface_hub is None:
                 raise ImportError("huggingface_hub not installed")
 
-            # Ensure system CA bundle is used when the env's certifi bundle is incomplete
-            # (e.g. behind a corporate proxy with a custom root CA).
-            if not os.environ.get("SSL_CERT_FILE") and not os.environ.get("REQUESTS_CA_BUNDLE"):
-                _sys_ca = "/etc/ssl/certs/ca-certificates.crt"
-                if os.path.exists(_sys_ca):
-                    os.environ["SSL_CERT_FILE"] = _sys_ca
+            use_system_ca_bundle()
 
             # Cache per (repo, subfolder) to avoid collisions across model versions
             repo_name = repo_id.split("/")[-1]

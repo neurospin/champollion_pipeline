@@ -29,6 +29,8 @@ from champollion_utils.logger import OUTPUT
 
 from champollion_pipeline._stage_base import PipelineStage
 from champollion_pipeline.config import PipelineConfig
+from champollion_pipeline.models.source_probe import probe_models_source
+from champollion_pipeline.pipeline_stages import _compute_models_source
 from champollion_pipeline.scan_choice import plan_acquisitions
 from champollion_pipeline.scan_choice_graphs import plan_graphs
 from champollion_pipeline.utils.input_kind import InputKind
@@ -37,9 +39,10 @@ from champollion_pipeline.utils.scan_choices import ScanChoice
 PLAN_OPTION = "--plan"
 SCHEMA_VERSION = 1
 PLAN_HELP = (
-    "Print the input kind, paths, stages, subjects and input QC of this run as one JSON object (schema_version 1) "
-    "without running any stage or writing any file, then exit; in streaming mode, list the scans that would run "
-    "instead, processing none"
+    "Print the input kind, paths, stages, subjects, input QC and stage 4 models entry (source, type, reachable, found: "
+    "one Hugging Face metadata request, no model download) of this run as one JSON object (schema_version 1) without "
+    "running any stage or writing any file, then exit; in streaming mode, list the scans that would run instead, "
+    "processing none, and log the models entry"
 )
 PATH_FIELDS = (
     "datasets_root",
@@ -55,6 +58,8 @@ PATH_FIELDS = (
 MORPHOLOGIST_STAGE = "generate_morphologist_graphs"
 CORTICAL_TILES_STAGE = "run_cortical_tiles"
 INPUT_QC_STAGES = (MORPHOLOGIST_STAGE, CORTICAL_TILES_STAGE)
+MODELS_STAGE = "generate_embeddings"  # stage 4, whose models source the models entry describes
+STREAMING_MODELS_RECORD = "plan: models %s"
 OUTPUTS_FIELD = "outputs_path"  # the one PATH_FIELDS field of the PipelineConfig, not of config.dataset
 PIPELINE_LOGGER = "champollion_pipeline"
 DRY_RUN_OPTION = "--dry-run"
@@ -100,6 +105,22 @@ def log_streaming_choices(choices: Mapping[str, Sequence[str]], *, auto: bool) -
             logger.log(OUTPUT, "plan: subject folder %s: --auto picks acquisition folder %s", subject, names[0])
         else:
             logger.log(OUTPUT, "plan: subject folder %s undecided: acquisition folders %s", subject, ", ".join(names))
+
+
+def compute_plan_models(config: PipelineConfig, stages: Sequence[str]) -> dict[str, object] | None:
+    """The models entry: None without MODELS_STAGE in stages (no request), else the probe of the stage 4 source."""
+    if MODELS_STAGE not in stages:
+        return None
+    dataset = config.dataset
+    token = dataset.hf_token if dataset.hf_enabled and dataset.hf_token else None
+    return probe_models_source(_compute_models_source(config), dataset.masks_version, token=token)
+
+
+def log_streaming_models(config: PipelineConfig) -> dict[str, object]:
+    """One OUTPUT record holding the models entry of a streaming run as JSON; returns the entry."""
+    models = compute_plan_models(config, (MODELS_STAGE,))
+    logger.log(OUTPUT, STREAMING_MODELS_RECORD, json.dumps(models))
+    return models
 
 
 @contextmanager
@@ -189,7 +210,7 @@ def build_plan(
     stages: Sequence[str],
     registry: Mapping[str, type[PipelineStage]],
 ) -> dict[str, object]:
-    """The plan: schema_version, input_kind, paths, stages, input_qc, subjects, acquisition_choices."""
+    """The plan: schema_version, input_kind, paths, stages, input_qc, subjects, acquisition_choices, models."""
     acquisitions = plan_acquisitions(config)
     graph_lines = plan_graphs(config, acquisitions.choices)
     choices = acquisitions.choices if graph_lines is None else graph_lines
@@ -202,6 +223,7 @@ def build_plan(
         "input_qc": input_qc,
         "subjects": compute_subjects(input_qc),
         "acquisition_choices": acquisitions.open_choices,
+        "models": compute_plan_models(config, stages),
     }
     assert result["schema_version"] == 1, 'plan_mode.build_plan post: result["schema_version"] == 1'
     return result
