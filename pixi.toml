@@ -13,7 +13,7 @@ platforms = [
 ]
 # Rich-platform tables above need pixi >= 0.71; 0.80.0 is the verified floor.
 requires-pixi = ">=0.80.0"
-preview = ["pixi-build"]  # required by [tool.pixi.package]
+preview = ["pixi-build"]  # required by [package]
 
 [target.linux-64-cuda13.dependencies]
 cuda-version = "13.*"
@@ -304,8 +304,9 @@ build-package = { cmd = "pixi publish --target-dir dist", description = "Build t
 #   pixi run build-package      build the conda package into dist/
 #   pixi publish --to CHANNEL   build and publish the conda package
 #
-# The conda package takes its name, version and entry point from [project];
-# its conda run-dependencies are declared in [tool.pixi.package.run-dependencies].
+# The conda package takes its name and version from [package] (the version equals
+# the pyproject.toml [project] version) and its entry points from pyproject.toml;
+# its conda run-dependencies are declared in [package.run-dependencies].
 # --------------------------------------------------------------------------- #
 
 [package]
@@ -347,7 +348,7 @@ dico_toolbox = "*"
 colorado = "*"
 point-cloud-pattern-mining = "*"
 cortical_tiles = "*"
-champollion-utils = "*"
+champollion-utils = ">=0.5.0,<0.6"
 champollion_v1 = "*"
 morphologist = ">=6.0.19"
 datasets = ">=2.16.0,<4.5"

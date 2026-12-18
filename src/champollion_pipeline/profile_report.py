@@ -28,9 +28,11 @@ GPU_DT_CAP_S = max(DEFAULT_INTERVAL_S, 2.0)
 NVIDIA_SMI_BACKEND = "nvidia-smi"
 _UNSAFE_NAME_CHARS = re.compile(r"[^A-Za-z0-9._()-]")
 # Region of champollion_V1 evaluate.py processes (EvaluateRegion): stage 4 runs
-# ``evaluate.py ... -s <output_base>/<region>/full_embeddings.csv``.
+# ``python -m champollion.evaluate ... -s <output_base>/<region>/full_embeddings.csv``.
 REGION_GROUP_BY = "tag:region"
 EVALUATE_SCRIPT_PARTS = ("champollion", "evaluate.py")
+EVALUATE_MODULE = "champollion.evaluate"
+MODULE_FLAG = "-m"
 SAVING_PATH_FLAG = "-s"
 _NO_REGION_NAMES = frozenset({"", ".", ".."})
 
@@ -224,6 +226,14 @@ def _is_evaluate_script(arg: str) -> bool:
     return PurePosixPath(arg).parts[-2:] == EVALUATE_SCRIPT_PARTS
 
 
+def _is_evaluate_launch(argv: list[str], index: int) -> bool:
+    """True when ``argv[index]`` names champollion_V1's evaluate: its script path, or the module after ``-m``."""
+    arg = argv[index]
+    if _is_evaluate_script(arg):
+        return True
+    return arg == EVALUATE_MODULE and index >= 1 and argv[index - 1] == MODULE_FLAG
+
+
 def _find_saving_path(args: list[str]) -> str | None:
     """Value of the last ``-s`` option of ``args`` (argparse keeps the last one), None without one."""
     saving_path = None
@@ -240,12 +250,12 @@ def find_evaluate_region(argv: list[str]) -> str | None:
         argv: sidecar ``argv`` or tree-sample ``cmdline`` of one process.
 
     Returns:
-        The region name, or None when ``argv`` holds no ``champollion/evaluate.py`` followed by ``-s <path>``
-        whose parent directory has a name.
+        The region name, or None when ``argv`` holds no ``champollion/evaluate.py`` (or ``-m champollion.evaluate``)
+        followed by ``-s <path>`` whose parent directory has a name.
 
     Complexity: O(len(argv)).
     """
-    script_index = next((index for index, arg in enumerate(argv) if _is_evaluate_script(arg)), None)
+    script_index = next((index for index in range(len(argv)) if _is_evaluate_launch(argv, index)), None)
     if script_index is None:
         return None
     saving_path = _find_saving_path(argv[script_index + 1 :])

@@ -47,7 +47,7 @@ ONE_EACH = {"aa01": (DEFAULT_ACQUISITION,), "aa02": ("3TV0",)}
 # aa02 holds two SENIOR-like acquisition folders: two scans of one subject folder.
 TWO_FOR_AA02 = {"aa01": (DEFAULT_ACQUISITION,), "aa02": ("3TV0", "3TV5")}
 REGIONS = ("S.C.-sylv.", "S.T.s.")
-CROP_SCRIPT = "generate_sulcal_regions.py"
+CROP_SCRIPT = "generate_sulcal_regions"
 SK_QC_FILE = "sk_qc.tsv"
 EXCLUDED = (0, "excluded_by_sk_qc")
 PASSED = (1, "")

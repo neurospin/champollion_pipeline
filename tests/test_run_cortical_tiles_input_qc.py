@@ -22,7 +22,7 @@ from tests.stage2_layout import add_graphs
 _LOGGER_NAME = "champollion_pipeline.run_cortical_tiles"
 _GRAPH_SUBPATH = "graphs/path"
 _QC_FILE = "input_qc.tsv"
-_CROP_SCRIPT = "generate_sulcal_regions.py"
+_CROP_SCRIPT = "generate_sulcal_regions"
 _REFUSED = "invalid_sk_qc_file"
 _SCOPE_OPTION = "--sk_qc_input_only"
 

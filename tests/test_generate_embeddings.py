@@ -18,7 +18,7 @@ from champollion_pipeline.generate_embeddings import GenerateEmbeddings, Hugging
 from champollion_pipeline.models.checkpoint import find_region_model_dirs
 from champollion_pipeline.utils.lib import CORTICAL_TILES_VERSION
 from tests.embeddings_parse_helpers import MASKS_ARGS
-from tests.region_model_dirs import make_region_logs
+from tests.region_model_dirs import evaluate_model_arg, make_region_logs
 
 
 class TestGenerateEmbeddingsArguments:
@@ -169,7 +169,7 @@ class TestModelDiscovery:
                 output_base=str(tmp_path / "out"),
             )
 
-        return {os.path.basename(cmd[cmd.index("-m") + 1]) for cmd in executed}
+        return {os.path.basename(evaluate_model_arg(cmd)) for cmd in executed}
 
     def test_discovery_descends_into_mask_version_parent_directory(self, tmp_path):
         """Nested per-region model folds under a mask-version parent are each run."""
@@ -305,7 +305,7 @@ class TestRegionNameResolution:
 
         cmd = self._run(script, crops, out)
 
-        assert os.path.basename(cmd[cmd.index("-m") + 1]) == self.FOLD
+        assert os.path.basename(evaluate_model_arg(cmd)) == self.FOLD
 
     def test_flat_layout_paths_unchanged(self, tmp_path):
         """Regression guard: flat `<Region>_<side>/logs/` layout resolves the same paths."""
@@ -317,7 +317,7 @@ class TestRegionNameResolution:
         assert cmd[cmd.index("-sk") + 1] == os.path.join(mask_dir, "Lskeleton.npy")
         assert cmd[cmd.index("-i") + 1] == os.path.join(mask_dir, "Lskeleton_subject.csv")
         assert cmd[cmd.index("-s") + 1] == os.path.join(str(out), self.REGION, "full_embeddings.csv")
-        assert cmd[cmd.index("-m") + 1].endswith(self.REGION)
+        assert evaluate_model_arg(cmd).endswith(self.REGION)
 
 
 class TestCorticalVersionFlags:
@@ -639,7 +639,7 @@ class TestPerRegionSubjectsFile:
         ):
             script.run()
 
-        cmds = {os.path.basename(cmd[cmd.index("-m") + 1]): cmd for cmd in executed}
+        cmds = {os.path.basename(evaluate_model_arg(cmd)): cmd for cmd in executed}
         assert set(cmds) == set(self.MODEL_NAMES), f"expected one evaluate.py call per region, got {sorted(cmds)}"
         return cmds, mask_dir
 

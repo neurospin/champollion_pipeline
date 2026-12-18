@@ -8,42 +8,27 @@ stays allowed.
 
 REQ-PYTHONIC-BDRABCZUK-F7EE03ADDB6A, -E4EF4855A4EA: neither module source calls a function named chdir.
 REQ-PYTHONIC-BDRABCZUK-AD5613FEB639: morphologist-cli runs with the input directory as cwd.
-REQ-PYTHONIC-BDRABCZUK-41A36519D15F: generate_sulcal_regions.py runs with its own directory as cwd.
+REQ-PYTHONIC-BDRABCZUK-41A36519D15F (revised 2026-12-18, origin/conda_cp): the generate_sulcal_regions crop command
+runs in the working directory of the stage 2 process (no script-directory cwd: cortical_tiles is an installed module).
 REQ-PYTHONIC-BDRABCZUK-83D824016E94, -ECF42A00512C: run() leaves the process cwd as found, on return and on raise.
-REQ-PYTHONIC-BDRABCZUK-4D443088B18B (supersedes -3B5E8BCCDFD1): the champollion-utils pin names a v0.4.2-or-later
-release tag (0.4.2: execute_command(shell=False) returns the child exact exit status,
-TASK-PYTHONIC-BDRABCZUK-4DABAB215371).
+The champollion-utils pin of pyproject.toml (REQ-PYTHONIC-BDRABCZUK-4D443088B18B, REQ-DEPS-BDRABCZUK-3CDB8C323174)
+is superseded: pyproject.toml declares no champollion-utils dependency (tests/test_conda_package_metadata.py).
 """
 
 import ast
 import os
-import re
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-from packaging.requirements import Requirement
-from packaging.utils import canonicalize_name
-from packaging.version import Version
 
 from champollion_pipeline.generate_morphologist_graphs import GenerateMorphologistGraphs
-from champollion_pipeline.run_cortical_tiles import RunCorticalTiles
-from tests.stage2_layout import add_graphs
-
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python 3.10
-    import tomli as tomllib
+from tests.stage2_layout import crop_command_script, run_to_crop_command
 
 pytestmark = pytest.mark.unit  # noqa: V107
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 _PACKAGE_DIR = _REPO_ROOT / "src" / "champollion_pipeline"
-_RELEASE_TAG = re.compile(r"^v(?P<version>\d+\.\d+\.\d+)$")
-_MINIMUM_UTILS = Version("0.4.3")
-_GENERATE_SULCAL_REGIONS = (
-    _REPO_ROOT / "external" / "cortical_tiles" / "cortical_tiles" / "brainvisa" / "generate_sulcal_regions.py"
-)
 
 
 class _SubprocessFailure(RuntimeError):
@@ -89,41 +74,9 @@ def _morphologist(tmp_path: Path) -> GenerateMorphologistGraphs:
     return script
 
 
-def _cortical_tiles(tmp_path: Path) -> RunCorticalTiles:
-    input_dir = tmp_path / "graphs_in"
-    output_dir = tmp_path / "tiles_out"
-    add_graphs(input_dir)
-    output_dir.mkdir()
-    # An existing pipeline config skips the template copy, so generate_sulcal_regions is the only command.
-    (output_dir / "pipeline_loop_2mm.json").write_text("{}", encoding="utf-8")
-    script = RunCorticalTiles()
-    script.parse_args(
-        [
-            str(input_dir),
-            str(output_dir),
-            "--path_to_graph",
-            "graphs",
-            "--path_sk_with_hull",
-            "skeleton",
-            "--njobs",
-            "1",
-        ]
-    )
-    return script
-
-
 def _run_morphologist(script: GenerateMorphologistGraphs, **execute_command):
     with (
         patch.object(script, "_run_input_qc", return_value=["sub-01.nii.gz"]),
-        patch.object(script, "execute_command", **execute_command) as mock_exec,
-    ):
-        return script.run(), mock_exec
-
-
-def _run_cortical_tiles(script: RunCorticalTiles, **execute_command):
-    """run() up to the generate_sulcal_regions call; a non-zero return code stops it there."""
-    with (
-        patch.object(script, "_preflight_check", return_value=True),
         patch.object(script, "execute_command", **execute_command) as mock_exec,
     ):
         return script.run(), mock_exec
@@ -140,16 +93,16 @@ def test_morphologist_cli_receives_input_directory_as_cwd(tmp_path, launch_dir):
     assert mock_exec.call_args.kwargs.get("cwd") == script.args.input
 
 
-def test_generate_sulcal_regions_receives_script_directory_as_cwd(tmp_path, launch_dir):
-    """REQ-PYTHONIC-BDRABCZUK-41A36519D15F."""
-    script = _cortical_tiles(tmp_path)
+def test_generate_sulcal_regions_runs_in_stage_working_directory(tmp_path, launch_dir):
+    """REQ-PYTHONIC-BDRABCZUK-41A36519D15F: no cwd, or the stage 2 process's own working directory."""
+    script = crop_command_script(tmp_path)
 
-    result, mock_exec = _run_cortical_tiles(script, return_value=1)
+    result, mock_exec = run_to_crop_command(script, return_value=1)
 
     assert result == 1
     assert mock_exec.call_count == 1
-    assert str(_GENERATE_SULCAL_REGIONS) in mock_exec.call_args.args[0]
-    assert mock_exec.call_args.kwargs.get("cwd") == str(_GENERATE_SULCAL_REGIONS.parent)
+    assert any("generate_sulcal_regions" in str(part) for part in mock_exec.call_args.args[0])
+    assert mock_exec.call_args.kwargs.get("cwd") in (None, str(launch_dir)), mock_exec.call_args.kwargs
 
 
 def test_morphologist_run_keeps_process_cwd_when_execute_command_raises(tmp_path, launch_dir):
@@ -174,39 +127,19 @@ def test_morphologist_run_keeps_process_cwd_on_return(tmp_path, launch_dir):
 
 def test_cortical_tiles_run_keeps_process_cwd_when_execute_command_raises(tmp_path, launch_dir):
     """REQ-PYTHONIC-BDRABCZUK-ECF42A00512C, raise path."""
-    script = _cortical_tiles(tmp_path)
+    script = crop_command_script(tmp_path)
 
     with pytest.raises(_SubprocessFailure):
-        _run_cortical_tiles(script, side_effect=_SubprocessFailure("generate_sulcal_regions crashed"))
+        run_to_crop_command(script, side_effect=_SubprocessFailure("generate_sulcal_regions crashed"))
 
     assert os.getcwd() == str(launch_dir)
 
 
 def test_cortical_tiles_run_keeps_process_cwd_on_return(tmp_path, launch_dir):
     """REQ-PYTHONIC-BDRABCZUK-ECF42A00512C, return path."""
-    script = _cortical_tiles(tmp_path)
+    script = crop_command_script(tmp_path)
 
-    result, _ = _run_cortical_tiles(script, return_value=1)
+    result, _ = run_to_crop_command(script, return_value=1)
 
     assert result == 1
     assert os.getcwd() == str(launch_dir)
-
-
-def _utils_dependency() -> Requirement:
-    pyproject = tomllib.loads((_REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    requirements = [Requirement(dep) for dep in pyproject["project"]["dependencies"]]
-    utils = [req for req in requirements if canonicalize_name(req.name) == "champollion-utils"]
-    assert len(utils) == 1, f"expected one champollion-utils dependency, got {utils!r}"
-    return utils[0]
-
-
-def test_pyproject_champollion_utils_pins_release_tag_0_4_3_or_later():
-    """REQ-PYTHONIC-BDRABCZUK-4D443088B18B."""
-    url = _utils_dependency().url
-    assert url is not None and url.startswith("git+"), f"{url!r} is not a PEP 508 git direct reference"
-    path = url.split("://", 1)[-1]
-    assert "@" in path, f"{url} does not pin a git ref"
-    ref = path.rsplit("@", 1)[1]
-    tag = _RELEASE_TAG.match(ref)
-    assert tag is not None, f"{url} pins {ref!r}, not a v<MAJOR>.<MINOR>.<PATCH> tag"
-    assert Version(tag["version"]) >= _MINIMUM_UTILS, f"{url} pins {ref}, below v{_MINIMUM_UTILS}"

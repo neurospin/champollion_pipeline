@@ -528,7 +528,10 @@ class RunCorticalTiles(ScriptBuilder):
     def _build_crop_command(
         self, script_mod: str, sk_qc_abs: str, crop_pass: CropPass | None = None, regions: list[str] | None = None
     ) -> list[str]:
-        """Command line of generate_sulcal_regions.py: the run's (-r ``regions`` if given), or a crop pass's. The ``script_mod`` is a module, run through ``python -m <script_mod>``."""
+        """Command line of generate_sulcal_regions: the run's (-r ``regions`` if given), or a crop pass's.
+
+        ``script_mod`` is a module name, run through ``python -m <script_mod>`` with the stage's interpreter.
+        """
         cmd = [
             sys.executable,
             "-m",

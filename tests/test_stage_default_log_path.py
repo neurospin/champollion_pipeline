@@ -11,11 +11,14 @@ derivatives folder comes from derivatives_layout.compute_run_log_derivatives_dir
 - run_cortical_tiles: <output>/cortical_tiles-<CORTICAL_TILES_VERSION> (<output> is the derivatives root);
 - generate_champollion_config: <D>/<dataset>/derivatives/champollion_V1/<masks>;
 - generate_embeddings: <datasets_root>/derivatives/champollion_V1/<masks> (masks as resolved at parse time);
-- train_champollion: <pipeline>/data/<dataset>/derivatives/champollion_V1/<DEFAULT_MASKS_VERSION>.
 
 put_together_embeddings and generate_snapshots parse no dataset root or masks version (user decision
 2026-10-22): their run log lands in <output>/.log/<stage>_<YYYYmmdd-HHMMSS>.log, <output> being
 --output_path (combine) or --output_dir (snapshots).
+
+train_champollion (user decision 2026-12-18): a bare --log writes <output_dir>/.log/training_<YYYYmmdd-HHMMSS>.log,
+<output_dir> being --output_dir; without --output_dir the run log stays outside the pipeline installation (the
+parent of the directory holding the champollion_pipeline package directory), never under <pipeline>/data.
 
 Each test parses a command line, then calls default_log_path(); nothing runs and nothing is written.
 The start time is bracketed by two clock reads, so the expected file name is one of two stamps.
@@ -23,11 +26,12 @@ The start time is bracketed by two clock reads, so the expected file name is one
 
 from datetime import datetime
 from os.path import join
+from pathlib import Path
 
 import pytest
 
+import champollion_pipeline
 from champollion_pipeline.derivatives_layout import (
-    DEFAULT_MASKS_VERSION,
     compute_run_log_derivatives_dir,
     compute_run_log_path,
 )
@@ -37,7 +41,7 @@ from champollion_pipeline.generate_morphologist_graphs import GenerateMorphologi
 from champollion_pipeline.generate_snapshots import GenerateSnapshots
 from champollion_pipeline.put_together_embeddings import PutTogetherEmbeddings
 from champollion_pipeline.run_cortical_tiles import RunCorticalTiles
-from champollion_pipeline.train_champollion import _PIPELINE_DATA_DIR, TrainChampollion
+from champollion_pipeline.train_champollion import TrainChampollion
 
 ROOT = "/data/myproject"
 MASK_VERSION_DIR = join(ROOT, "derivatives", "champollion_V1", "canonical_26")
@@ -132,14 +136,27 @@ def test_embeddings_bare_log_uses_model_version_when_masks_absent():
 # ---------------------------------------------------------------------------
 
 
-# REQ-RUNLOG-BDRABCZUK-142A48F67165
-def test_training_bare_log_writes_under_pipeline_data_mask_version_dir():
-    derivatives_dir = compute_run_log_derivatives_dir(
-        "training", join(_PIPELINE_DATA_DIR, "myproject"), masks_version=DEFAULT_MASKS_VERSION
-    )
-    argv = ["--dataset=myproject", "--region=cingulate_left", "--log"]
-    path, candidates = _default_log_path_and_candidates(TrainChampollion(), argv, "training", derivatives_dir)
+# REQ-RUNLOG-BDRABCZUK-1B8397954877 (supersedes REQ-RUNLOG-BDRABCZUK-142A48F67165)
+def test_training_bare_log_writes_under_output_dir():
+    output_dir = join(MASK_VERSION_DIR, "models", "cingulate_left")
+    argv = ["--dataset=myproject", "--region=cingulate_left", f"--output_dir={output_dir}", "--log"]
+    script = TrainChampollion()
+    script.parse_args(argv)
+    before = datetime.now().astimezone()
+    path = script.default_log_path()
+    after = datetime.now().astimezone()
+    candidates = {join(output_dir, ".log", f"training_{moment:%Y%m%d-%H%M%S}.log") for moment in (before, after)}
     assert path in candidates
+
+
+# REQ-RUNLOG-BDRABCZUK-2EC5402FB428
+def test_training_bare_log_without_output_dir_stays_outside_pipeline_installation(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    installation = Path(champollion_pipeline.__file__).resolve().parent.parent.parent
+    script = TrainChampollion()
+    script.parse_args(["--dataset=myproject", "--region=cingulate_left", "--log"])
+    path = Path(script.default_log_path()).resolve()
+    assert not path.is_relative_to(installation), f"run log {path} lies under the pipeline installation {installation}"
 
 
 # ---------------------------------------------------------------------------

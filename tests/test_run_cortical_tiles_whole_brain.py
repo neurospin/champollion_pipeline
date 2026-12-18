@@ -204,7 +204,7 @@ class TestWholeBrainGeneration:
         _, _, _, mock_exec, _, _, _ = self._run(temp_dir)
 
         crop_calls = [
-            c for c in mock_exec.call_args_list if any("generate_sulcal_regions.py" in str(arg) for arg in c[0][0])
+            c for c in mock_exec.call_args_list if any("generate_sulcal_regions" in str(arg) for arg in c[0][0])
         ]
         assert len(crop_calls) == 1
 

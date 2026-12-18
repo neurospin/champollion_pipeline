@@ -16,7 +16,7 @@ import tempfile
 import warnings
 from datetime import datetime
 from io import StringIO
-from os.path import abspath, dirname, exists, join
+from os.path import abspath, exists, join
 from pathlib import Path
 
 from champollion.metrics.cka_coherence import CKACoherenceTester, test_models_coherence_from_directory
@@ -276,7 +276,6 @@ class GenerateEmbeddings(ScriptBuilder):
             tmpdir = self._make_regions_tmpdir(self.args.models_path)
             self.args.models_path = tmpdir
 
-        script_dir = dirname(abspath(__file__))
         evaluate_script = "champollion.evaluate"
 
         datasets_root = self.args.datasets_root.rstrip("/")

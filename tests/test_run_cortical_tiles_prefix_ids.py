@@ -23,7 +23,7 @@ pytestmark = pytest.mark.unit  # noqa: V107
 
 LOGGER_NAME = "champollion_pipeline.run_cortical_tiles"
 ALLOW_FLAG = "--allow-prefix-ids"
-CORTICAL_TILES_SCRIPT = "generate_sulcal_regions.py"
+CORTICAL_TILES_SCRIPT = "generate_sulcal_regions"
 
 
 def _layout(input_dir: Path, folders, files=()) -> None:
@@ -63,7 +63,7 @@ def _ran_cortical_tiles(execute: MagicMock) -> bool:
     """True when one execute_command call launched generate_sulcal_regions.py."""
     for call in execute.call_args_list:
         command = call.args[0] if call.args else call.kwargs.get("cmd", [])
-        if any(str(part).endswith(CORTICAL_TILES_SCRIPT) for part in command):
+        if any(CORTICAL_TILES_SCRIPT in str(part) for part in command):
             return True
     return False
 

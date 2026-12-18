@@ -57,7 +57,7 @@ from tests.stage2_layout import (
 )
 
 _MODULE = "champollion_pipeline.run_cortical_tiles"
-_CROP_SCRIPT = "generate_sulcal_regions.py"
+_CROP_SCRIPT = "generate_sulcal_regions"
 _CROP_STEP = "generate_crops"
 _USAGE_STATUS = 2
 _FAILED_STATUS = 1

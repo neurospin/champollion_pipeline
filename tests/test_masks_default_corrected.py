@@ -28,6 +28,7 @@ synthetic trees under tmp_path, the Hugging Face strategy is a mock. Synthetic s
 """
 
 import dataclasses
+import importlib.util
 import logging
 import re
 from pathlib import Path
@@ -339,10 +340,13 @@ class TestSupersededDefaults:
         assert args.masks == NEW_DEFAULT
 
     def test_config_cli_defaults(self):
-        """REQ-MCPCLI-BDRABCZUK-C840CC1D1DFE (supersedes 5FC9DCCFB22C)."""
+        """REQ-MCPCLI-BDRABCZUK-063A168E62CF: --champollion_loc defaults to the directory holding the importable
+        champollion package directory (user decision 2026-12-18, origin/conda_cp)."""
         namespace = vars(GenerateChampollionConfig().parser.parse_args(["/crops", "--dataset", "MYDATASET"]))
         champollion_loc = Path(namespace.pop("champollion_loc")).resolve()
-        assert champollion_loc == (REPO_ROOT / "external" / "champollion_V1").resolve()
+        spec = importlib.util.find_spec("champollion")
+        assert spec is not None and spec.origin is not None, "champollion is not importable"
+        assert champollion_loc == Path(spec.origin).resolve().parent.parent
         expected = {
             "masks": NEW_DEFAULT,
             "localization": "local",

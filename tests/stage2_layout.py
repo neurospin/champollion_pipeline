@@ -202,3 +202,28 @@ def run_on_config(input_dir, output_dir, config_data, *extra_args):
     config_path.write_text(json.dumps(config_data))
     run_mocked(parsed_script(input_dir, output_dir, *extra_args))
     return json.loads(config_path.read_text())
+
+
+def crop_command_script(root):
+    """A RunCorticalTiles on <root>/graphs_in (one subject's graphs) and <root>/tiles_out, with --njobs 1.
+
+    An existing pipeline_loop_2mm.json skips the template copy, so generate_sulcal_regions is its only command.
+    """
+    input_dir = Path(root) / "graphs_in"
+    output_dir = Path(root) / "tiles_out"
+    add_graphs(input_dir)
+    output_dir.mkdir()
+    (output_dir / TEMPLATE_CONFIG.name).write_text("{}", encoding="utf-8")
+    return parsed_script(input_dir, output_dir, "--njobs", "1")
+
+
+def run_to_crop_command(script, **execute_command):
+    """run() up to the generate_sulcal_regions call; a non-zero return code stops it there.
+
+    Returns (run() result, the execute_command mock built from ``execute_command``).
+    """
+    with (
+        patch.object(script, "_preflight_check", return_value=True),
+        patch.object(script, "execute_command", **execute_command) as mock_exec,
+    ):
+        return script.run(), mock_exec

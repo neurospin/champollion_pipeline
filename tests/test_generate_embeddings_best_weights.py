@@ -20,6 +20,7 @@ import pytest
 import torch
 
 from champollion_pipeline.generate_embeddings import GenerateEmbeddings
+from tests.region_model_dirs import evaluate_model_arg
 
 pytestmark = pytest.mark.unit  # noqa: V107
 
@@ -107,7 +108,7 @@ class FakeEvaluate:
         self.calls: list[dict] = []
 
     def __call__(self, cmd, **_kwargs):
-        model_arg = cmd[cmd.index("-m") + 1]
+        model_arg = evaluate_model_arg(cmd)
         ckpts = sorted(Path(p) for p in Path(model_arg).glob("logs/lightning_logs/version_0/checkpoints/*.ckpt"))
         config = Path(model_arg) / ".hydra" / "config.yaml"
         self.calls.append(

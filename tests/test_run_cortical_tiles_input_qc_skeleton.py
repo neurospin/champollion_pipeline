@@ -47,7 +47,7 @@ CLI_PY = REPO_DIR / "src" / "champollion_pipeline" / "cli.py"
 CROP_SCRIPT_DIR = REPO_DIR / "external/cortical_tiles/cortical_tiles/brainvisa"
 
 LOGGER_NAME = "champollion_pipeline.run_cortical_tiles"
-CROP_SCRIPT = "generate_sulcal_regions.py"
+CROP_SCRIPT = "generate_sulcal_regions"
 QC_FILE = "input_qc.tsv"
 CROP_QC_FILE = "crop_qc.tsv"
 GRAPH_FOLDER = "graphs"

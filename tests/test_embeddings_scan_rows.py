@@ -20,6 +20,7 @@ from champollion_pipeline.generate_embeddings import GenerateEmbeddings
 from champollion_pipeline.put_together_embeddings import PutTogetherEmbeddings
 from champollion_pipeline.utils.lib import CORTICAL_TILES_VERSION
 from champollion_pipeline.utils.qc_report import ID_COLUMN, QC_COLUMN, REASON_COLUMN, read_qc_tsv, write_qc_tsv
+from tests.region_model_dirs import evaluate_model_arg
 from tests.stage2_layout import add_crops, crop_csv
 from tests.test_generate_champollion_config_input_qc import _add_cohort, _crops_dir
 from tests.test_generate_champollion_config_input_qc import _run_stage as _run_config_stage
@@ -90,7 +91,7 @@ class _V1Evaluate:
         self.subject_csvs: dict[str, Path] = {}
 
     def __call__(self, cmd, **_kwargs):
-        model = Path(cmd[cmd.index("-m") + 1]).name
+        model = Path(evaluate_model_arg(cmd)).name
         subjects_path = Path(cmd[cmd.index("-i") + 1])
         self.subject_csvs[model] = subjects_path
         with open(subjects_path, encoding="utf-8", newline="") as handle:

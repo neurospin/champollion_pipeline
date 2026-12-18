@@ -9,9 +9,10 @@ its key changes, so the key must cover exactly what shapes that environment:
 - the pixi release checksum, ``E2E_PIXI_SHA256`` in ``scripts/e2e/e2e.env``
   (user decision 2026-10-28, TASK-E2ECI-BDRABCZUK-1D146FD37178: the eighth
   input, hashed right after E2E_PIXI_VERSION);
-- the champollion_utils pin, the ``champollion-utils`` dependency specifier in
-  ``pyproject.toml`` (champollion_utils is not in ``pixi.lock``: the pixi tasks
-  clone it as an unpinned sibling, so the pinned git reference is the input);
+- the champollion_utils pin, the ``champollion-utils`` version specifier of the
+  ``[package.run-dependencies]`` table of ``pixi.toml`` (champollion_utils is not in
+  ``pixi.lock``: the default environment installs the sibling clone; user decision
+  2026-12-18, origin/conda_cp: pyproject.toml declares no champollion-utils);
 - the submodule dependency manifests: ``external/champollion_V1/setup.py``,
   ``external/cortical_tiles/setup.py`` and
   ``external/cortical_tiles/cortical_tiles/info.py`` (the submodules have no
@@ -59,19 +60,26 @@ BASH = shutil.which("bash")
 
 KEY_LINE = re.compile(r"[0-9a-f]{12}\n")
 PIXI_SHA256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-UTILS_PIN = "champollion-utils @ git+https://github.com/neurospin/champollion_utils.git@v0.3.0"
+UTILS_PIN = 'champollion-utils = ">=0.5.0,<0.6"'
 
 PIXI_LOCK = "version: 6\nenvironments:\n  default:\n    packages:\n      - conda: numpy-2.1.0.conda\n"
-PYPROJECT = f"""[project]
+PYPROJECT = """[project]
 name = "champollion-pipeline"
 version = "0.2.32"
 dependencies = [
-    "{UTILS_PIN}",
     "scipy>=1.10",
 ]
 
 [tool.ruff]
 line-length = 120
+"""
+PIXI_TOML = f"""[workspace]
+name = "champollion-pipeline"
+requires-pixi = ">=0.80.0"
+
+[package.run-dependencies]
+python = ">=3.10"
+{UTILS_PIN}
 """
 E2E_ENV = (
     """# fake settings file
@@ -89,7 +97,7 @@ DOCKERFILE_BASE = "FROM ubuntu:22.04\nRUN apt-get install -y curl git\nARG PIXI_
 
 FILES = {
     "pixi.lock": PIXI_LOCK,
-    "pixi.toml": '[workspace]\nname = "champollion"\nrequires-pixi = ">=0.80.0"\n',
+    "pixi.toml": PIXI_TOML,
     "pyproject.toml": PYPROJECT,
     "scripts/e2e/e2e.env": E2E_ENV,
     "external/champollion_V1/setup.py": V1_SETUP,
@@ -183,6 +191,18 @@ def _pixi_toml(root: Path) -> None:
     (root / "pixi.toml").write_text((root / "pixi.toml").read_text() + '\n[tasks]\nnew = "echo"\n')
 
 
+def _pixi_other_run_dependency(root: Path) -> None:
+    _edit(root, "pixi.toml", 'python = ">=3.10"', 'python = ">=3.11"')
+
+
+def _pyproject_utils_pin(root: Path) -> None:
+    _edit(root, "pyproject.toml", '    "scipy>=1.10",\n', '    "champollion-utils>=0.4",\n    "scipy>=1.10",\n')
+
+
+def _pyproject_removed(root: Path) -> None:
+    (root / "pyproject.toml").unlink()
+
+
 def _other_setting(root: Path) -> None:
     _edit(root, "scripts/e2e/e2e.env", "E2E_ENV_SIF_KEEP=3", "E2E_ENV_SIF_KEEP=4")
 
@@ -210,6 +230,9 @@ OUTSIDE_CHANGES: dict[str, Callable[[Path], None]] = {
     "pyproject-other-dependency": _other_dependency,
     "pyproject-tool-setting": _ruff_setting,
     "pixi-toml-task": _pixi_toml,
+    "pixi-toml-other-run-dependency": _pixi_other_run_dependency,
+    "pyproject-utils-pin": _pyproject_utils_pin,
+    "pyproject-removed": _pyproject_removed,
     "e2e-env-other-key": _other_setting,
     "pipeline-source": _pipeline_source,
     "submodule-source": _submodule_source,
@@ -286,16 +309,12 @@ def test_pixi_sha256_change_changes_key(tmp_path):
 # --- REQ-E2ECI-BDRABCZUK-164DB7DC9CA3: champollion_utils pin --------------------
 
 
-@pytest.mark.parametrize(
-    "new_ref",
-    ["v0.3.1", "4f2c9a1e0b7d3c5a6e8f9012ab34cd56ef7890ab"],
-    ids=["tag", "commit"],
-)
-def test_utils_pin_change_changes_key(tmp_path, new_ref):
+@pytest.mark.parametrize("new_spec", [">=0.5.1,<0.6", "==0.5.2"], ids=["lower-bound", "exact"])
+def test_utils_pin_change_changes_key(tmp_path, new_spec):
     root = _make_root(tmp_path / "repo")
     before = _key(root)
-    _edit(root, "pyproject.toml", "champollion_utils.git@v0.3.0", f"champollion_utils.git@{new_ref}")
-    assert _key(root) != before, f"pinning champollion-utils to {new_ref} left the key unchanged"
+    _edit(root, "pixi.toml", UTILS_PIN, f'champollion-utils = "{new_spec}"')
+    assert _key(root) != before, f"pinning champollion-utils to {new_spec} left the key unchanged"
 
 
 # --- REQ-E2ECI-BDRABCZUK-9D9C0E6FF09D: submodule dependency manifests -----------
@@ -342,7 +361,7 @@ def _drop_pixi_sha256(root: Path) -> None:
 
 
 def _drop_utils_pin(root: Path) -> None:
-    _edit(root, "pyproject.toml", f'    "{UTILS_PIN}",\n', "")
+    _edit(root, "pixi.toml", f"{UTILS_PIN}\n", "")
 
 
 def _remover(rel: str) -> Callable[[Path], None]:
@@ -354,7 +373,7 @@ ABSENT_INPUTS: dict[str, tuple[Callable[[Path], None], str]] = {
     "e2e.env": (_remover("scripts/e2e/e2e.env"), "e2e.env"),
     "E2E_PIXI_VERSION": (_drop_pixi_version, "E2E_PIXI_VERSION"),
     "E2E_PIXI_SHA256": (_drop_pixi_sha256, "E2E_PIXI_SHA256"),
-    "pyproject.toml": (_remover("pyproject.toml"), "pyproject.toml"),
+    "pixi.toml": (_remover("pixi.toml"), "pixi.toml"),
     "champollion-utils": (_drop_utils_pin, "champollion-utils"),
     "champollion_V1-setup": (_remover("external/champollion_V1/setup.py"), "external/champollion_V1/setup.py"),
     "cortical_tiles-setup": (_remover("external/cortical_tiles/setup.py"), "external/cortical_tiles/setup.py"),

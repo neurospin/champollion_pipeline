@@ -19,6 +19,7 @@ from datetime import datetime
 from os.path import abspath, dirname, exists, isfile, join
 from typing import NamedTuple
 
+import champollion
 import numpy as np
 import yaml
 from champollion_utils.script_builder import ScriptBuilder
@@ -51,7 +52,6 @@ from champollion_pipeline.utils.region_masks import (
     split_region_model_name,
 )
 from champollion_pipeline.utils.resource_copy import replace_with_writable_copy
-import champollion
 
 logger = logging.getLogger(__name__)
 

@@ -597,7 +597,7 @@ class TestRunPerRegion:
         script.execute_command = lambda cmd, shell=False: calls.append(cmd) or 0
         script._run_per_region("evaluate.py", str(crops), str(tmp_path / "out"))
         cmd = calls[0]
-        assert cmd[1] == "evaluate.py"
+        assert cmd[1:3] == ["-m", "evaluate.py"], f"command does not run the evaluate module: {cmd[:3]}"
         assert cmd[cmd.index("-sk") + 1].endswith("S.Or./mask/Lskeleton.npy")
         assert cmd[cmd.index("-i") + 1].endswith("S.Or./mask/Lskeleton_subject.csv")
 
