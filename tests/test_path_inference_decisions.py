@@ -1,8 +1,9 @@
 """Tests of the user decisions of 2026-11-10 on infer_paths.
 
 Q1 (superseded 2026-11-26 by TASK-ARGDISC-BDRABCZUK-1601F53514C5, user rule "any .arg is a graph"): graphs in
-several graph folders are no error and no pick: path inference sets no graph folder path. Q2: a Morphologist input
-with no derivatives folder above it, or a single subject, gives no dataset root unless --datasets-root is set.
+several graph folders are no error and no pick: path inference sets no graph folder path. Q2 (superseded 2026-12-17
+by TASK-OUTDEFAULT-BDRABCZUK-604EAA13C69F, REQ-OUTDEFAULT-BDRABCZUK-717008C37A28): infer_paths infers no dataset root
+and raises no root error; the dataset root comes back as given, empty included, whatever the input.
 Q3 and Q4: models_path and sk_qc_path come back as given.
 """
 
@@ -12,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from champollion_pipeline.config import DatasetConfig, PipelineConfig
-from champollion_pipeline.path_inference import DatasetRootNotInferable, infer_paths
+from champollion_pipeline.path_inference import infer_paths
 from champollion_pipeline.utils.input_kind import InputKind
 
 MORPHOLOGIST_6 = "derivatives/morphologist-6.0"
@@ -82,9 +83,23 @@ def _single_subject_input(tmp_path: Path) -> Path:
     return subjects / "s1"
 
 
-NO_ROOT_INPUTS = [
-    pytest.param(_no_derivatives_input, id="no_derivatives"),
-    pytest.param(_single_subject_input, id="single_subject"),
+def _morphologist_dataset_root(tmp_path: Path) -> Path:
+    """Return a dataset root holding its subjects below derivatives."""
+    return _morphologist_root(tmp_path, {"s1": [GRAPHS], "s2": [GRAPHS]})
+
+
+def _morphologist_subjects_folder(tmp_path: Path) -> Path:
+    """Return the subjects folder of a dataset root, given as the input itself."""
+    return _morphologist_dataset_root(tmp_path) / MORPHOLOGIST_6
+
+
+# (input kind, input maker): the shapes that inferred or refused a dataset root before 2026-12-17.
+ROOT_INPUTS = [
+    pytest.param(InputKind.T1, _t1_input, id="t1"),
+    pytest.param(InputKind.MORPHOLOGIST, _morphologist_dataset_root, id="morphologist_dataset_root"),
+    pytest.param(InputKind.MORPHOLOGIST, _morphologist_subjects_folder, id="morphologist_subjects_folder"),
+    pytest.param(InputKind.MORPHOLOGIST, _no_derivatives_input, id="no_derivatives"),
+    pytest.param(InputKind.MORPHOLOGIST, _single_subject_input, id="single_subject"),
 ]
 UNTOUCHED_VALUES = [pytest.param("", id="empty"), pytest.param("/data/given/value", id="set")]
 KINDS = [pytest.param(InputKind.T1, id="t1"), pytest.param(InputKind.MORPHOLOGIST, id="morphologist")]
@@ -108,34 +123,15 @@ def test_several_graph_folders_set_no_graph_folder(
     assert result.dataset.path_to_graph is None
 
 
-def test_root_not_inferable_without_derivatives(tmp_path: Path) -> None:
-    """A subjects folder with no derivatives folder above it gives no dataset root."""
-    with pytest.raises(DatasetRootNotInferable) as caught:
-        infer_paths(PipelineConfig(), str(_no_derivatives_input(tmp_path)), InputKind.MORPHOLOGIST)
-    assert isinstance(caught.value, ValueError)
-
-
-def test_root_not_inferable_from_single_subject(tmp_path: Path) -> None:
-    """A single subject has no subjects folder, so no dataset root, even below a derivatives folder."""
-    with pytest.raises(DatasetRootNotInferable):
-        infer_paths(PipelineConfig(), str(_single_subject_input(tmp_path)), InputKind.MORPHOLOGIST)
-
-
-@pytest.mark.parametrize("make_input", NO_ROOT_INPUTS)
-def test_root_not_inferable_names_datasets_root(tmp_path: Path, make_input: Callable[[Path], Path]) -> None:
-    """The error tells the user which option gives the dataset root."""
-    with pytest.raises(DatasetRootNotInferable, match="--datasets-root"):
-        infer_paths(PipelineConfig(), str(make_input(tmp_path)), InputKind.MORPHOLOGIST)
-
-
-@pytest.mark.parametrize("make_input", NO_ROOT_INPUTS)
-def test_set_datasets_root_raises_no_root_error(tmp_path: Path, make_input: Callable[[Path], Path]) -> None:
-    """With --datasets-root set, the same inputs run; the graph folder stays unset."""
-    explicit = str(tmp_path / "given_root")
-    config = PipelineConfig(dataset=DatasetConfig(datasets_root=explicit))
-    result = infer_paths(config, str(make_input(tmp_path)), InputKind.MORPHOLOGIST)
-    assert result.dataset.datasets_root == explicit
-    assert result.dataset.path_to_graph is None
+@pytest.mark.parametrize(("kind", "make_input"), ROOT_INPUTS)
+@pytest.mark.parametrize("value", UNTOUCHED_VALUES)
+def test_datasets_root_returned_unchanged(
+    tmp_path: Path, kind: InputKind, make_input: Callable[[Path], Path], value: str
+) -> None:
+    """Path inference neither fills nor replaces datasets_root, and raises no root error, whatever the input."""
+    config = PipelineConfig(dataset=DatasetConfig(datasets_root=value))
+    result = infer_paths(config, str(make_input(tmp_path)), kind)
+    assert result.dataset.datasets_root == value
 
 
 @pytest.mark.parametrize("kind", KINDS)

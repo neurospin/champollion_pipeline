@@ -414,8 +414,9 @@ class GenerateMorphologistGraphs(ScriptBuilder):
         return left_out
 
     def compute_input_qc_rows(self) -> list[dict[str, object]]:  # noqa: V103 - used by plan_mode
-        """The rows the input QC of run() would write to input_qc.tsv; [] when run() stops before it. Writes nothing."""
-        if not self.validate_paths([self.args.input, self.args.output]):
+        """The rows the input QC of run() would write to input_qc.tsv; [] when run() stops before it. Writes nothing.
+        The output folder is not checked: an absent one gives the rows written once the run created it."""
+        if not self.validate_paths([self.args.input]):
             return []
         return self._compute_input_qc(self._get_input_files())[0]
 

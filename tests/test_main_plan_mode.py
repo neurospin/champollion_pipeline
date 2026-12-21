@@ -277,6 +277,20 @@ def test_plan_leaves_the_file_tree_unchanged(main_module, monkeypatch, tmp_path,
 
 @pytest.mark.usefixtures("no_stage_run")
 @pytest.mark.parametrize("kind", INPUT_KINDS)
+def test_plan_on_a_configless_first_run_creates_no_folder_below_data_path(main_module, monkeypatch, tmp_path, kind):
+    """REQ-OUTDEFAULT-BDRABCZUK-3B4A84FFEF45 (user decision 2026-12-17), REQ-GUI-BDRABCZUK-12416E6F3CF1: a config-less
+    first run (no --datasets-root, the default root <data_path>/<dataset name> not created yet): --plan treats the
+    output folder the run would create as valid without creating it, so <data_path> still does not exist afterwards."""
+    config = _config(main_module, tmp_path, _dataset(kind, tmp_path))
+    data_path = Path(config.data_path)
+    assert not data_path.exists(), f"precondition: {data_path} exists before the plan"
+    _plan(main_module, monkeypatch, config)
+    created = sorted(str(path.relative_to(tmp_path)) for path in data_path.rglob("*")) if data_path.exists() else []
+    assert not data_path.exists(), f"--plan created {data_path} (entries below it: {created})"
+
+
+@pytest.mark.usefixtures("no_stage_run")
+@pytest.mark.parametrize("kind", INPUT_KINDS)
 def test_plan_input_kind_names_the_routed_kind(main_module, monkeypatch, tmp_path, kind):
     """REQ-GUI-BDRABCZUK-50CCA8104A1D: input_kind is the --input-kind value of the kind the input is routed as."""
     plan = _plan(main_module, monkeypatch, _config(main_module, tmp_path, _dataset(kind, tmp_path)))

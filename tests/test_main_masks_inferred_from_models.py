@@ -171,12 +171,20 @@ def _stage_argv(main_module, config, stage_class_name: str) -> list[str]:
     return list(stage.build_args())
 
 
+def _data_path(tmp_path: Path) -> Path:
+    """--data-path of every config-less run here, so its dataset root lies below tmp_path, not below the checkout."""
+    return tmp_path / "data"
+
+
 def _run_main(main_module, monkeypatch, tmp_path: Path, models: Path, *extra: str):
-    """Run main() config-less on a synthetic T1 input with --models-path models; return (config ran, input root)."""
+    """Run main() config-less on a synthetic T1 input with --models-path models; return (config ran, dataset root).
+
+    The dataset root of a config-less run is <data_path>/<input folder name> (REQ-OUTDEFAULT-BDRABCZUK-C0786A4E9D4E).
+    """
     raw = make_t1_input(tmp_path)
-    cli_args = (str(raw), "--models-path", str(models), *extra)
+    cli_args = (str(raw), "--models-path", str(models), "--data-path", str(_data_path(tmp_path)), *extra)
     config = ran_config(main_runner(main_module, monkeypatch)(*cli_args), cli_args)
-    return config, raw
+    return config, _data_path(tmp_path) / raw.name
 
 
 def _stage_folders(main_module, config) -> dict[str, str]:
@@ -268,8 +276,8 @@ class TestMapRunArgvAccepted:
     @pytest.mark.parametrize("stage_class_name", list(MAP_STAGES))
     def test_stage_parser_accepts_argv(self, main_module, monkeypatch, tmp_path, stage_class_name):
         models = _model_set(tmp_path, "mixed_set", _mixed_versions())
-        config, raw = _run_main(main_module, monkeypatch, tmp_path, models)
-        (raw / "derivatives" / "morphologist-6.0").mkdir(parents=True, exist_ok=True)
+        config, root = _run_main(main_module, monkeypatch, tmp_path, models)
+        (root / "derivatives" / "morphologist-6.0").mkdir(parents=True, exist_ok=True)
         argv = _stage_argv(main_module, config, stage_class_name)
         script = STAGE_PARSERS[stage_class_name]()
         with patch("champollion_utils.script_builder.check_for_updates", lambda *a, **k: None):
@@ -284,8 +292,8 @@ class TestUniformSetFolders:
 
     def test_stage_4_to_6_folders_under_set_version(self, main_module, monkeypatch, tmp_path):
         models = _model_set(tmp_path, "uniform_set", _uniform_versions(C25))
-        config, raw = _run_main(main_module, monkeypatch, tmp_path, models)
-        tree = (raw / "derivatives" / "champollion_V1" / C25).resolve()
+        config, root = _run_main(main_module, monkeypatch, tmp_path, models)
+        tree = (root / "derivatives" / "champollion_V1" / C25).resolve()
         for name, folder in _stage_folders(main_module, config).items():
             assert Path(folder).resolve().is_relative_to(tree), f"{name} {folder!r} not under {tree}"
 
@@ -295,8 +303,8 @@ class TestMixedSetFolders:
 
     def test_stage_4_to_6_folders_under_one_label(self, main_module, monkeypatch, tmp_path):
         models = _model_set(tmp_path, "mixed_set", _mixed_versions())
-        config, raw = _run_main(main_module, monkeypatch, tmp_path, models)
-        tree = (raw / "derivatives" / "champollion_V1").resolve()
+        config, root = _run_main(main_module, monkeypatch, tmp_path, models)
+        tree = (root / "derivatives" / "champollion_V1").resolve()
         labels = {}
         for name, folder in _stage_folders(main_module, config).items():
             path = Path(folder).resolve()
@@ -361,10 +369,10 @@ class TestMixedSetRunLabel:
 
     def test_stage_4_to_6_folders_under_joined_label(self, main_module, monkeypatch, tmp_path):
         models = _model_set(tmp_path, "mixed_set", _mixed_versions())
-        config, raw = _run_main(main_module, monkeypatch, tmp_path, models)
+        config, root = _run_main(main_module, monkeypatch, tmp_path, models)
         label = _run_label(_resolved_map(models))
         assert label == f"{C25}{LABEL_SEPARATOR}{C26}", f"fixture map gives the label {label!r}"
-        tree = (raw / "derivatives" / "champollion_V1" / label).resolve()
+        tree = (root / "derivatives" / "champollion_V1" / label).resolve()
         for name, folder in _stage_folders(main_module, config).items():
             assert Path(folder).resolve().is_relative_to(tree), f"{name} {folder!r} not under {tree}"
 
@@ -521,13 +529,14 @@ class TestStageSelectionKeepsFolders:
         models = _model_set(tmp_path, f"{set_kind}_set", versions)
         raw = make_t1_input(tmp_path)
         runner = main_runner(main_module, monkeypatch)
-        default_args = (str(raw), "--models-path", str(models))
+        default_args = (str(raw), "--models-path", str(models), "--data-path", str(_data_path(tmp_path)))
         selected_args = (*default_args, "--stages", *STAGES_5_AND_6)
         default_run = ran_config(runner(*default_args), default_args)
         selected_run = ran_config(runner(*selected_args), selected_args)
         assert [name for name, on in selected_run.stages.items() if on] == list(STAGES_5_AND_6)
         selected = _stages_5_and_6_folders(main_module, selected_run)
-        tree = (raw / "derivatives" / "champollion_V1" / _run_label(_resolved_map(models))).resolve()
+        root = _data_path(tmp_path) / raw.name
+        tree = (root / "derivatives" / "champollion_V1" / _run_label(_resolved_map(models))).resolve()
         for name, folder in selected.items():
             assert Path(folder).resolve().is_relative_to(tree), f"{name} {folder!r} not under {tree}"
         assert selected == _stages_5_and_6_folders(main_module, default_run)

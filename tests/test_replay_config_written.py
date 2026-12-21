@@ -236,6 +236,15 @@ def _both_input(tmp_path: Path) -> Path:
     return make_morphologist_input(tmp_path, "both", with_t1=True)
 
 
+def _configless_args(input_path: Path, tmp_path: Path) -> tuple[str, ...]:
+    """A config-less run of input_path whose dataset root is <tmp_path>/data/<input folder name>.
+
+    Without --config, OUTPUT, --output-path and --datasets-root the root is <data_path>/<dataset name>
+    (TASK-OUTDEFAULT-BDRABCZUK-604EAA13C69F); --data-path keeps it, and the replay file, out of the repository.
+    """
+    return (str(input_path), "--data-path", str(tmp_path / "data"))
+
+
 def _cli_args(tmp_path: Path) -> tuple[str, ...]:
     return (
         "--outputs-path",
@@ -260,7 +269,7 @@ def _cli_args(tmp_path: Path) -> tuple[str, ...]:
 @pytest.mark.unit
 @pytest.mark.parametrize("case", ["command_line", "configless_input"])
 def test_replay_run_rebuilds_the_configuration(run_main, tmp_path, case):
-    args = _cli_args(tmp_path) if case == "command_line" else (str(_t1_input(tmp_path)),)
+    args = _cli_args(tmp_path) if case == "command_line" else _configless_args(_t1_input(tmp_path), tmp_path)
     first = run_main(*args).configs[0]
     replay = _the_replay(_logs_folder(first))
     second = run_main("--config", str(replay)).configs[0]
@@ -312,9 +321,9 @@ def test_replay_holds_the_effective_configuration(run_main, prompt, tmp_path, ca
         )
         args = ("--config", str(yaml_file), "--njobs", "7")
     elif case == "configless_t1":
-        args = (str(_t1_input(tmp_path)),)
+        args = _configless_args(_t1_input(tmp_path), tmp_path)
     else:
-        args = (str(_both_input(tmp_path)),)
+        args = _configless_args(_both_input(tmp_path), tmp_path)
     handed = run_main(*args).configs[0]
     if case == "yaml_and_command_line":
         assert (handed.dataset.njobs, handed.dataset.labels) == (7, ["Age", "Sex"]), (
@@ -396,7 +405,7 @@ def test_replay_keeps_subject_relative_paths(run_main, tmp_path):
 
 @pytest.mark.unit
 def test_replay_of_prompted_run_shows_no_prompt(run_main, prompt, tmp_path):
-    first = run_main(str(_both_input(tmp_path))).configs[0]
+    first = run_main(*_configless_args(_both_input(tmp_path), tmp_path)).configs[0]
     assert prompt.asked, "the input kind prompt was not shown for an input holding both kinds"
     replay = _the_replay(_logs_folder(first))
     prompt.asked.clear()

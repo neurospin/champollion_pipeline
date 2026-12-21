@@ -98,12 +98,17 @@ def test_sourcedata_batch_error_names_first_sourcedata_t1(main_module, monkeypat
 
 @pytest.mark.unit
 def test_input_inside_sourcedata_runs_stage1(main_module, monkeypatch, tmp_path):
+    """An input inside sourcedata is no ambiguity: stage 1 runs, its output root is <data_path>/<input name>
+    (REQ-OUTDEFAULT-BDRABCZUK-C0786A4E9D4E)."""
     _batch(monkeypatch)
     sourcedata = _sourcedata_dataset(tmp_path) / "sourcedata"
     assert sourcedata_t1_files(str(sourcedata)) == []
-    status, argv = _run_stages(main_module, monkeypatch, _config(main_module, tmp_path, sourcedata))
+    data_path = tmp_path / "data"
+    config = _config(main_module, tmp_path, sourcedata)
+    status, argv = _run_stages(main_module, monkeypatch, config, "--data-path", str(data_path))
     assert STAGE1 in argv, f"stage 1 did not run on an input inside sourcedata (exit status {status})"
-    assert argv[STAGE1][1] == str(sourcedata), f"stage 1 output root {argv[STAGE1][1]!r}"
+    expected = data_path / sourcedata.name
+    assert argv[STAGE1][1] == str(expected), f"stage 1 output root {argv[STAGE1][1]!r}, expected {expected}"
 
 
 # ====================== Two Morphologist outputs ======================

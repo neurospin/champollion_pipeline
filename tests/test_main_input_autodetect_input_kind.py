@@ -80,11 +80,16 @@ def test_set_input_kind_asks_nothing(main_module, monkeypatch, tmp_path, dataset
 @pytest.mark.unit
 @pytest.mark.parametrize("dataset", ["both", "sourcedata", "t1"])
 def test_input_kind_t1_runs_stage1_on_input(main_module, monkeypatch, tmp_path, dataset):
+    """--input-kind t1 runs stage 1 on the input, its output root is <data_path>/<input name>
+    (REQ-OUTDEFAULT-BDRABCZUK-C0786A4E9D4E)."""
     _batch(monkeypatch)
     root = DATASETS[dataset](tmp_path)
-    status, argv = _run_stages(main_module, monkeypatch, _config(main_module, tmp_path, root), INPUT_KIND_OPTION, "t1")
+    data_path = tmp_path / "data"
+    config = _config(main_module, tmp_path, root)
+    status, argv = _run_stages(main_module, monkeypatch, config, INPUT_KIND_OPTION, "t1", "--data-path", str(data_path))
     assert STAGE1 in argv, f"stage 1 did not run with input_kind t1 (exit status {status})"
-    assert argv[STAGE1][1] == str(root), f"stage 1 output root {argv[STAGE1][1]!r}"
+    expected = data_path / root.name
+    assert argv[STAGE1][1] == str(expected), f"stage 1 output root {argv[STAGE1][1]!r}, expected {expected}"
 
 
 @pytest.mark.unit

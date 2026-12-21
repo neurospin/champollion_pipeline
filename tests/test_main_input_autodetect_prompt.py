@@ -66,12 +66,17 @@ def test_sourcedata_prompt_shows_first_sourcedata_t1(main_module, monkeypatch, t
 @pytest.mark.unit
 @pytest.mark.parametrize("dataset", ["both", "sourcedata"])
 def test_prompt_answer_t1_runs_stage1_on_input(main_module, monkeypatch, tmp_path, dataset):
+    """The prompt answer t1 runs stage 1 on the input, its output root is <data_path>/<input name>
+    (REQ-OUTDEFAULT-BDRABCZUK-C0786A4E9D4E)."""
     terminal = _terminal(monkeypatch, "t1")
     root = DATASETS[dataset](tmp_path)
-    status, argv = _run_stages(main_module, monkeypatch, _config(main_module, tmp_path, root))
+    data_path = tmp_path / "data"
+    config = _config(main_module, tmp_path, root)
+    status, argv = _run_stages(main_module, monkeypatch, config, "--data-path", str(data_path))
     assert terminal.stdin.reads, f"no answer was read on a terminal for the {dataset} input"
     assert STAGE1 in argv, f"stage 1 did not run after the answer t1 (exit status {status})"
-    assert argv[STAGE1][1] == str(root), f"stage 1 output root {argv[STAGE1][1]!r}"
+    expected = data_path / root.name
+    assert argv[STAGE1][1] == str(expected), f"stage 1 output root {argv[STAGE1][1]!r}, expected {expected}"
 
 
 @pytest.mark.unit

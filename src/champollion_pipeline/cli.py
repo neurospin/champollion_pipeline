@@ -84,7 +84,8 @@ from champollion_pipeline.input_kind_choice import (
 )
 from champollion_pipeline.mask_version_checks import MaskVersionStop, check_run_masks, compute_run_region_names
 from champollion_pipeline.option_description import add_describe_option, exit_if_describe_asked
-from champollion_pipeline.path_inference import DatasetRootNotInferable, infer_paths, refresh_version_paths
+from champollion_pipeline.path_inference import DatasetRootNotInferable as DatasetRootNotInferable
+from champollion_pipeline.path_inference import infer_paths, refresh_version_paths
 from champollion_pipeline.pipeline_stages import _HF_REPO_ID_REQUIRED as _HF_REPO_ID_REQUIRED
 from champollion_pipeline.pipeline_stages import (
     GenerateChampollionConfigStage,
@@ -491,8 +492,8 @@ def _resolve_streaming_input(config: PipelineConfig, args: argparse.Namespace) -
     if config.dataset.morphologist_graphs or not config.dataset.input_path:
         return config
     configless_input = not args.config
-    if configless_input and args.datasets_root is None:
-        config.dataset.datasets_root = DatasetConfig().datasets_root
+    if configless_input:
+        _apply_configless_dataset_root(config, args)
     kind = _apply_input_kind(config)
     if configless_input:
         # The streaming run writes the versioned embeddings folder itself and refuses a non-empty embeddings_path:
@@ -615,22 +616,30 @@ def _skip_morphologist_stage(config: PipelineConfig) -> None:
         logger.info(f"Stage {_MORPHOLOGIST_STAGE} skipped: {config.dataset.input_path} holds Morphologist outputs")
 
 
-def _prepare_configless_input_run(config: PipelineConfig, args: argparse.Namespace) -> None:
-    """No --config, an input path: root only from OUTPUT/--output-path/--datasets-root or inference; all stages."""
+def _apply_configless_dataset_root(config: PipelineConfig, args: argparse.Namespace) -> None:
+    """Config-less input run, in place: no root given, the root is <data_path>/<dataset name>, named after the input.
+
+    OUTPUT and --output-path are already folded into args.datasets_root (fold_path_arguments); a given root is kept.
+    Without --outputs-path, outputs_path goes back to its empty default, so infer_paths puts it below the root.
+    """
     if args.datasets_root is None:
-        config.dataset.datasets_root = DatasetConfig().datasets_root
+        if args.dataset_name is None:
+            config.dataset.name = Path(os.path.abspath(config.dataset.input_path)).name
+        config.dataset.datasets_root = _compute_default_datasets_root(config)
     if args.outputs_path is None:
         config.outputs_path = PipelineConfig().outputs_path
+
+
+def _prepare_configless_input_run(config: PipelineConfig, args: argparse.Namespace) -> None:
+    """No --config, an input path: root from OUTPUT/--output-path/--datasets-root or <data_path>/<name>; all stages."""
+    _apply_configless_dataset_root(config, args)
     if args.stages is None:
         config.stages = dict.fromkeys(config.stages, True)
 
 
 def _infer_configless_paths(config: PipelineConfig, kind: InputKind, args: argparse.Namespace) -> PipelineConfig:
-    """Config-less run: unset paths inferred, dataset named after its root; no stop here, one WARNING at most."""
-    try:
-        config = infer_paths(config, config.dataset.input_path, kind)
-    except DatasetRootNotInferable as error:
-        logger.warning(f"Paths not inferred: {error}")
+    """Config-less run: unset paths inferred below the run's dataset root, dataset named after that root."""
+    config = infer_paths(config, config.dataset.input_path, kind)
     root = config.dataset.datasets_root
     if args.dataset_name is None and root:
         config.dataset.name = Path(os.path.abspath(root)).name

@@ -75,7 +75,9 @@ def test_main_overwrite_and_auto_change_stage_command_lines_independently(main_m
     raw = tmp_path / "raw"
     _write_t1(raw / "sub-01.nii.gz")
     # The stage 1 script is mocked: the subjects folder it would write must exist for stage 2 to pass validation.
-    raw.joinpath(*MORPHOLOGIST_6).mkdir(parents=True)
+    # A config-less run writes stage 1 below <data_path>/<input folder name>, not below the input
+    # (REQ-OUTDEFAULT-BDRABCZUK-C0786A4E9D4E).
+    Path(_stop_config(main_module, tmp_path, raw).data_path, raw.name).joinpath(*MORPHOLOGIST_6).mkdir(parents=True)
 
     def argv_of(is_overwrite, is_auto):
         options = [OVERWRITE] * is_overwrite + [AUTO] * is_auto
