@@ -340,6 +340,7 @@ champollion_pipeline/
 │       │   └── scan_choices.py      # Exact-name-first filter rule and the --scan-choices table (participant_id, acquisition, graph_label, graph_folder)
 │       ├── process_setup.py
 │       ├── cli_options.py           # Registry of champollion-pipeline arguments, one per config field
+│       ├── cli_script.py            # ChampollionPipeline script class: parser, parse-time refusals, run-log spool
 │       ├── env_file.py              # Reads champollion-pipeline --env files and CHAMPOLLION_* variables (python-dotenv)
 │       ├── flag_aliases.py          # Kebab-case flag helper: deprecated underscore aliases that log a WARNING
 │       ├── replay_config.py         # Writes the replay config of a champollion-pipeline run into its logs folder (--config replays it)

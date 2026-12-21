@@ -124,16 +124,15 @@ def _load_main():
 
 
 def _script_class(module) -> type:
-    """The one ScriptBuilder subclass defined in main.py."""
-    classes = [
-        value
-        for value in vars(module).values()
-        if isinstance(value, type)
-        and issubclass(value, ScriptBuilder)
-        and value is not ScriptBuilder
-        and value.__module__ == module.__name__
-    ]
-    assert len(classes) == 1, f"main.py defines {classes!r}, expected one ScriptBuilder subclass"
+    """The one ScriptBuilder subclass bound in the cli module (defined there or imported, REQ 763B head 6A31)."""
+    classes = list(
+        {
+            id(value): value
+            for value in vars(module).values()
+            if isinstance(value, type) and issubclass(value, ScriptBuilder) and value is not ScriptBuilder
+        }.values()
+    )
+    assert len(classes) == 1, f"the cli module binds {classes!r}, expected one ScriptBuilder subclass"
     return classes[0]
 
 

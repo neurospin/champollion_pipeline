@@ -108,7 +108,7 @@ if os.environ.get("CAPTURE_CONFIG") == "1":
     main.PipelineOrchestrator = CapturingOrchestrator
 
 sys.argv = ["main.py", *sys.argv[2:]]
-code = main.ChampollionPipeline().main()
+code = main.ChampollionPipeline(run_pipeline=main._run_pipeline, check_updates=main.check_for_updates).main()
 print("REPORT=" + json.dumps(report))
 sys.exit(code)
 """
