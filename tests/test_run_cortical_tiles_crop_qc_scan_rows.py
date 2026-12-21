@@ -13,7 +13,7 @@ User answer of 2026-12-02 16:45 (design question 1, option a): in BIDS mode a sc
 for missing_graph_L or missing_graph_R is dropped on both sides; its present side is not cropped.
 
 - REQ-ARGDISC-BDRABCZUK-9526E7C38399: a qc 0 row of a scan with at least one hemisphere graph makes crop_qc.tsv.
-- REQ-ARGDISC-BDRABCZUK-B37B1BA144BB: a subject folder without graph (not a scan) makes no crop_qc.tsv.
+- REQ-ARGDISC-BDRABCZUK-EFD059DD1804: a subject folder without graph (not a scan) makes no crop_qc.tsv.
 
 Synthetic trees of names only (morphologist-bids layout); the crop subprocess is mocked and aims.read is stubbed, so no
 data is read. The crop test applies the QC filter of cortical_tiles generate_crops (qc_removed_subjects) to the
@@ -30,7 +30,7 @@ from champollion_pipeline.utils.qc_report import read_qc_tsv
 from tests.test_run_cortical_tiles_graph_discovery import _output, _parsed, _run
 from tests.test_run_cortical_tiles_input_qc_scans import (  # noqa: F401 - _stub_stage2_skeletons is an autouse fixture
     BIDS_OPTION,
-    NO_SKELETON_SUBJECT,
+    ONE_GRAPH_SUBJECT,
     SCAN_1,
     SCAN_2,
     SK_QC_OPTION,
@@ -40,6 +40,7 @@ from tests.test_run_cortical_tiles_input_qc_scans import (  # noqa: F401 - _stub
     _sk_qc_file,
     _stub_stage2_skeletons,
     _two_scan_subject,
+    drop_left_graphs,
 )
 
 pytestmark = pytest.mark.unit  # noqa: V107
@@ -56,13 +57,14 @@ def _crop_qc_by_id(output_dir: Path) -> dict[str, int]:
 
 
 def _failed_beside_passing(tmp_path: Path) -> tuple[Path, Path]:
-    """sub-01 with SCAN_1 passing and SCAN_2 lacking skeletons (a skeleton reason makes crop_qc.tsv); run stage 2.
+    """sub-01 with SCAN_1 passing and SCAN_2 lacking its left graph (a qc 0 scan row makes crop_qc.tsv); run stage 2.
 
     Returns the subjects folder and the output folder of the BIDS run.
     """
     subjects = tmp_path / "subjects"
     _add_bids_scan(subjects, "sub-01", SCAN_1)
-    _add_bids_scan(subjects, "sub-01", SCAN_2, skeletons="none")
+    _add_bids_scan(subjects, "sub-01", SCAN_2)
+    drop_left_graphs(subjects, "sub-01", SCAN_2)
     output_dir = _output(tmp_path)
     _run(_parsed(subjects, output_dir, BIDS_OPTION))
     assert _crop_qc_path(output_dir).is_file()
@@ -70,17 +72,18 @@ def _failed_beside_passing(tmp_path: Path) -> tuple[Path, Path]:
 
 
 def test_crop_qc_has_one_row_per_scan_keyed_by_cortical_tiles_scan_key(tmp_path: Path) -> None:
-    """REQ-ARGDISC-BDRABCZUK-890D30E22C3C: sub-01 holds two scans, NO_SKELETON_SUBJECT one: three rows, each keyed by
+    """REQ-ARGDISC-BDRABCZUK-890D30E22C3C: sub-01 holds two scans, ONE_GRAPH_SUBJECT one: three rows, each keyed by
     the session_key cortical_tiles gives the graphs of that scan."""
     subjects = _two_scan_subject(tmp_path)
-    _add_bids_scan(subjects, NO_SKELETON_SUBJECT, SCAN_1, skeletons="none")
+    _add_bids_scan(subjects, ONE_GRAPH_SUBJECT, SCAN_1)
+    drop_left_graphs(subjects, ONE_GRAPH_SUBJECT, SCAN_1)
     output_dir = _output(tmp_path)
     _run(_parsed(subjects, output_dir, BIDS_OPTION))
     expected = sorted(
         [
             _cortical_tiles_key(subjects, "sub-01", SCAN_1),
             _cortical_tiles_key(subjects, "sub-01", SCAN_2),
-            _cortical_tiles_key(subjects, NO_SKELETON_SUBJECT, SCAN_1),
+            _cortical_tiles_key(subjects, ONE_GRAPH_SUBJECT, SCAN_1),
         ]
     )
     ids = [str(row["participant_id"]) for row in read_qc_tsv(_crop_qc_path(output_dir))]
@@ -88,7 +91,7 @@ def test_crop_qc_has_one_row_per_scan_keyed_by_cortical_tiles_scan_key(tmp_path:
 
 
 def test_crop_qc_row_of_failed_scan_has_qc_0(tmp_path: Path) -> None:
-    """REQ-ARGDISC-BDRABCZUK-1A77264EAB51: SCAN_2 of sub-01 lacks skeletons, its input_qc.tsv row has qc 0."""
+    """REQ-ARGDISC-BDRABCZUK-1A77264EAB51: SCAN_2 of sub-01 lacks its left graph, its input_qc.tsv row has qc 0."""
     subjects, output_dir = _failed_beside_passing(tmp_path)
     failed = _cortical_tiles_key(subjects, "sub-01", SCAN_2)
     rows = _crop_qc_by_id(output_dir)
@@ -130,14 +133,13 @@ def test_cortical_tiles_crop_filter_drops_failed_scan_beside_passing_sibling(tmp
 
 
 def _scan_missing_left_graph(tmp_path: Path) -> tuple[Path, Path]:
-    """sub-01 with SCAN_1 passing and SCAN_2 holding its right graph only, skeletons usable; run stage 2.
+    """sub-01 with SCAN_1 passing and SCAN_2 holding its right graph only; run stage 2.
 
-    No skeleton reason and no --sk_qc_path file: the qc 0 row of SCAN_2 (missing_graph_L) is the only failure.
+    No --sk_qc_path file: the qc 0 row of SCAN_2 (missing_graph_L) is the only failure.
     Returns the subjects folder and the output folder of the BIDS run.
     """
     subjects = _two_scan_subject(tmp_path)
-    for graph in subjects.joinpath("sub-01", *SCAN_2).rglob("*hemi-L*.arg"):
-        graph.unlink()
+    drop_left_graphs(subjects, "sub-01", SCAN_2)
     output_dir = _output(tmp_path)
     _run(_parsed(subjects, output_dir, BIDS_OPTION))
     return subjects, output_dir
@@ -161,7 +163,7 @@ def test_cortical_tiles_crop_filter_drops_scan_missing_one_graph(tmp_path: Path)
 
 
 def test_bids_folder_without_graph_makes_no_crop_qc(tmp_path: Path) -> None:
-    """REQ-ARGDISC-BDRABCZUK-B37B1BA144BB: sub-03 holds usable skeletons but no graph (qc 0 by missing_graph_L and
+    """REQ-ARGDISC-BDRABCZUK-EFD059DD1804: sub-03 holds skeletons but no graph (qc 0 by missing_graph_L and
     missing_graph_R alone, not a scan), the scans of sub-01 pass, no --sk_qc_path file: no crop_qc.tsv."""
     subjects = _two_scan_subject(tmp_path)
     session, run, _ = SCAN_1

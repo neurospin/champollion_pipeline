@@ -46,6 +46,7 @@ from champollion_pipeline.config import DatasetConfig, PipelineConfig
 from champollion_pipeline.generate_morphologist_graphs import GenerateMorphologistGraphs
 from champollion_pipeline.pipeline_stages import GenerateMorphologistGraphsStage
 from tests.test_lazy_import_checkpoint_epoch import _toolchain_modules_added_by_import
+from tests.test_run_cortical_tiles_refactor_guard import removed_module_stub
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PACKAGE_DIR = REPO_ROOT / "src" / "champollion_pipeline"
@@ -142,7 +143,10 @@ def reference_cli(tmp_path_factory):
     )
     spec = importlib.util.spec_from_file_location(REFERENCE_MODULE, source)
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    # 5911c7a imports utils/skeleton_qc.py, removed by TASK-HULLDROP-BDRABCZUK-D7C19452BBC0 (USER DECISION 2026-12-21
+    # 13:00): the 5911c7a version of that module stands in for it during this load only.
+    with removed_module_stub(source.parent, REFERENCE_COMMIT):
+        spec.loader.exec_module(module)
     return module
 
 

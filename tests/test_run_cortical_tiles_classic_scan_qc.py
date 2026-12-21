@@ -14,7 +14,7 @@ else the subject folder.
 - REQ-ARGDISC-BDRABCZUK-81DA6756472F: else the --sk_qc_path row holding the subject folder name of the scan matches.
 
 The crop key spelling is cortical_tiles' own: the expected ids are skip_list.session_key of the checkout, never
-restated here. Trees are names-only (tests/classic_acquisition_fixtures.py), made-up subject ids; aims.read is stubbed,
+restated here. Trees are names-only (tests/classic_acquisition_fixtures.py), made-up subject ids; no volume is read,
 the crop subprocess and the mask step are mocked and lay the crop files of the listed keys.
 """
 
@@ -24,7 +24,6 @@ from unittest.mock import patch
 import pytest
 from cortical_tiles.brainvisa.utils.skip_list import session_key
 
-from champollion_pipeline import run_cortical_tiles_inputs as inputs
 from champollion_pipeline.derivatives_layout import DEFAULT_MASKS_VERSION
 from champollion_pipeline.run_cortical_tiles import RunCorticalTiles
 from champollion_pipeline.utils.cortical_tiles_config import INPUT_TYPES_DEFAULT, compute_versioned_crops_dir
@@ -32,10 +31,7 @@ from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER
 from champollion_pipeline.utils.qc_report import read_qc_tsv
 from tests.classic_acquisition_fixtures import DEFAULT_GRAPH_FOLDER, DISCOVERY_GRAPH_FOLDER, SIDES, _add_scan
 from tests.stage2_layout import _stub_whole_brain_functions, add_crops  # noqa: F401 - autouse fixture
-from tests.stage2_skeletons import (  # noqa: F401 - the fixture overrides the conftest stub in this file
-    _stub_stage2_skeletons,
-    skeleton_volume,
-)
+from tests.stage2_skeletons import _stub_stage2_skeletons  # noqa: F401 - the fixture overrides the conftest stub here
 
 pytestmark = pytest.mark.unit  # noqa: V107
 
@@ -92,10 +88,7 @@ def _parsed(input_dir: Path, output_dir: Path, *extra_args: str) -> RunCorticalT
 def _input_rows(input_dir: Path, output_dir: Path, *extra_args: str) -> dict[str, tuple[int, str]]:
     """The input_qc.tsv rows the run would write, as {participant_id: (qc, reason)}; writes nothing."""
     script = _parsed(input_dir, output_dir, *extra_args)
-    with (
-        patch.object(script, "validate_paths", return_value=True),
-        patch.object(inputs.aims, "read", return_value=skeleton_volume()),
-    ):
+    with patch.object(script, "validate_paths", return_value=True):
         rows = script.compute_input_qc_rows()
     return {str(row["participant_id"]): (int(row["qc"]), str(row["reason"])) for row in rows}
 
@@ -179,7 +172,6 @@ def test_classic_output_qc_passes_scans_listed_by_crop_key(tmp_path):
         patch.object(script, "validate_paths", return_value=True),
         patch.object(script, "execute_command", side_effect=execute),
         patch.object(script, "_generate_mask_npys", side_effect=write_masks),
-        patch.object(inputs.aims, "read", return_value=skeleton_volume()),
     ):
         status = script.run()
 

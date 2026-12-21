@@ -3,8 +3,9 @@
 
 TASK-ARGDISC-BDRABCZUK-9B90729D19E2, user decision 2026-11-30 12:15. A classic Morphologist tree may hold several
 acquisition folders per subject (such as 3TV0 .. 3TV10): <subject>/t1mri/<acquisition>/default_analysis/...
-When path_sk_with_hull or path_to_graph holds its DatasetConfig default value, the stage 2 pre-check looks for a scan's
-skeletons and graphs inside that scan's own acquisition folder, and its WARNING names a scan with its acquisition.
+When path_to_graph holds its DatasetConfig default value, the stage 2 pre-check looks for a scan's graphs inside that
+scan's own acquisition folder, and its WARNING names a scan with its acquisition. The pre-check requires no skeleton
+since TASK-HULLDROP-BDRABCZUK-D7C19452BBC0 (tests/test_pipeline_checks_no_skeleton.py): its skeleton tests went.
 Trees are names-only (empty files) with made-up subject ids. The Requirement ids are listed by the red report.
 """
 
@@ -17,7 +18,6 @@ from champollion_pipeline.config import PipelineConfig
 from champollion_pipeline.file_indexer.pipeline_checks import FileIndexStageIndexer, SubjectEligibilityChecker
 from champollion_pipeline.pipeline_stages import RunCorticalTilesStage
 from tests.classic_acquisition_fixtures import (
-    ANALYSIS,
     DEFAULT_GRAPH_FOLDER,
     NAMED_ACQUISITIONS,
     SIDES,
@@ -31,8 +31,8 @@ CHECKS_LOGGER = "champollion_pipeline.file_indexer.pipeline_checks"
 
 
 def _config(*, graph_discovery: bool = True) -> PipelineConfig:
-    """A pipeline config whose path_sk_with_hull holds its default value; path_to_graph None (graph discovery, as path
-    inference sets it for a Morphologist input) or its default value."""
+    """A pipeline config whose path_to_graph is None (graph discovery, as path inference sets it for a Morphologist
+    input) or its default value."""
     config = PipelineConfig(root_path="/r", data_path="/r/data", models_path="/r/models", outputs_path="/r/outputs")
     if graph_discovery:
         config.dataset.path_to_graph = None  # noqa: V101 - graphs are found by stage 2's input QC
@@ -50,48 +50,6 @@ def _pre_check(root: Path, config: PipelineConfig) -> tuple[set[tuple[str, str]]
     eligible = {(scan.subject, scan.acquisition) for scan in report.eligible}
     ineligible = {(scan.subject, scan.acquisition): missing for scan, missing in report.ineligible.items()}
     return eligible, ineligible
-
-
-# ====== default skeleton folder: <subject>/t1mri/<acquisition>/default_analysis/segmentation ======
-
-
-@pytest.mark.parametrize(
-    "acquisitions", [("default_acquisition",), NAMED_ACQUISITIONS], ids=["default_acquisition", "named_acquisitions"]
-)
-def test_pre_check_finds_default_skeletons_in_each_acquisition_folder(tmp_path, acquisitions):
-    """Every scan holding both skeletons in its own segmentation folder is eligible, whatever the folder name."""
-    for subject in SUBJECTS:
-        for acquisition in acquisitions:
-            _add_scan(tmp_path, subject, acquisition)
-
-    eligible, ineligible = _pre_check(tmp_path, _config())
-
-    assert ineligible == {}
-    assert eligible == {(subject, acquisition) for subject in SUBJECTS for acquisition in acquisitions}
-
-
-@pytest.mark.parametrize("side", SIDES)
-def test_pre_check_ignores_a_skeleton_of_another_acquisition_folder(tmp_path, side):
-    """A scan lacking a skeleton in its own folder is ineligible though another acquisition of the subject holds one."""
-    _add_scan(tmp_path, "aa01", "3TV0")
-    _add_scan(tmp_path, "aa01", "3TV1", skeletons=SIDES.replace(side, ""))
-
-    eligible, ineligible = _pre_check(tmp_path, _config())
-
-    assert eligible == {("aa01", "3TV0")}
-    assert set(ineligible) == {("aa01", "3TV1")}
-    assert len(ineligible[("aa01", "3TV1")]) == 1
-    assert f"{side}skeleton" in ineligible[("aa01", "3TV1")][0]
-
-
-def test_pre_check_ignores_a_skeleton_outside_the_segmentation_folder(tmp_path):
-    """A classic-named skeleton elsewhere in the acquisition folder does not stand in for the segmentation one."""
-    _add_scan(tmp_path, "aa01", "3TV0", skeleton_folder=f"{ANALYSIS}/elsewhere")
-
-    eligible, ineligible = _pre_check(tmp_path, _config())
-
-    assert eligible == set()
-    assert set(ineligible) == {("aa01", "3TV0")}
 
 
 # ====== default graph folder: <subject>/t1mri/<acquisition>/default_analysis/folds/3.3/base ======
@@ -132,10 +90,10 @@ def test_pre_check_ignores_a_graph_of_another_acquisition_folder(tmp_path, side)
 def test_pre_check_warning_names_the_scan_with_its_acquisition(tmp_path, pipeline_caplog):
     """Two ineligible scans of one subject are told apart in the WARNING by their acquisition folders."""
     for acquisition in NAMED_ACQUISITIONS:
-        _add_scan(tmp_path, "aa01", acquisition, skeletons="")
+        _add_scan(tmp_path, "aa01", acquisition, graph_folder=DEFAULT_GRAPH_FOLDER, graphs="L")
     indexer = FileIndexStageIndexer("")
 
-    indexer.index_pre("run_cortical_tiles", [str(tmp_path)], _patterns(_config()))
+    indexer.index_pre("run_cortical_tiles", [str(tmp_path)], _patterns(_config(graph_discovery=False)))
 
     records = [r for r in pipeline_caplog.records if r.name == CHECKS_LOGGER]
     warnings = [r.getMessage() for r in records if r.levelno == logging.WARNING]

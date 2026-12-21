@@ -131,8 +131,6 @@ from champollion_pipeline.utils.input_kind import stage1_subjects_dir as stage1_
 from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER as DERIVATIVES_FOLDER
 from champollion_pipeline.utils.lib import find_dataset_folder as find_dataset_folder
 from champollion_pipeline.utils.region_masks import REGION_MASKS_OPTION, format_region_masks
-from champollion_pipeline.utils.skeleton_qc import SKELETON_SIDES as SKELETON_SIDES
-from champollion_pipeline.utils.skeleton_qc import compute_skeleton_pattern as compute_skeleton_pattern
 
 logger = logging.getLogger("champollion_pipeline.main")
 

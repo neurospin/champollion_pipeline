@@ -1,15 +1,14 @@
 """Stage 2 input_qc.tsv holds one row per scan (TASK-ARGDISC-BDRABCZUK-0223919E520E).
 
 User answer of 2026-11-27: each sub/ses/run/ana scan has its own crops and embedding row, so its input QC row is per
-scan, the scan's scan_key as participant_id. User answers of 2026-12-02: each scan row reads its own skeleton (Q1); a
-BIDS run with --path_to_graph has per-scan rows too (Q2); --sk_qc_path keys are subject ids and scan ids, a scan-id
-row applying to that scan only and winning over the subject row (Q3).
+scan, the scan's scan_key as participant_id. User answers of 2026-12-02: a BIDS run with --path_to_graph has per-scan
+rows too (Q2); --sk_qc_path keys are subject ids and scan ids, a scan-id row applying to that scan only and winning
+over the subject row (Q3).
 
 - REQ-ARGDISC-BDRABCZUK-D6C5B92AE646: in BIDS mode, one row per distinct scan_key, that key as participant_id.
 - REQ-ARGDISC-BDRABCZUK-E0B5F86E6128: a subject folder without graph keeps one row under its folder name.
 - REQ-ARGDISC-BDRABCZUK-653CF82335EC: missing_graph_<side> is read per scan.
 - REQ-ARGDISC-BDRABCZUK-EF50F692D32A, -5A6B91B8C070, -8C6B0F9D09AB: the same three with --path_to_graph.
-- REQ-ARGDISC-BDRABCZUK-870C19796608, -0179125EB0E3: missing_skeleton_<side> and unusable_skeleton_<side> per scan.
 - REQ-ARGDISC-BDRABCZUK-CECDCDF7445D: the --sk_qc_path row holding the row's participant_id matches first.
 - REQ-ARGDISC-BDRABCZUK-81DA6756472F: else the row holding the scan's subject folder name matches.
 - REQ-ARGDISC-BDRABCZUK-39241DB68E73: a matching qc 0 gives excluded_by_sk_qc.
@@ -21,9 +20,8 @@ row applying to that scan only and winning over the subject row (Q3).
 User answer of 2026-12-02 12:00: a --sk_qc_path file holding a scan-id row makes stage 2 write its own crop_qc.tsv,
 and hand that file to cortical_tiles.
 
-- REQ-ARGDISC-BDRABCZUK-B5C63137420B: in BIDS mode a skeleton reason makes crop_qc.tsv.
 - REQ-ARGDISC-BDRABCZUK-34319098B888: in BIDS mode a scan-id --sk_qc_path row makes crop_qc.tsv.
-- REQ-ARGDISC-BDRABCZUK-C1A43F5C6EA5: in BIDS mode neither trigger makes no crop_qc.tsv.
+- REQ-ARGDISC-BDRABCZUK-EFD059DD1804: in BIDS mode no exclusion and no scan-id row make no crop_qc.tsv.
 
 User answer of 2026-12-02 15:10 (TASK-ARGDISC-BDRABCZUK-2360E6CCB5C3): crop_qc.tsv holds one row per scan, keyed by the
 cortical_tiles scan key; this supersedes the subject folder rows of REQ-ARGDISC-BDRABCZUK-4EEAA0EAF370 and
@@ -31,6 +29,9 @@ REQ-ARGDISC-BDRABCZUK-130C389843AF.
 
 - REQ-ARGDISC-BDRABCZUK-890D30E22C3C: the BIDS crop_qc.tsv rows are the scans, the cortical_tiles scan key as
   participant_id (more cases in test_run_cortical_tiles_crop_qc_scan_rows).
+
+The skeleton check went with TASK-HULLDROP-BDRABCZUK-D7C19452BBC0 (user decision 2026-12-17 17:33 "Drop it entirely"):
+the trees still hold skeletons, which the input QC ignores.
 
 Synthetic trees of names only (morphologist-bids layout); the crop subprocess is mocked and aims.read is stubbed, so no
 data is read.
@@ -56,7 +57,7 @@ SK_QC_OPTION = "--sk_qc_path"
 PATH_TO_GRAPH_OPTION = "--path_to_graph"
 SCAN_1 = ("ses-1", "run-0", "ana-0")
 SCAN_2 = ("ses-2", "run-0", "ana-0")
-NO_SKELETON_SUBJECT = "sub-09"  # laid with no skeleton (a skeleton reason makes crop_qc.tsv)
+ONE_GRAPH_SUBJECT = "sub-09"  # laid with its right graph only (a qc 0 scan row makes crop_qc.tsv)
 EMPTY_MARK = "_empty"  # a skeleton whose name holds it reads as a volume of zeros
 CLI_SKELETON = "{prefix}{mark}_hemi-{side}_skeleton.nii.gz"  # morphologist-cli skeleton name
 PATH_TO_GRAPH = "*/anat/graph"  # legacy route: one folder per session, classic L/R graph names
@@ -101,6 +102,12 @@ def _two_scan_subject(tmp_path: Path) -> Path:
     _add_bids_scan(subjects, "sub-01", SCAN_1)
     _add_bids_scan(subjects, "sub-01", SCAN_2)
     return subjects
+
+
+def drop_left_graphs(subjects: Path, subject: str, scan: tuple[str, str, str]) -> None:
+    """Remove the left graphs of one scan of ``subject``: its input_qc.tsv row gets qc 0 (missing_graph_L)."""
+    for graph in sorted(subjects.joinpath(subject, *scan).rglob("*hemi-L*.arg")):
+        graph.unlink()
 
 
 def _add_session_folder(subjects: Path, subject: str, session: str, sides: str = SIDES) -> None:
@@ -225,30 +232,6 @@ def test_path_to_graph_scan_without_right_graph_fails_alone(tmp_path: Path) -> N
     assert rows[first]["qc"] == 1, rows[first]
 
 
-def _assert_second_scan_skeletons_fail_alone(tmp_path: Path, skeletons: str, expected_reasons: list[str]) -> None:
-    """sub-01 with SCAN_1 (usable skeletons) and SCAN_2 (``skeletons``): the SCAN_2 row holds exactly
-    ``expected_reasons``, the SCAN_1 row passes."""
-    subjects = tmp_path / "subjects"
-    _add_bids_scan(subjects, "sub-01", SCAN_1)
-    _add_bids_scan(subjects, "sub-01", SCAN_2, skeletons=skeletons)
-    first, second = _scan_keys(subjects)
-    rows = _bids_rows(subjects, tmp_path)
-    assert second in rows, rows
-    assert _reasons(rows[second]) == expected_reasons
-    assert first in rows, rows
-    assert rows[first]["qc"] == 1, rows[first]
-
-
-def test_bids_scan_without_skeleton_fails_alone(tmp_path: Path) -> None:
-    """SCAN_2 holding no skeleton of its own gets missing_skeleton_L and _R, though SCAN_1 holds both."""
-    _assert_second_scan_skeletons_fail_alone(tmp_path, "none", ["missing_skeleton_L", "missing_skeleton_R"])
-
-
-def test_bids_scan_with_empty_skeletons_fails_alone(tmp_path: Path) -> None:
-    """SCAN_2 whose own skeletons hold no non-zero voxel gets unusable_skeleton_L and _R; SCAN_1 passes."""
-    _assert_second_scan_skeletons_fail_alone(tmp_path, "empty", ["unusable_skeleton_L", "unusable_skeleton_R"])
-
-
 def test_sk_qc_exclusion_reaches_each_scan(tmp_path: Path) -> None:
     """A file giving sub-01 qc 0: both scan rows of sub-01 get qc 0 with excluded_by_sk_qc."""
     subjects = _two_scan_subject(tmp_path)
@@ -354,10 +337,11 @@ def test_sk_qc_scan_ids_get_no_no_subject_folder_row(tmp_path: Path) -> None:
 
 
 def test_crop_qc_keeps_passing_scans_of_subject(tmp_path: Path) -> None:
-    """REQ-ARGDISC-BDRABCZUK-890D30E22C3C: NO_SKELETON_SUBJECT fails a skeleton check, so crop_qc.tsv is made; the QC
+    """REQ-ARGDISC-BDRABCZUK-890D30E22C3C: ONE_GRAPH_SUBJECT lacks its left graph, so crop_qc.tsv is made; the QC
     file the crop command gets gives each passing scan of sub-01, keyed by its cortical_tiles scan key, qc 1."""
     subjects = _two_scan_subject(tmp_path)
-    _add_bids_scan(subjects, NO_SKELETON_SUBJECT, SCAN_1, skeletons="none")
+    _add_bids_scan(subjects, ONE_GRAPH_SUBJECT, SCAN_1)
+    drop_left_graphs(subjects, ONE_GRAPH_SUBJECT, SCAN_1)
     output_dir = _output(tmp_path)
     run = _run(_parsed(subjects, output_dir, BIDS_OPTION))
     assert run.commands, f"no crop command, status {run.status}"
@@ -391,17 +375,8 @@ def test_sk_qc_unknown_scan_id_gets_no_subject_folder_row(tmp_path: Path) -> Non
     assert _reasons(rows[unknown]) == ["no_subject_folder"]
 
 
-def test_bids_skeleton_reason_makes_crop_qc(tmp_path: Path) -> None:
-    """NO_SKELETON_SUBJECT fails a skeleton check: the BIDS run writes crop_qc.tsv."""
-    subjects = _two_scan_subject(tmp_path)
-    _add_bids_scan(subjects, NO_SKELETON_SUBJECT, SCAN_1, skeletons="none")
-    output_dir = _output(tmp_path)
-    _run(_parsed(subjects, output_dir, BIDS_OPTION))
-    assert _crop_qc_path(output_dir).is_file()
-
-
 def test_scan_id_sk_qc_row_makes_crop_qc(tmp_path: Path) -> None:
-    """A file holding the two scan_keys of sub-01, no skeleton reason: the BIDS run writes crop_qc.tsv."""
+    """A file holding the two scan_keys of sub-01, no other exclusion: the BIDS run writes crop_qc.tsv."""
     subjects = _two_scan_subject(tmp_path)
     sk_qc = _sk_qc_file(tmp_path, dict.fromkeys(_scan_keys(subjects), 1))
     output_dir = _output(tmp_path)
@@ -422,7 +397,7 @@ def test_crop_command_names_crop_qc_on_scan_id_rows(tmp_path: Path) -> None:
 
 
 def test_bids_subject_keyed_sk_qc_makes_no_crop_qc(tmp_path: Path) -> None:
-    """A file keyed by subject alone, no skeleton reason: no crop_qc.tsv, the crop command gets the user's file."""
+    """A file keyed by subject alone, no exclusion: no crop_qc.tsv, the crop command gets the user's file."""
     subjects = _two_scan_subject(tmp_path)
     sk_qc = _sk_qc_file(tmp_path, {"sub-01": 1})
     output_dir = _output(tmp_path)
@@ -453,18 +428,20 @@ def test_crop_qc_rows_are_the_scans_on_scan_id_rows(tmp_path: Path) -> None:
     assert _crop_qc_ids(output_dir) == sorted(expected)
 
 
-def test_crop_qc_rows_on_a_skeleton_exclusion(tmp_path: Path) -> None:
-    """REQ-ARGDISC-BDRABCZUK-890D30E22C3C: sub-01 with one scan lacking skeletons, NO_SKELETON_SUBJECT with its only
-    scan lacking them: crop_qc.tsv holds the three scans, each by its scan key."""
+def test_crop_qc_rows_on_a_graph_exclusion(tmp_path: Path) -> None:
+    """REQ-ARGDISC-BDRABCZUK-42076FD38FAC: sub-01 with one scan lacking its left graph, ONE_GRAPH_SUBJECT with its only
+    scan lacking it: crop_qc.tsv holds the three scans, each by its scan key."""
     subjects = tmp_path / "subjects"
     _add_bids_scan(subjects, "sub-01", SCAN_1)
-    _add_bids_scan(subjects, "sub-01", SCAN_2, skeletons="none")
-    _add_bids_scan(subjects, NO_SKELETON_SUBJECT, SCAN_1, skeletons="none")
+    _add_bids_scan(subjects, "sub-01", SCAN_2)
+    _add_bids_scan(subjects, ONE_GRAPH_SUBJECT, SCAN_1)
+    drop_left_graphs(subjects, "sub-01", SCAN_2)
+    drop_left_graphs(subjects, ONE_GRAPH_SUBJECT, SCAN_1)
     output_dir = _output(tmp_path)
     _run(_parsed(subjects, output_dir, BIDS_OPTION))
     expected = [
         _cortical_tiles_key(subjects, subject, scan)
-        for subject, scan in (("sub-01", SCAN_1), ("sub-01", SCAN_2), (NO_SKELETON_SUBJECT, SCAN_1))
+        for subject, scan in (("sub-01", SCAN_1), ("sub-01", SCAN_2), (ONE_GRAPH_SUBJECT, SCAN_1))
     ]
     assert _crop_qc_path(output_dir).is_file()
     assert _crop_qc_ids(output_dir) == sorted(expected)
