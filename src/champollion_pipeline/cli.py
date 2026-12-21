@@ -65,6 +65,7 @@ from champollion_pipeline.config import (
     check_graph_selection_filters,
     graph_selection_filters,
 )
+from champollion_pipeline.dataset_input_record import check_dataset_input, ensure_dataset_input_record
 from champollion_pipeline.derivatives_layout import DERIVATIVES_DIRNAME, compute_run_log_path
 from champollion_pipeline.derivatives_layout import compute_champollion_configs_root as compute_champollion_configs_root
 from champollion_pipeline.derivatives_layout import compute_combined_embeddings_dir as compute_combined_embeddings_dir
@@ -570,6 +571,7 @@ def _prepare_streaming(
         log_streaming_choices(choices, auto=is_auto())
         log_streaming_models(config)
         return config, choices if is_auto() and choices else None, run_log_path
+    ensure_dataset_input_record(config, args)
     write_replay_config(config)
     if run_status is not None:
         run_status.open(config.outputs_path, ())
@@ -626,6 +628,7 @@ def _apply_configless_dataset_root(config: PipelineConfig, args: argparse.Namesp
         if args.dataset_name is None:
             config.dataset.name = Path(os.path.abspath(config.dataset.input_path)).name
         config.dataset.datasets_root = _compute_default_datasets_root(config)
+        check_dataset_input(config.dataset.datasets_root, config.dataset.input_path)
     if args.outputs_path is None:
         config.outputs_path = PipelineConfig().outputs_path
 
@@ -921,6 +924,7 @@ class ChampollionPipeline(ScriptBuilder):
         choose_scans(config)
         choose_graphs(config)
         write_replay_config(config)
+        ensure_dataset_input_record(config, args)
         with _silence_stage4_mismatch(bool(accepted)):
             orchestrator = PipelineOrchestrator(config)
             orchestrator.run_status = self._run_status
