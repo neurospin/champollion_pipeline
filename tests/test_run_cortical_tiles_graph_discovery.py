@@ -427,3 +427,51 @@ def test_ventricle_removal_gets_no_graph_folder(tmp_path: Path) -> None:
     assert recorder.path_to_graph_by_subject, "remove_ventricle processed no subject"
     for subject, values in recorder.path_to_graph_by_subject.items():
         assert values == [None] * len(values), subject
+
+
+# TASK-GRAPHDISC-BDRABCZUK-148C09F8B099 (user decision 2026-12-21 14:30): pin that discovery, with no --path_to_graph,
+# is layout-free. No production code changes; the tests pass at WIP 78420f9.
+LEADING_FOLDER = "anat"
+FOLDS_VERSIONS = ("3.1", "3.3", "3.4")
+
+
+def _graph_below(subjects: Path, subject: str, leading: str | None, version: str) -> dict[str, Path]:
+    """Create one graph per side of ``subject`` in <subject>[/<leading>]/t1mri/default_acquisition/default_analysis/
+    folds/<version>/default_session_auto and return their paths by side."""
+    base = subjects / subject
+    if leading:
+        base = base / leading
+    folder = base / "t1mri" / "default_acquisition" / "default_analysis" / "folds" / version / "default_session_auto"
+    folder.mkdir(parents=True)
+    graphs = {}
+    for side in SIDES:
+        graphs[side] = folder / f"{side}{subject}_default_session_auto.arg"
+        graphs[side].touch()
+    return graphs
+
+
+def _listed(graphs_map: dict, side: str) -> list[str]:
+    """Every graph path the --graphs map lists on ``side``, over all its scans."""
+    return [path for scan in graphs_map.values() for path in scan.get(side, [])]
+
+
+def test_leading_folder_graphs_listed(tmp_path: Path) -> None:
+    """A subject folder holding t1mri below a folder (anat/t1mri/...) has its graphs listed, no --path_to_graph."""
+    subjects, subject = tmp_path / "subjects", "sub-SUBJ_e316449e"
+    expected = _graph_below(subjects, subject, LEADING_FOLDER, FOLDS_VERSIONS[0])
+    graphs = _run(_parsed(subjects, _output(tmp_path))).single_map()
+    for side in SIDES:
+        assert _listed(graphs, side) == [str(expected[side].resolve())], graphs
+
+
+def test_any_folds_version_listed(tmp_path: Path) -> None:
+    """Graphs below folds/3.1, folds/3.3 and folds/3.4 of three subject folders are each listed."""
+    subjects, expected = tmp_path / "subjects", {}
+    for index, version in enumerate(FOLDS_VERSIONS):
+        subject = f"sub-SUBJ_v{index}"
+        expected[subject] = _graph_below(subjects, subject, LEADING_FOLDER, version)
+    graphs = _run(_parsed(subjects, _output(tmp_path))).single_map()
+    assert len(graphs) == len(FOLDS_VERSIONS), graphs
+    for subject, by_side in expected.items():
+        for side in SIDES:
+            assert str(by_side[side].resolve()) in _listed(graphs, side), f"{subject} {side}: {graphs}"
