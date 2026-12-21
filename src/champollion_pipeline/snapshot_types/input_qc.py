@@ -25,6 +25,7 @@ from champollion_pipeline.snapshot_types.sulcal import (
 )
 from champollion_pipeline.snapshot_types.tiles import compute_region_graph_path, find_completed_regions
 from champollion_pipeline.snapshot_types.umap import compute_umap_reference_paths
+from champollion_pipeline.utils.lib import STAGE1_LABELS_HINT
 from champollion_pipeline.utils.qc_report import read_qc_tsv, write_qc_tsv
 
 logger = logging.getLogger(__name__)
@@ -35,7 +36,6 @@ PARTIAL_STATUS = 3
 
 QC_FILENAME = "input_qc.tsv"
 MISSING_GRAPH_PREFIX = "missing_sulcal_graph_"
-SULCAL_RECOGNITION_OPTION = "--enable-sulcal-recognition"
 MISSING_WHITE_MESH_COLUMN = "missing_white_mesh"
 REASON_SEPARATOR = ";"
 NO_GRAPH_REASON = "no graph found"
@@ -240,7 +240,7 @@ def report_exclusions(qc_path: str, rows_expected: bool) -> int:
     """Log the qc 0 rows of ``qc_path`` and return the input status: FAILED_STATUS, PARTIAL_STATUS or 0.
 
     A row whose reasons are all missing_sulcal_graph_<hemisphere> only skips that scan's sulcal snapshots (labels are
-    optional): one WARNING names those scans and points to --enable-sulcal-recognition; they give no ERROR, count as
+    optional): one WARNING names those scans and holds STAGE1_LABELS_HINT; they give no ERROR, count as
     usable and leave the status at 0. Every other qc 0 row gives one ERROR and PARTIAL_STATUS. FAILED_STATUS, with one
     FAIL, when no row is usable (a zero-row file only if rows_expected).
     """
@@ -251,8 +251,8 @@ def report_exclusions(qc_path: str, rows_expected: bool) -> int:
         if r["qc"] == 0 and _only_missing_graphs(r["reason"].split(REASON_SEPARATOR))
     ]
     log_warning(
-        "sulcal snapshots skipped for scan(s) with no labelled sulcal graph; to get labelled graphs run stage 1 "
-        f"with {SULCAL_RECOGNITION_OPTION} (champollion-morphologist)",
+        "sulcal snapshots skipped for scan(s) with no labelled sulcal graph; to get labelled graphs with "
+        f"champollion-morphologist, {STAGE1_LABELS_HINT}",
         skipped,
     )
     excluded = [r for r in records if r["qc"] == 0 and r["participant_id"] not in skipped]

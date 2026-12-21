@@ -16,7 +16,8 @@ from tests.test_run_cortical_tiles_labelling_qc import (
     _run_labelled_step,
 )
 
-_FLAG = "--enable-sulcal-recognition"
+# REQ-LABELQC-BDRABCZUK-6BC06FACF865, reworded (USER DECISION 2026-12-21 10:53): the shared stage 1 hint text.
+_FLAG = "run stage 1 without --no-sulcal-recognition (add --overwrite if the graphs exist)"
 
 
 class TestNoLabellingSession:

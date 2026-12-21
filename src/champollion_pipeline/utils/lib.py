@@ -8,6 +8,11 @@ DERIVATIVES_FOLDER = f"cortical_tiles-{CORTICAL_TILES_VERSION}"
 # Morphologist labelling sessions searched for a labelled graph, in priority order.
 LABELLING_SESSION_CANDIDATES: tuple[str, ...] = ("deepcnn_session_auto", "default_session_auto")
 
+# Stage 1 opt-out of Morphologist sulcal recognition (on by default), and the one hint every unlabelled-graph
+# message gives to get labelled graphs.
+NO_SULCAL_RECOGNITION_OPTION = "--no-sulcal-recognition"
+STAGE1_LABELS_HINT = f"run stage 1 without {NO_SULCAL_RECOGNITION_OPTION} (add --overwrite if the graphs exist)"
+
 
 class ExplicitLabellingSession(argparse.Action):
     """Store --labelling_session and record that it was given on the command line."""

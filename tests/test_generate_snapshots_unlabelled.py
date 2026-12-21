@@ -34,7 +34,9 @@ from tests.test_generate_snapshots_scan_key import _unlabelled_graphs
 pytestmark = pytest.mark.unit  # noqa: V107
 
 BOTH_MISSING = ("missing_sulcal_graph_left", "missing_sulcal_graph_right")
-HINT = "--enable-sulcal-recognition"
+# REQ-SNAPUNLAB-BDRABCZUK-AE8FA747307B lineage, reworded (USER DECISION 2026-12-21 10:53): the shared hint text of both
+# unlabelled-graph warnings (stage 6 input QC, stage 2 whole-brain step).
+HINT = "run stage 1 without --no-sulcal-recognition (add --overwrite if the graphs exist)"
 
 
 def _write_report(output_dir, rows):

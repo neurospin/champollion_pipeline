@@ -32,7 +32,7 @@ from champollion_pipeline.run_cortical_tiles_inputs import (
     resolve_bids_graph_paths,
     resolve_graph_paths,
 )
-from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER, LABELLING_SESSION_CANDIDATES
+from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER, LABELLING_SESSION_CANDIDATES, STAGE1_LABELS_HINT
 from champollion_pipeline.utils.qc_report import write_qc_tsv
 from champollion_pipeline.utils.subject_folders import is_non_subject
 
@@ -371,7 +371,7 @@ def remove_ventricle_whole_brain(
     if has_no_labels:
         no_labels = (
             f"Whole-brain volume left out: the Morphologist graphs carry no sulcal labels (no labelling session "
-            f"folder for any subject), see {qc_path}. Run stage 1 with --enable-sulcal-recognition to produce it."
+            f"folder for any subject), see {qc_path}; to produce them, {STAGE1_LABELS_HINT}."
         )
         logger.warning(f"{no_labels} {exclusions}".rstrip())
         return True

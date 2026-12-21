@@ -184,7 +184,7 @@ pixi run champollion-morphologist /data/myproject/sourcedata /data/myproject/ --
 | Option | Argument | Default | Effect |
 |---|---|---|---|
 | `--parallel` | - | off: subjects run one after the other | Pass `--swf` to Morphologist: soma-workflow schedules the subjects in parallel |
-| `--enable-sulcal-recognition` | - | off: no sulcal recognition | Run Morphologist's sulcal recognition, which labels the graphs; adds 10-20 min per subject and is not needed by the embeddings pipeline |
+| `--no-sulcal-recognition` | - | on: sulcal recognition runs and labels the graphs (10-20 min per subject) | Skip Morphologist's sulcal recognition; unlabelled graphs give no whole-brain volume in Stage 2 and no sulcal snapshots in Stage 6. The removed `--enable-sulcal-recognition` option stops the run with status 2 |
 | `--bids` | - | off | Input is BIDS-named: morphologist-cli gets subject `sub-<label>` and, as acquisition folder, the file name text between `sub-<label>` and `_T1w` (`default_acquisition` when none) |
 | `--overwrite` | - | off: input files whose two Morphologist graphs exist are left out | Recompute the Morphologist graphs of input files whose graphs already exist |
 | `--njobs` | `N` | the CPU count | Number of processes of the input NIfTI check, at most one per input file; a value below 1 is refused |
@@ -230,7 +230,7 @@ ls /data/myproject/derivatives/cortical_tiles-2026/crops/canonical_25/2mm
 
 ### Whole-brain volume
 
-After the per-region crops, the same run fuses the left and right hemisphere skeletons into a single whole-brain volume and strips the ventricle from it. The result is written to `{output}/cortical_tiles-2026/whole_brain/F/` (one volume per subject). The ventricle is located from each subject's labelled Morphologist graph. By default the session is chosen per subject: the first of `deepcnn_session_auto` and `default_session_auto` that holds a labelled graph; `--labelling-session` forces one session for all subjects. Subjects with no labelled graph in the session(s) searched (sulcal recognition is required: typically Morphologist was run without it) are left out of the whole-brain output with one warning naming them. Their crops are unaffected, and leaving them out does not change the exit status of Stage 2: it stays the one the crops give (0, or 3 for a partial run).
+After the per-region crops, the same run fuses the left and right hemisphere skeletons into a single whole-brain volume and strips the ventricle from it. The result is written to `{output}/cortical_tiles-2026/whole_brain/F/` (one volume per subject). The ventricle is located from each subject's labelled Morphologist graph. By default the session is chosen per subject: the first of `deepcnn_session_auto` and `default_session_auto` that holds a labelled graph; `--labelling-session` forces one session for all subjects. Subjects with no labelled graph in the session(s) searched (sulcal recognition is required: typically stage 1 ran with `--no-sulcal-recognition`) are left out of the whole-brain output with one warning naming them. Their crops are unaffected, and leaving them out does not change the exit status of Stage 2: it stays the one the crops give (0, or 3 for a partial run).
 
 If crop generation fails (the cortical_tiles subprocess exits with a non-zero code), the command returns that code immediately: mask `.npy` generation and whole-brain fusion are skipped for that run, so no whole-brain volume is built from incomplete hemisphere data.
 

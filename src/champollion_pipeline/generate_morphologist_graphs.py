@@ -8,6 +8,7 @@ import contextlib
 import logging
 import os
 import stat
+import sys
 import threading
 import time
 from collections.abc import Collection, Iterator, Mapping, Sequence
@@ -29,6 +30,7 @@ from champollion_pipeline.file_indexer.scan_id import SCAN_KEY_PARTS
 from champollion_pipeline.process_setup import init_pipeline_process
 from champollion_pipeline.stage_progress import SubjectCounts, write_progress
 from champollion_pipeline.utils.input_kind import T1_SUFFIXES, find_t1_files, stage1_subjects_dir
+from champollion_pipeline.utils.lib import NO_SULCAL_RECOGNITION_OPTION
 from champollion_pipeline.utils.nifti_check import check_nifti_inputs
 from champollion_pipeline.utils.qc_report import ACQUISITION_COLUMN, write_qc_tsv
 
@@ -49,7 +51,19 @@ _TRAILER_INPUT_CHECK_HELP = (
     "before an intact size trailer gets qc 1 under this option (the default full check flags it truncated)."
 )
 
+# Sulcal recognition runs by default since release 1.0.1: the old opt-in is refused, naming the opt-out.
+REMOVED_SULCAL_RECOGNITION_OPTION = "--enable-sulcal-recognition"
+REMOVED_SULCAL_RECOGNITION_MESSAGE = (
+    f"{REMOVED_SULCAL_RECOGNITION_OPTION} was removed: sulcal recognition now runs by default; "
+    f"give {NO_SULCAL_RECOGNITION_OPTION} to skip it (edit replay configs that set the old option)"
+)
+
 logger = logging.getLogger(__name__)
+
+
+def _is_removed_option(arg: str) -> bool:
+    """True when ``arg`` is the removed --enable-sulcal-recognition option, bare or with an ``=value``."""
+    return arg == REMOVED_SULCAL_RECOGNITION_OPTION or arg.startswith(f"{REMOVED_SULCAL_RECOGNITION_OPTION}=")
 
 
 def _participant_id(name: str) -> str:
@@ -273,8 +287,9 @@ class GenerateMorphologistGraphs(ScriptBuilder):
             )
             .add_flag("--parallel", "Enable parallel processing using Soma-Workflow (--swf).")
             .add_flag(
-                "--enable-sulcal-recognition",
-                "Enable sulcal recognition (adds 10-20 min/subject, disabled by default for embeddings pipeline).",
+                NO_SULCAL_RECOGNITION_OPTION,
+                "Skip Morphologist's sulcal recognition (default: it runs and labels the graphs, 10-20 min per "
+                "subject); unlabelled graphs give no whole-brain volume in stage 2 and no sulcal snapshots in stage 6.",
             )
             .add_flag(
                 "--bids",
@@ -296,6 +311,17 @@ class GenerateMorphologistGraphs(ScriptBuilder):
         )
         # The input_qc.tsv rows of the last input QC, read by the subject progress of run().
         self._input_qc_rows: list[dict[str, object]] = []
+
+    def parse_args(self, args: Sequence[str] | None = None) -> argparse.Namespace:
+        """Refuse the removed --enable-sulcal-recognition option (one ERROR, exit 2), else parse ``args``.
+
+        The refusal comes before argparse, so it also wins over --help; ``args`` None reads sys.argv[1:].
+        """
+        argv = sys.argv[1:] if args is None else list(args)
+        if any(_is_removed_option(arg) for arg in argv):
+            logger.error(REMOVED_SULCAL_RECOGNITION_MESSAGE)
+            raise SystemExit(2)
+        return super().parse_args(argv)
 
     def _get_input_files(self):
         """Return the T1 files of the input directory, as paths relative to it."""
@@ -482,11 +508,11 @@ class GenerateMorphologistGraphs(ScriptBuilder):
         if self.args.parallel:
             cmd.append("--swf")
 
-        # Skip sulcal recognition by default (process parameters come last)
+        # Sulcal recognition runs by default; --no-sulcal-recognition skips it (process parameters come last)
         # Must disable BOTH sulci_labelling and sulcal_morphometry (which depends on it)
         # CAPSUL pipeline_steps do not cascade dependencies automatically
         # One argv element, no quotes: without a shell nothing strips them (NTUI: no shell sees user names).
-        if not self.args.enable_sulcal_recognition:
+        if self.args.no_sulcal_recognition:
             cmd.append("pipeline_steps=sulci_labelling=False, sulcal_morphometry=False")
 
         with progress.searching():
