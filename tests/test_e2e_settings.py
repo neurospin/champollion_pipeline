@@ -463,6 +463,36 @@ def test_weekly_tier_row(home: Path) -> None:
     }
 
 
+# REQ-SULCALREC-BDRABCZUK-3DC00FF44BED / -3EF98651628B (TASK-SULCALREC-BDRABCZUK-9971B14A684C) ---------------------
+# USER DECISION 2026-12-21 10:53 (plan Q5a): QUICK passes --no-sulcal-recognition; WEEKLY and cohort runs keep the
+# default so sulcal recognition is exercised; NIGHTLY starts at stage 2.
+
+NO_SULCAL_RECOGNITION = "--no-sulcal-recognition"
+PRE_PUSH_TIER_PREFIX = "E2E_TIER_QUICK_"
+
+
+def _holds_no_sulcal_recognition(value: str) -> bool:
+    return NO_SULCAL_RECOGNITION in value.split()
+
+
+def test_pre_push_tier_passes_no_sulcal_recognition(home: Path) -> None:
+    settings = _source(home)
+    assert settings.get("E2E_TIER_QUICK_TRIGGER") == "pre-push"
+    holding = [name for name, value in settings.items() if name.startswith(PRE_PUSH_TIER_PREFIX)]
+    holding = [name for name in holding if _holds_no_sulcal_recognition(settings[name])]
+    assert holding, f"no {PRE_PUSH_TIER_PREFIX}* setting holds {NO_SULCAL_RECOGNITION}"
+
+
+def test_only_pre_push_tier_passes_no_sulcal_recognition(home: Path) -> None:
+    settings = _source(home)
+    others = [
+        name
+        for name, value in settings.items()
+        if not name.startswith(PRE_PUSH_TIER_PREFIX) and _holds_no_sulcal_recognition(value)
+    ]
+    assert others == [], f"settings outside the pre-push tier hold {NO_SULCAL_RECOGNITION}: {others}"
+
+
 # REQ-E2ECI-BDRABCZUK-7D703A43E1C5 -------------------------------------------------
 
 

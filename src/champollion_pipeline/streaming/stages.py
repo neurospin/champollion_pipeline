@@ -19,7 +19,7 @@ from champollion_pipeline.config import DatasetConfig
 from champollion_pipeline.generate_morphologist_graphs import GenerateMorphologistGraphs
 from champollion_pipeline.run_cortical_tiles import INPUT_QC_FILENAME, RunCorticalTiles
 from champollion_pipeline.run_cortical_tiles_inputs import CROP_STATUS_PARTIAL, REASON_EXCLUDED_BY_SK_QC
-from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER
+from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER, NO_SULCAL_RECOGNITION_OPTION
 from champollion_pipeline.utils.morphologist_qc import (
     MORPHOLOGIST_QC_RELPATH,
     REASON_MORPHOLOGIST_FAILED,
@@ -214,6 +214,8 @@ def run_morphologist_for_scan(raw_scan: str, settings: StreamingSettings, datase
     with tempfile.TemporaryDirectory(prefix="champollion_raw_") as input_dir:
         os.symlink(os.path.abspath(raw_scan), os.path.join(input_dir, name))
         argv = [input_dir, dataset.datasets_root] + (["--bids"] if dataset.bids else [])
+        if not dataset.sulcal_recognition:
+            argv.append(NO_SULCAL_RECOGNITION_OPTION)
         logger.trace(f"Morphologist: raw scan {name}")
         script = GenerateMorphologistGraphs()
         script.parse_args(argv)

@@ -107,6 +107,7 @@ dataset:
   embeddings_path: ''
   njobs: 22
   trailer_input_check: false
+  sulcal_recognition: true
   path_to_graph: t1mri/*/default_analysis/folds/3.3/base
   path_sk_with_hull: t1mri/*/default_analysis/segmentation
   sk_qc_path: ''
@@ -194,6 +195,7 @@ dataset:
   embeddings_path: /emb
   njobs: 3
   trailer_input_check: true
+  sulcal_recognition: false
   path_to_graph: g/path
   path_sk_with_hull: sk/path
   sk_qc_path: /qc.tsv
@@ -287,6 +289,7 @@ _CUSTOM_DATASET_VALUES = {
     "regions": ["S.C.-sylv._left"],
     "njobs": 3,
     "trailer_input_check": True,
+    "sulcal_recognition": False,
     "path_to_graph": "g/path",
     "path_sk_with_hull": "sk/path",
     "sk_qc_path": "/qc.tsv",

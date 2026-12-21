@@ -65,6 +65,7 @@ repository's root; OUTPUT is the dataset root (the second positional argument, o
 | `--stop-on-error`, `--no-stop-on-error` | - | on | Stop the run at the first failed stage |
 | `--parallel`, `--no-parallel` | - | off | Stage 1: schedule Morphologist through soma-workflow |
 | `--trailer-input-check`, `--no-trailer-input-check` | - | off | Stage 1: judge each gzip-compressed input by its gzip size trailer instead of decompressing it; blind spot: a file damaged before an intact size trailer gets qc 1 |
+| `--sulcal-recognition`, `--no-sulcal-recognition` | - | on | Stage 1: run Morphologist's sulcal recognition, which labels the graphs (10-20 min per subject); off: unlabelled graphs give no whole-brain volume in stage 2 and no sulcal snapshots |
 | `--verbose`, `--no-verbose` | - | off | Verbose output; sets the log level to DEBUG unless `--log-level` is given |
 | `--log-level` | `{DEBUG,INFO,WARNING,ERROR,CRITICAL}` | `INFO` | Log level of the pipeline logger |
 | `--log-dir` | `LOG_DIR` | `<datasets_root>/derivatives/.log`, else `<outputs_path>/.log` | Folder of the pipeline log file `pipeline.log` |
