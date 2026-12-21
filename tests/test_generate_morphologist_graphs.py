@@ -101,17 +101,17 @@ class TestGenerateMorphologistGraphsArguments:
         args = script.parse_args(["/input", "/output", "--parallel"])
         assert args.parallel is True
 
-    def test_enable_sulcal_recognition_default_false(self):
-        """Test that --enable-sulcal-recognition defaults to False."""
+    def test_no_sulcal_recognition_default_false(self):
+        """Test that the --no-sulcal-recognition opt-out defaults to False (sulcal recognition runs)."""
         script = GenerateMorphologistGraphs()
         args = script.parse_args(["/input", "/output"])
-        assert args.enable_sulcal_recognition is False
+        assert args.no_sulcal_recognition is False
 
-    def test_enable_sulcal_recognition_can_be_set(self):
-        """Test that --enable-sulcal-recognition can be set to True."""
+    def test_no_sulcal_recognition_can_be_set(self):
+        """Test that --no-sulcal-recognition can be set to True."""
         script = GenerateMorphologistGraphs()
-        args = script.parse_args(["/input", "/output", "--enable-sulcal-recognition"])
-        assert args.enable_sulcal_recognition is True
+        args = script.parse_args(["/input", "/output", "--no-sulcal-recognition"])
+        assert args.no_sulcal_recognition is True
 
     def test_bids_default_false(self):
         """REQ-BIDS-03: --bids exists on the parser and defaults to False."""
@@ -310,7 +310,7 @@ class TestMainFunction:
 
 
 class TestCommandFlags:
-    """Test that --parallel and --enable-sulcal-recognition affect the command."""
+    """Test that --parallel and --no-sulcal-recognition affect the command."""
 
     def test_parallel_adds_swf_to_command(self, temp_dir):
         """Test that --parallel adds --swf to the command."""
@@ -344,39 +344,78 @@ class TestCommandFlags:
             cmd = mock_exec.call_args[0][0]
             assert "--swf" not in cmd
 
-    def test_default_skips_sulcal_recognition(self, temp_dir):
-        """Test that without --enable-sulcal-recognition, sulci_labelling=False is in cmd."""
+    def test_no_sulcal_recognition_disables_labelling_steps(self, temp_dir):
+        """REQ-PYTHONIC-BDRABCZUK-6AD5B1EBE6A4 (reworded): the opt-out ends the command with pipeline_steps."""
+        input_dir, output_dir = _morphologist_dirs(temp_dir)
         script = GenerateMorphologistGraphs()
-        input_dir = Path(temp_dir) / "input"
-        output_dir = Path(temp_dir) / "output"
-        input_dir.mkdir()
-        output_dir.mkdir()
-        _write_nifti(input_dir / "subject.nii.gz")
+        script.parse_args([str(input_dir), str(output_dir), "--no-sulcal-recognition"])
 
+        with patch.object(script, "execute_command", return_value=0) as mock_exec:
+            script.run()
+
+        assert mock_exec.call_args[0][0][-1] == _PIPELINE_STEPS_OFF
+
+
+_PIPELINE_STEPS_OFF = "pipeline_steps=sulci_labelling=False, sulcal_morphometry=False"
+
+
+def _morphologist_dirs(temp_dir):
+    """An input folder holding one NIfTI file and an empty output folder under ``temp_dir``."""
+    input_dir = Path(temp_dir) / "input"
+    output_dir = Path(temp_dir) / "output"
+    input_dir.mkdir()
+    output_dir.mkdir()
+    _write_nifti(input_dir / "subject.nii.gz")
+    return input_dir, output_dir
+
+
+class TestSulcalRecognitionDefault:
+    """REQ-SULCALREC-BDRABCZUK-1F79821E4026 (stakeholder) and REQ-SULCALREC-BDRABCZUK-77C56010D043: on by default."""
+
+    def test_default_passes_no_pipeline_steps(self, temp_dir):
+        """Without --no-sulcal-recognition, no morphologist-cli argument starts with pipeline_steps=."""
+        input_dir, output_dir = _morphologist_dirs(temp_dir)
+        script = GenerateMorphologistGraphs()
         script.parse_args([str(input_dir), str(output_dir)])
 
         with patch.object(script, "execute_command", return_value=0) as mock_exec:
             script.run()
-            cmd = mock_exec.call_args[0][0]
-            cmd_str = " ".join(cmd) if isinstance(cmd, list) else cmd
-            assert "sulci_labelling=False" in cmd_str
 
-    def test_enable_sulcal_recognition_removes_disable_step(self, temp_dir):
-        """Test that --enable-sulcal-recognition removes the pipeline_steps disable."""
+        assert [arg for arg in mock_exec.call_args[0][0] if arg.startswith("pipeline_steps=")] == []
+
+
+class TestRemovedEnableOption:
+    """USER DECISION 2026-12-17 17:50: --enable-sulcal-recognition is removed; exit 2 with a message."""
+
+    _REMOVED = "--enable-sulcal-recognition"
+
+    def _main_with_removed_option(self, temp_dir, monkeypatch):
+        """Run ScriptBuilder.main() on argv holding the removed option; return (SystemExit info, execute_command)."""
+        input_dir, output_dir = _morphologist_dirs(temp_dir)
+        monkeypatch.setattr("champollion_utils.script_builder.init_process", lambda *a, **k: logging.getLogger())
+        monkeypatch.setattr(sys, "argv", ["champollion-morphologist", str(input_dir), str(output_dir), self._REMOVED])
         script = GenerateMorphologistGraphs()
-        input_dir = Path(temp_dir) / "input"
-        output_dir = Path(temp_dir) / "output"
-        input_dir.mkdir()
-        output_dir.mkdir()
-        _write_nifti(input_dir / "subject.nii.gz")
+        with (
+            patch.object(script, "execute_command", return_value=0) as mock_exec,
+            pytest.raises(SystemExit) as excinfo,
+        ):
+            script.main()
+        return excinfo, mock_exec
 
-        script.parse_args([str(input_dir), str(output_dir), "--enable-sulcal-recognition"])
+    def test_exits_2_without_running_morphologist_cli(self, temp_dir, monkeypatch):
+        """REQ-SULCALREC-BDRABCZUK-0DC89A076A70: exit status 2, morphologist-cli never run."""
+        excinfo, mock_exec = self._main_with_removed_option(temp_dir, monkeypatch)
 
-        with patch.object(script, "execute_command", return_value=0) as mock_exec:
-            script.run()
-            cmd = mock_exec.call_args[0][0]
-            cmd_str = " ".join(cmd) if isinstance(cmd, list) else cmd
-            assert "sulci_labelling=False" not in cmd_str
+        assert excinfo.value.code == 2
+        mock_exec.assert_not_called()
+
+    def test_one_error_names_the_removed_and_the_opt_out_option(self, temp_dir, monkeypatch, pipeline_caplog):
+        """REQ-SULCALREC-BDRABCZUK-1A1786E27754: one ERROR naming the removed option and --no-sulcal-recognition."""
+        self._main_with_removed_option(temp_dir, monkeypatch)
+
+        errors = [r.getMessage() for r in pipeline_caplog.records if r.levelno == logging.ERROR]
+        naming_both = [m for m in errors if self._REMOVED in m and "--no-sulcal-recognition" in m]
+        assert len(naming_both) == 1, errors
 
 
 class TestBidsFormat:

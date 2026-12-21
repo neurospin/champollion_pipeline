@@ -8,7 +8,10 @@ carry the double quotes bash used to strip.
 REQ-PYTHONIC-BDRABCZUK-B5A0F717AB0D: execute_command gets shell=False.
 REQ-PYTHONIC-BDRABCZUK-4B667191900B: each kept input file name is one literal argument.
 REQ-PYTHONIC-BDRABCZUK-9AA14FAEA218: the output path is one literal argument.
-REQ-PYTHONIC-BDRABCZUK-6AD5B1EBE6A4: last argument pipeline_steps=..., no quote character.
+REQ-PYTHONIC-BDRABCZUK-6AD5B1EBE6A4 (reworded 2026-12-21): with --no-sulcal-recognition, last argument
+pipeline_steps=..., no quote character.
+REQ-SULCALREC-BDRABCZUK-77C56010D043: without --no-sulcal-recognition, no pipeline_steps argument (sulcal recognition
+runs by default, TASK-SULCALREC-BDRABCZUK-AB850FC13945).
 """
 
 import os
@@ -81,7 +84,7 @@ def test_morphologist_cli_runs_without_shell(tmp_path):
 
 
 def test_default_argv_is_exact(tmp_path):
-    """REQ-PYTHONIC-BDRABCZUK-6AD5B1EBE6A4: the whole list handed to execute_command, quotes-free last entry."""
+    """REQ-SULCALREC-BDRABCZUK-77C56010D043: the whole default list handed to execute_command, no pipeline_steps."""
     input_dir, output_dir = _dirs(tmp_path)
     _write_nifti(input_dir / "subject.nii.gz")
     script = GenerateMorphologistGraphs()
@@ -99,16 +102,15 @@ def test_default_argv_is_exact(tmp_path):
         NONOVERLAP,
         "--of",
         NONOVERLAP,
-        PIPELINE_STEPS,
     ]
 
 
 def test_pipeline_steps_reaches_child_without_quotes(tmp_path, fake_cli):
-    """REQ-PYTHONIC-BDRABCZUK-6AD5B1EBE6A4: the child's last argument is pipeline_steps=..., no quote."""
+    """REQ-PYTHONIC-BDRABCZUK-6AD5B1EBE6A4 (reworded): with the opt-out, the last child argument is pipeline_steps."""
     input_dir, output_dir = _dirs(tmp_path)
     _write_nifti(input_dir / "subject.nii.gz")
 
-    assert _run(input_dir, output_dir) == 0
+    assert _run(input_dir, output_dir, "--no-sulcal-recognition") == 0
 
     argv = _child_argv(fake_cli)
     assert argv[-1] == PIPELINE_STEPS

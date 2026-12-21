@@ -119,8 +119,9 @@ def _assert_exit_2(module_name, argv):
 
 
 def test_morphologist_accepts_mcp_argv():
-    ns = _parse("generate_morphologist_graphs", ["/in", "/out", "--parallel", "--enable-sulcal-recognition"])
-    _assert_subset(ns, {"input": "/in", "output": "/out", "parallel": True, "enable_sulcal_recognition": True})
+    """REQ-MCPCLI-BDRABCZUK-7477D569050A (reworded): --parallel and the --no-sulcal-recognition opt-out."""
+    ns = _parse("generate_morphologist_graphs", ["/in", "/out", "--parallel", "--no-sulcal-recognition"])
+    _assert_subset(ns, {"input": "/in", "output": "/out", "parallel": True, "no_sulcal_recognition": True})
 
 
 def test_cortical_tiles_accepts_mcp_argv():
@@ -337,8 +338,9 @@ def test_prune_accepts_mcp_argv():
 
 
 def test_morphologist_defaults():
+    """REQ-MCPCLI-BDRABCZUK-29CD3DC21560 (reworded): --parallel, --no-sulcal-recognition and --bids default to false."""
     ns = _parse("generate_morphologist_graphs", ["/in", "/out"])
-    _assert_subset(ns, {"parallel": False, "enable_sulcal_recognition": False, "bids": False})
+    _assert_subset(ns, {"parallel": False, "no_sulcal_recognition": False, "bids": False})
 
 
 def test_cortical_tiles_defaults():
