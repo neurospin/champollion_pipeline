@@ -32,7 +32,7 @@ Run the whole pipeline with one command — replace the placeholder paths with y
 
 ```bash
 # <input>: a folder of T1 MRI files (nested folders included) or of Morphologist outputs
-# <output>: the dataset root, where the derivatives are written (optional: inferred from <input>)
+# <output>: the dataset root, where the derivatives are written (optional: default <checkout>/data/<name>, <name> = the input folder name; the input is only read)
 pixi run champollion-pipeline /data/myproject/sourcedata /data/myproject/
 ```
 
@@ -76,10 +76,10 @@ repository's root; OUTPUT is the dataset root (the second positional argument, o
 | `--env` | `[PATH]` | not read | Read `HF_TOKEN` and the `CHAMPOLLION_*` root paths from the .env file PATH; bare `--env`: `./.env` |
 | `--input-path` | `INPUT_PATH` | none | Input to process: T1 MRI files or Morphologist outputs (same as INPUT) |
 | `--input-kind` | `INPUT_KIND` | detected from INPUT | Kind of the input, `t1` or `morphologist` |
-| `--output-path` | `DIR` | inferred from INPUT | Dataset root holding `derivatives/` (same as OUTPUT) |
-| `--datasets-root` | `DATASETS_ROOT` | inferred from INPUT, else `<data-path>/<dataset-name>` | Dataset root holding `derivatives/` (same as OUTPUT) |
+| `--output-path` | `DIR` | `<data-path>/<dataset-name>` | Dataset root holding `derivatives/` (same as OUTPUT) |
+| `--datasets-root` | `DATASETS_ROOT` | `<data-path>/<dataset-name>` | Dataset root holding `derivatives/` (same as OUTPUT) |
 | `--data-path` | `DATA_PATH` | `<repo>/data` | Parent folder of the default dataset root |
-| `--dataset-name` | `DATASET_NAME` | name of the dataset root folder | Dataset name, used in the generated Champollion configuration |
+| `--dataset-name` | `DATASET_NAME` | name of the input folder | Dataset name, used in the generated Champollion configuration |
 | `--outputs-path` | `OUTPUTS_PATH` | `OUTPUT/derivatives/champollion_V1` | Champollion output folder |
 | `--models-path` | `MODELS_PATH` | empty: stage 4 model source order | Local models folder, used when Hugging Face download is off |
 | `--champollion-v1-path` | `CHAMPOLLION_V1_PATH` | the installed champollion_V1 (directory holding the `champollion` package) | Path of the champollion_V1 checkout; Config file field, read by no stage and not by champollion-train; kept so existing YAML files load |

@@ -13,13 +13,13 @@ Each stage script declares its options in kebab-case, such as `--output-path`; i
 
 ### Examples
 
-From T1 files (stage 1 runs Morphologist and writes below the input folder, which is also the Dataset root):
+From T1 files (stage 1 runs Morphologist; without `OUTPUT`, every derivative is written below `<data_path>/<dataset name>`, never below the input folder, which is only read):
 
 ```bash
 champollion-pipeline /data/myproject/rawdata --input-kind t1 --njobs 8 --log
 ```
 
-From Morphologist outputs (stage 1 is skipped; the Dataset root is the parent of the `derivatives` folder):
+From Morphologist outputs (stage 1 is skipped; the Morphologist subjects folder is only read; without `OUTPUT`, stages 2 to 6 write below `<data_path>/<dataset name>`):
 
 ```bash
 champollion-pipeline /data/myproject/derivatives/morphologist-6.0 --input-kind morphologist \
@@ -41,7 +41,7 @@ both in the Option column; a list option takes one or more values.
 | Option | Argument | Default | Config key | Effect |
 |---|---|---|---|---|
 | `INPUT` | `INPUT` | none: no input path | `dataset.input_path` | Input to process: a folder of T1 files or a Morphologist tree; same as `--input-path`. Without `--config`, every other path is inferred from it and every stage is enabled unless `--stages` names some |
-| `OUTPUT` | `OUTPUT` | inferred from `INPUT` | `dataset.datasets_root` | Dataset root that holds `derivatives/`; same as `--output-path` and `--datasets-root`. Two forms naming different paths exit with status 2 |
+| `OUTPUT` | `OUTPUT` | empty; without `--config`: `<data_path>/<dataset name>`, never the input path | `dataset.datasets_root` | Dataset root that holds `derivatives/`; same as `--output-path` and `--datasets-root`. Two forms naming different paths exit with status 2 |
 | `-h`, `--help` | - | off | - | Print the help and exit with status 0 |
 | `--config` | `CONFIG` | none: the default PipelineConfig | - | Read the PipelineConfig from this YAML Config file (a replay file works too); the other options override its values |
 | `--enable-all-stages` | - | off: the stages of `stages` | `stages` | Turn on all six stages |
@@ -65,9 +65,9 @@ both in the Option column; a list option takes one or more values.
 | `--log-to-file`, `--no-log-to-file` | - | `true` | `log_to_file` | On: write `pipeline.log` in the log folder |
 | `--log-to-console`, `--no-log-to-console` | - | `true` | `log_to_console` | On: show the pipeline log on the console |
 | `--log` | `[DIR]` | none: no run log files | `log` | Write a run log per stage, `DIR/<stage>_<YYYYmmdd-HHMMSS>.log`; bare: each stage's default log path plus this run's log `<datasets_root>/derivatives/.log/champollion_pipeline_<YYYYmmdd-HHMMSS>.log` |
-| `--dataset-name` | `DATASET_NAME` | `example_dataset`; config-less input run: the Dataset root's folder name | `dataset.name` | Dataset name, given to stage 3 |
+| `--dataset-name` | `DATASET_NAME` | `example_dataset`; config-less input run: the name of the input folder | `dataset.name` | Dataset name, given to stage 3 |
 | `--dataset-localization` | `DATASET_LOCALIZATION` | `local` | `dataset.dataset_localization` | Training setting kept in the Config file; no stage of `champollion-pipeline` reads it |
-| `--datasets-root` | `DATASETS_ROOT` | empty; without `--config`: `<data_path>/<dataset name>`; config-less input run: inferred from `INPUT` | `dataset.datasets_root` | Dataset root that holds `derivatives/`; every inferred output path sits below it |
+| `--datasets-root` | `DATASETS_ROOT` | empty; without `--config`: `<data_path>/<dataset name>`; config-less input run: the same, named after the input folder unless `--dataset-name` is given | `dataset.datasets_root` | Dataset root that holds `derivatives/`; every inferred output path sits below it |
 | `--datasets` | `DATASETS [DATASETS ...]` | `example` | `dataset.datasets` | Config file field, read by no stage and not by champollion-train; kept so existing YAML files load |
 | `--labels` | `LABELS [LABELS ...]` | `Sex` | `dataset.labels` | Config file field, read by no stage and not by champollion-train; kept so existing YAML files load |
 | `--input-path` | `INPUT_PATH` | empty: no input path | `dataset.input_path` | Same as `INPUT` |
@@ -116,7 +116,7 @@ both in the Option column; a list option takes one or more values.
 | `--snapshots-path` | `SNAPSHOTS_PATH` | empty: `<Dataset root>/derivatives/champollion_V1/<masks version>/snapshots` | `dataset.snapshots_path` | Output folder of stage 6 |
 | `--reference-data-path` | `REFERENCE_DATA_PATH` | empty: no UMAP snapshots | `dataset.reference_data_path` | UMAP reference folder of stage 6; without it stage 6 skips the UMAP snapshots with a warning |
 | `--champollion-data-root` | `CHAMPOLLION_DATA_ROOT` | none: `CHAMPOLLION_DATA_ROOT` of the `.env` file or the environment, else unset | `dataset.champollion_data_root` | Champollion data folder given to stage 6; wins over `CHAMPOLLION_DATA_ROOT` |
-| `--output-path` | `DIR` | inferred from `INPUT` | `dataset.datasets_root` | Same as `OUTPUT` |
+| `--output-path` | `DIR` | empty; without `--config`: `<data_path>/<dataset name>` | `dataset.datasets_root` | Same as `OUTPUT` |
 | `--env` | `[PATH]` | none: no `.env` file, the process environment only | - | Read `HF_TOKEN`, `CHAMPOLLION_ROOT_PATH`, `CHAMPOLLION_CONFIG_PATH`, `CHAMPOLLION_DEPENDENCIES` and `CHAMPOLLION_DATA_ROOT` from the `.env` file `PATH` (bare: `./.env`); the process environment wins over the file; a missing file or a bad value exits with status 2 |
 | `--profile` | `DIR` | none: no profiling unless `CHAMPOLLION_PROFILE` is set | `profile_dir` | Profile this run and its Python children into `DIR` |
 | `--profile-mode` | `{cpu,light}` | `cpu` | - | Profiling mode; requires `--profile` |
