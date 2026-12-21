@@ -7,6 +7,10 @@ The reference is src/champollion_pipeline/run_cortical_tiles.py at commit 3039b1
 Its module-level names are frozen in REFERENCE_NAMES below; the differential tests load that version with git show
 and compare the moved helpers against it on generated arguments. Both pass on the reference itself.
 
+TASK-HULLDROP-BDRABCZUK-D7C19452BBC0 removed utils/skeleton_qc.py, which the reference imports. USER DECISION
+2026-12-21 13:00: while a reference source loads, sys.modules holds skeleton_qc.py of the same reference commit
+(removed_module_stub below, also used by tests/test_pipeline_stages_split.py); every comparison stays as it was.
+
 Requirements:
 REQ-RCTSPLIT-BDRABCZUK-620928E02B39 (run_cortical_tiles.py at most 750 lines; budget run_cortical_tiles_source_lines),
 REQ-RCTSPLIT-BDRABCZUK-113F898C51D3 (each 3039b13 module-level name importable from its defining module),
@@ -15,7 +19,10 @@ REQ-RCTSPLIT-BDRABCZUK-C2EAC9EA65F3 (each listed helper returns the 3039b13 valu
 
 import os
 import string
+import sys
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -33,6 +40,23 @@ MAX_SOURCE_LINES = 750
 MEASURE = "run_cortical_tiles_source_lines"
 EXCLUSION_REASONS = ("no_graph_folder", "several_graph_folders", "no_labelled_graph")
 FS_SETTINGS = settings(max_examples=40, deadline=None)
+REMOVED_MODULE = "champollion_pipeline.utils.skeleton_qc"
+REMOVED_MODULE_PATH = "src/champollion_pipeline/utils/skeleton_qc.py"
+
+
+@contextmanager
+def removed_module_stub(directory: Path, commit: str) -> Iterator[None]:
+    """sys.modules holds skeleton_qc.py of ``commit`` under its old name inside the block, the prior entry after."""
+    prior = sys.modules.get(REMOVED_MODULE)
+    sys.modules[REMOVED_MODULE] = load_reference_module(directory, commit, REMOVED_MODULE_PATH, "skeleton_qc_reference")
+    try:
+        yield
+    finally:
+        if prior is None:
+            del sys.modules[REMOVED_MODULE]
+        else:
+            sys.modules[REMOVED_MODULE] = prior
+
 
 # Functions, classes and constants defined at module level in run_cortical_tiles.py at commit 3039b13, in file order.
 # Names run_cortical_tiles.py still defines, then the names that moved to run_cortical_tiles_inputs and
@@ -97,7 +121,8 @@ texts = st.text(alphabet=string.ascii_letters + string.digits + "/_-*.", max_siz
 def reference(tmp_path_factory):
     """run_cortical_tiles.py at REFERENCE_COMMIT, read with git show and loaded as a separate module."""
     directory = tmp_path_factory.mktemp("reference")
-    return load_reference_module(directory, REFERENCE_COMMIT, SOURCE_PATH, "run_cortical_tiles_reference")
+    with removed_module_stub(directory, REFERENCE_COMMIT):
+        return load_reference_module(directory, REFERENCE_COMMIT, SOURCE_PATH, "run_cortical_tiles_reference")
 
 
 def _make_folders(root: str, names: list[str]) -> None:

@@ -1,37 +1,34 @@
 #!/usr/bin/env python3
-"""Stage 2 input QC of the skeletons (TASK-PRECHECK-BDRABCZUK-145D053A8EEE).
+"""Stage 2 crop_qc.tsv and the stage 2 tree of the input QC tests (TASK-PRECHECK-BDRABCZUK-145D053A8EEE).
 
-User decision 2026-11-05, "L and R; add skeleton QC". Morphologist writes the skeleton of hemisphere S to
-<path_sk_with_hull>/Sskeleton_<subject>.nii.gz, the name cortical_tiles reads. Each test goes through
-RunCorticalTiles.run() with the crop step mocked and reads input_qc.tsv, so it holds wherever the check sits.
+The skeleton check of the stage 2 input QC is gone (TASK-HULLDROP-BDRABCZUK-D7C19452BBC0, user decision 2026-12-17
+17:33 "Drop it entirely"); its tests are replaced by tests/test_run_cortical_tiles_input_qc_no_skeleton.py. crop_qc.tsv
+stays for the exclusions that are not skeleton ones (user decision 2026-12-21 10:53): outside BIDS mode a
+morphologist_failed reason writes it, so the tests below exclude SUBJECT through a Bad row of <input>/qc/qc.tsv.
+Each test goes through RunCorticalTiles.run() with the crop step mocked and reads input_qc.tsv, so it holds wherever
+the check sits. _Stage still lays skeleton files and answers aims.read on them, for the tests that show the input QC
+ignores them.
 
-REQ-PRECHECK-BDRABCZUK-22CEB8ED1855: no file matches: missing_skeleton_S.
-REQ-PRECHECK-BDRABCZUK-81244C77FFC6: no match holds a non-zero voxel: unusable_skeleton_S.
-REQ-PRECHECK-BDRABCZUK-BE65CA1049B5: a file aims.read refuses holds no non-zero voxel.
-REQ-PRECHECK-BDRABCZUK-1A141207E27C: order of the reasons in the reason cell.
-REQ-PRECHECK-BDRABCZUK-A93EBB1FDFDC: the pre-check and input_qc.tsv name the same missing skeletons.
-REQ-PRECHECK-BDRABCZUK-65453DD1CA00: crop_qc.tsv, written exactly when a skeleton reason excludes a subject.
+REQ-PRECHECK-BDRABCZUK-C218627BFB24: crop_qc.tsv, written exactly when a morphologist_failed reason excludes a subject.
 REQ-PRECHECK-BDRABCZUK-855E37DF2C71: pipeline_loop_2mm.json names crop_qc.tsv.
 REQ-PRECHECK-BDRABCZUK-9F5806895C50: the crop command names crop_qc.tsv, so the exclusion holds whatever the config.
 REQ-NTUI-BDRABCZUK-E78CDFDFBF9A: a run writing no crop_qc.tsv and given no --sk_qc_path passes no such option.
 REQ-NTUI-BDRABCZUK-0401777EE012: a relative --sk_qc_path stays the input QC file of such a run.
-REQ-PRECHECK-BDRABCZUK-042A92B1A567: such a run ends partial (user decision "Exclude from crops").
-REQ-PRECHECK-BDRABCZUK-8B2157BA956B: the DatasetConfig default names the segmentation folder.
+REQ-PRECHECK-BDRABCZUK-28A35D9CC2DF: the DatasetConfig default names the segmentation folder.
+REQ-ARGDISC-BDRABCZUK-161BED1F0AB4: the DatasetConfig default graph folder.
 """
 
 import importlib
-import importlib.util
 import json
-import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from soma import aims
 
 from champollion_pipeline.config import DatasetConfig
-from champollion_pipeline.file_indexer.pipeline_checks import SubjectEligibilityChecker
-from champollion_pipeline.run_cortical_tiles import RunCorticalTiles, aims
+from champollion_pipeline.run_cortical_tiles import RunCorticalTiles
 from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER
 from champollion_pipeline.utils.qc_report import read_qc_tsv
 from tests.stage2_layout import QC_OPTION, TEMPLATE_CONFIG, StageRun, add_graphs
@@ -43,10 +40,8 @@ from tests.stage2_skeletons import (  # noqa: F401 - the fixture overrides the c
 )
 
 REPO_DIR = Path(__file__).resolve().parent.parent
-CLI_PY = REPO_DIR / "src" / "champollion_pipeline" / "cli.py"
 CROP_SCRIPT_DIR = REPO_DIR / "external/cortical_tiles/cortical_tiles/brainvisa"
 
-LOGGER_NAME = "champollion_pipeline.run_cortical_tiles"
 CROP_SCRIPT = "generate_sulcal_regions"
 QC_FILE = "input_qc.tsv"
 CROP_QC_FILE = "crop_qc.tsv"
@@ -54,10 +49,8 @@ GRAPH_FOLDER = "graphs"
 SKELETON_FOLDER = "segmentation"
 SUBJECT = "sub-002"
 OTHER_SUBJECT = "sub-001"
-# The tree of the IXI run on rosette.
-ANALYSIS_PATH = "t1mri/default_acquisition/default_analysis"
-REAL_GRAPH_FOLDER = f"{ANALYSIS_PATH}/folds/3.1"
-REAL_SKELETON_FOLDER = f"{ANALYSIS_PATH}/segmentation"
+FAILED = "morphologist_failed"
+MORPHOLOGIST_QC_HEADER = ("participant_id", "bids", "morpho_qc")
 ANY_ACQUISITION_SKELETON_PATH = "t1mri/*/default_analysis/segmentation"
 ANY_ACQUISITION_GRAPH_PATH = "t1mri/*/default_analysis/folds/3.3/base"
 
@@ -93,6 +86,13 @@ class _Stage:
         path = self.input_dir / subject / folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.touch()
+
+    def fail_morphologist(self, *subjects: str) -> None:
+        """Write <input>/qc/qc.tsv: a Bad morpho_qc row for each of ``subjects``, its bids cell naming no entity."""
+        lines = [MORPHOLOGIST_QC_HEADER, *((subject, subject, "Bad") for subject in subjects)]
+        path = self.input_dir / "qc" / "qc.tsv"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("".join("\t".join(line) + "\n" for line in lines), encoding="utf-8")
 
     def read_volume(self, path: str, *_args, **_kwargs):
         """aims.read on this tree."""
@@ -160,14 +160,6 @@ def stage(tmp_path) -> _Stage:
     return _Stage(tmp_path)
 
 
-def _skeleton(side: str, subject: str = SUBJECT) -> str:
-    return SKELETON_FILE.format(side=side, subject=subject)
-
-
-def _other_side(side: str) -> str:
-    return SIDES.replace(side, "")
-
-
 def _sk_qc_file(folder: Path, rows: dict[str, int]) -> Path:
     """Write a --sk_qc_path file in ``folder``, ``rows`` mapping each participant_id to its qc."""
     path = folder / "sk_qc.tsv"
@@ -176,256 +168,34 @@ def _sk_qc_file(folder: Path, rows: dict[str, int]) -> Path:
     return path
 
 
-# ====================== REQ-PRECHECK-BDRABCZUK-22CEB8ED1855: missing skeleton ======================
-
-
-@pytest.mark.parametrize("side", SIDES)
-def test_absent_skeleton_gets_its_reason(stage, side):
-    """The other hemisphere's skeleton does not stand in, and an absent file is not reported unusable."""
-    stage.add_subject(SUBJECT, skeletons=_other_side(side))
-    stage.add_subject(OTHER_SUBJECT)
-
-    run = stage.run()
-
-    assert (run.qc(SUBJECT), run.reason(SUBJECT)) == (0, f"missing_skeleton_{side}")
-
-
-def test_both_skeletons_absent(stage):
-    stage.add_subject(SUBJECT, skeletons="")
-    stage.add_subject(OTHER_SUBJECT)
-
-    run = stage.run()
-
-    assert (run.qc(SUBJECT), run.reason(SUBJECT)) == (0, "missing_skeleton_L;missing_skeleton_R")
-
-
-def test_other_hemisphere_volume_is_not_a_skeleton(stage):
-    """Morphologist writes other R*.nii.gz volumes beside the skeleton: none of them stands in for it."""
-    stage.add_subject(SUBJECT, skeletons="L")
-    stage.add_subject(OTHER_SUBJECT)
-    stage.add_file(SUBJECT, SKELETON_FOLDER, f"Rroots_{SUBJECT}.nii.gz")
-    stage.add_file(SUBJECT, SKELETON_FOLDER, f"Rcortex_{SUBJECT}.nii.gz")
-
-    run = stage.run()
-
-    assert (run.qc(SUBJECT), run.reason(SUBJECT)) == (0, "missing_skeleton_R")
-
-
-def test_wildcard_skeleton_path(stage):
-    """path_sk_with_hull reads '*' as a wildcard, as the streaming stages pass it."""
-    stage.add_subject(OTHER_SUBJECT, skeleton_folder="t1mri/acq-1/default_analysis/segmentation")
-    stage.add_subject(SUBJECT, skeleton_folder="t1mri/acq-1/other_analysis/segmentation")
-
-    run = stage.run(path_sk_with_hull=ANY_ACQUISITION_SKELETON_PATH)
-
-    assert (run.qc(OTHER_SUBJECT), run.reason(OTHER_SUBJECT)) == (1, "")
-    assert (run.qc(SUBJECT), run.reason(SUBJECT)) == (0, "missing_skeleton_L;missing_skeleton_R")
-
-
-def test_glob_characters_in_the_skeleton_path_are_literal(stage):
-    """'*' is the only wildcard: seg[1] names the folder seg[1], never seg1."""
-    stage.add_subject(OTHER_SUBJECT, skeleton_folder="seg[1]")
-    stage.add_subject(SUBJECT, skeleton_folder="seg1")
-
-    run = stage.run(path_sk_with_hull="seg[1]")
-
-    assert (run.qc(OTHER_SUBJECT), run.reason(OTHER_SUBJECT)) == (1, "")
-    assert (run.qc(SUBJECT), run.reason(SUBJECT)) == (0, "missing_skeleton_L;missing_skeleton_R")
-
-
-def test_real_tree_passes(stage):
-    """The tree of the IXI run: segmentation/Lskeleton_sub-002.nii.gz and its R twin."""
-    stage.add_subject(SUBJECT, graph_folder=REAL_GRAPH_FOLDER, skeleton_folder=REAL_SKELETON_FOLDER)
-
-    run = stage.run(path_to_graph=REAL_GRAPH_FOLDER, path_sk_with_hull=REAL_SKELETON_FOLDER)
-
-    assert (run.status, run.qc(SUBJECT), run.reason(SUBJECT)) == (0, 1, "")
-
-
-def test_missing_skeleton_emits_an_error_record(stage, pipeline_caplog):
-    stage.add_subject(SUBJECT, skeletons="R")
-    stage.add_subject(OTHER_SUBJECT)
-
-    stage.run()
-
-    messages = [r.getMessage() for r in pipeline_caplog.records if r.name == LOGGER_NAME and r.levelno == logging.ERROR]
-    assert [text for text in messages if SUBJECT in text and "missing_skeleton_L" in text]
-
-
-def test_no_subject_with_a_skeleton_stops_the_stage(stage):
-    stage.add_subject(SUBJECT, skeletons="")
-
-    run = stage.run()
-
-    assert (run.status, run.crop_calls) == (1, 0)
-
-
-def test_subject_with_skeletons_keeps_the_stage_running(stage):
-    stage.add_subject(SUBJECT, skeletons="")
-    stage.add_subject(OTHER_SUBJECT)
-
-    run = stage.run()
-
-    assert (run.status, run.crop_calls) == (3, 1)
-    assert (run.qc(SUBJECT), run.qc(OTHER_SUBJECT)) == (0, 1)
-
-
-# ====================== REQ-PRECHECK-BDRABCZUK-81244C77FFC6: no non-zero voxel ======================
-
-
-@pytest.mark.parametrize("side", SIDES)
-def test_empty_volume_is_unusable(stage, side):
+def _excluded_stage(stage: _Stage) -> _Stage:
+    """SUBJECT failed Morphologist, OTHER_SUBJECT passes: the run excludes SUBJECT from the crop step."""
     stage.add_subject(SUBJECT)
     stage.add_subject(OTHER_SUBJECT)
-    stage.empty.add(_skeleton(side))
-
-    run = stage.run()
-
-    assert (run.qc(SUBJECT), run.reason(SUBJECT)) == (0, f"unusable_skeleton_{side}")
-    assert (run.qc(OTHER_SUBJECT), run.reason(OTHER_SUBJECT)) == (1, "")
+    stage.fail_morphologist(SUBJECT)
+    return stage
 
 
-def test_one_usable_match_is_enough(stage):
-    """Beside an empty match, a match holding a non-zero voxel passes the hemisphere."""
-    stage.add_subject(SUBJECT, skeleton_folder="t1mri/acq-1/default_analysis/segmentation")
-    stage.add_file(SUBJECT, "t1mri/acq-2/default_analysis/segmentation", "Lskeleton_empty.nii.gz")
-    stage.empty.add("Lskeleton_empty.nii.gz")
-
-    run = stage.run(path_sk_with_hull=ANY_ACQUISITION_SKELETON_PATH)
-
-    assert (run.qc(SUBJECT), run.reason(SUBJECT)) == (1, "")
-
-
-# ====================== REQ-PRECHECK-BDRABCZUK-BE65CA1049B5: a file aims.read refuses ======================
-
-
-@pytest.mark.parametrize("side", SIDES)
-@pytest.mark.parametrize("error", [OSError("truncated file"), RuntimeError("unknown format")], ids=["os", "runtime"])
-def test_unreadable_skeleton_is_unusable(stage, side, error):
-    stage.add_subject(SUBJECT)
-    stage.add_subject(OTHER_SUBJECT)
-    stage.unreadable[_skeleton(side)] = error
-
-    run = stage.run()
-
-    assert (run.qc(SUBJECT), run.reason(SUBJECT)) == (0, f"unusable_skeleton_{side}")
-
-
-def test_unreadable_and_empty_matches_are_unusable(stage):
-    stage.add_subject(SUBJECT, skeletons="R")
-    stage.add_subject(OTHER_SUBJECT)
-    stage.add_file(SUBJECT, SKELETON_FOLDER, "Lskeleton_a.nii.gz")
-    stage.add_file(SUBJECT, SKELETON_FOLDER, "Lskeleton_b.nii.gz")
-    stage.unreadable["Lskeleton_a.nii.gz"] = OSError("truncated file")
-    stage.empty.add("Lskeleton_b.nii.gz")
-
-    run = stage.run()
-
-    assert (run.qc(SUBJECT), run.reason(SUBJECT)) == (0, "unusable_skeleton_L")
-
-
-def test_unreadable_skeleton_leaves_the_other_subjects(stage):
-    """The refusal stays on its subject: the stage goes on with the others."""
-    stage.add_subject(SUBJECT)
-    stage.add_subject(OTHER_SUBJECT)
-    stage.unreadable[_skeleton("L")] = OSError("truncated file")
-
-    run = stage.run()
-
-    assert (run.status, run.crop_calls) == (3, 1)
-    assert (run.qc(SUBJECT), run.qc(OTHER_SUBJECT)) == (0, 1)
-
-
-# ====================== REQ-PRECHECK-BDRABCZUK-1A141207E27C: order of the reasons ======================
-
-
-@pytest.mark.parametrize(
-    ("graphs", "skeletons", "empty", "expected"),
-    [
-        pytest.param(
-            "",
-            "",
-            "",
-            "missing_graph_L;missing_graph_R;missing_skeleton_L;missing_skeleton_R;excluded_by_sk_qc",
-            id="each-check-fails",
-        ),
-        pytest.param("LR", "R", "R", "missing_skeleton_L;unusable_skeleton_R;excluded_by_sk_qc", id="missing-unusable"),
-        pytest.param("LR", "L", "L", "unusable_skeleton_L;missing_skeleton_R;excluded_by_sk_qc", id="unusable-missing"),
-        pytest.param("L", "", "", "missing_graph_R;missing_skeleton_L;missing_skeleton_R;excluded_by_sk_qc", id="one"),
-    ],
-)
-def test_reason_order(stage, graphs, skeletons, empty, expected):
-    stage.add_subject(SUBJECT, graphs=graphs, skeletons=skeletons)
-    stage.add_subject(OTHER_SUBJECT)
-    stage.empty.update(_skeleton(side) for side in empty)
-    sk_qc = _sk_qc_file(stage.root, {SUBJECT: 0, OTHER_SUBJECT: 1})
-
-    run = stage.run((QC_OPTION, str(sk_qc)))
-
-    assert run.reason(SUBJECT) == expected
-
-
-# ====================== REQ-PRECHECK-BDRABCZUK-A93EBB1FDFDC: agreement with the pre-check ======================
-
-
-@pytest.fixture
-def pre_check_patterns(tmp_path) -> list[str]:
-    """Stage 2 patterns of main.py on the real tree."""
-    spec = importlib.util.spec_from_file_location("_champollion_main_skeleton_qc_under_test", CLI_PY)
-    main_module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(main_module)
-    config = main_module.PipelineConfig(
-        root_path=str(tmp_path),
-        data_path=str(tmp_path / "data"),
-        models_path=str(tmp_path / "models"),
-        outputs_path=str(tmp_path / "outputs"),
-    )
-    config.dataset.path_to_graph = REAL_GRAPH_FOLDER  # noqa: V101
-    config.dataset.path_sk_with_hull = REAL_SKELETON_FOLDER  # noqa: V101
-    stage_under_test = main_module.RunCorticalTilesStage("run_cortical_tiles", config, logging.getLogger(LOGGER_NAME))
-    return stage_under_test.required_file_patterns()
-
-
-@pytest.mark.parametrize("skeletons", ["", "L", "R"], ids=["no-skeleton", "left-only", "right-only"])
-def test_pre_check_agrees_with_input_qc_on_skeletons(stage, pre_check_patterns, skeletons):
-    """Each absent skeleton is named by both, in a folder where other volumes of each hemisphere sit."""
-    folders = {"graph_folder": REAL_GRAPH_FOLDER, "skeleton_folder": REAL_SKELETON_FOLDER}
-    stage.add_subject(OTHER_SUBJECT, **folders)
-    stage.add_subject(SUBJECT, skeletons=skeletons, **folders)
-    for side in SIDES:
-        stage.add_file(SUBJECT, REAL_SKELETON_FOLDER, f"{side}roots_{SUBJECT}.nii.gz")
-
-    report = SubjectEligibilityChecker(str(stage.input_dir), pre_check_patterns).check_subject_patterns()
-    run = stage.run(path_to_graph=REAL_GRAPH_FOLDER, path_sk_with_hull=REAL_SKELETON_FOLDER)
-
-    missing = {scan.subject: patterns for scan, patterns in report.ineligible.items()}
-    absent = set(SIDES) - set(skeletons)
-    assert set(missing) == {SUBJECT}
-    assert set(missing[SUBJECT]) == {f"{REAL_SKELETON_FOLDER}/{side}skeleton*.nii.gz" for side in absent}
-    assert set(run.reason(SUBJECT).split(";")) == {f"missing_skeleton_{side}" for side in absent}
-
-
-# ====================== REQ-PRECHECK-BDRABCZUK-65453DD1CA00: crop_qc.tsv ======================
+# ====================== REQ-PRECHECK-BDRABCZUK-C218627BFB24: crop_qc.tsv ======================
 
 
 @pytest.mark.parametrize("has_finished_crops", [False, True], ids=["crop-step", "kept-crops"])
 def test_crop_qc_holds_the_qc_1_rows(stage, has_finished_crops):
     """Finished crops skip the crop step: the run still writes crop_qc.tsv."""
-    stage.add_subject(SUBJECT, skeletons="L")
-    stage.add_subject(OTHER_SUBJECT)
+    run = _excluded_stage(stage).run(has_finished_crops=has_finished_crops)
 
-    run = stage.run(has_finished_crops=has_finished_crops)
-
+    assert run.reason(SUBJECT) == FAILED
     assert run.crop_qc_rows() == [(OTHER_SUBJECT, 1)]
 
 
 def test_crop_qc_leaves_out_each_qc_0_subject(stage):
-    """Beside the skeleton reason, the graph and the --sk_qc_path file reasons keep a subject out too."""
+    """Beside the morphologist_failed reason, the graph and the --sk_qc_path file reasons keep a subject out too."""
     no_graph, excluded = "sub-003", "sub-004"
-    stage.add_subject(SUBJECT, skeletons="")
+    stage.add_subject(SUBJECT)
     stage.add_subject(no_graph, graphs="L")
     stage.add_subject(excluded)
     stage.add_subject(OTHER_SUBJECT)
+    stage.fail_morphologist(SUBJECT)
     sk_qc = _sk_qc_file(stage.root, {SUBJECT: 1, no_graph: 1, excluded: 0, OTHER_SUBJECT: 1})
 
     run = stage.run((QC_OPTION, str(sk_qc)))
@@ -433,8 +203,9 @@ def test_crop_qc_leaves_out_each_qc_0_subject(stage):
     assert run.crop_qc_rows() == [(OTHER_SUBJECT, 1)]
 
 
-def test_no_crop_qc_without_a_skeleton_reason(stage):
-    """A run with no skeleton reason hands cortical_tiles what it handed it before, a missing graph included."""
+def test_no_sk_qc_option_without_crop_qc(stage):
+    """A run with no morphologist_failed reason hands cortical_tiles what it handed it before, a missing graph
+    included: no crop_qc.tsv, no skel_qc_path, no --sk_qc_path option."""
     stage.add_subject(SUBJECT, graphs="L")
     stage.add_subject(OTHER_SUBJECT)
 
@@ -451,10 +222,7 @@ def test_no_crop_qc_without_a_skeleton_reason(stage):
 @pytest.mark.parametrize("has_finished_crops", [False, True], ids=["crop-step", "kept-crops"])
 def test_config_names_crop_qc(stage, has_finished_crops):
     """Finished crops skip the crop step: the config of the run still names crop_qc.tsv."""
-    stage.add_subject(SUBJECT, skeletons="")
-    stage.add_subject(OTHER_SUBJECT)
-
-    run = stage.run(has_finished_crops=has_finished_crops)
+    run = _excluded_stage(stage).run(has_finished_crops=has_finished_crops)
 
     assert Path(run.config["skel_qc_path"]) == run.crop_qc_path
 
@@ -469,10 +237,7 @@ def _user_qc_args(stage: _Stage, has_user_file: bool) -> tuple[str, ...]:
 
 @pytest.mark.parametrize("has_user_file", [True, False], ids=["user-file", "no-user-file"])
 def test_crop_command_names_crop_qc(stage, has_user_file):
-    stage.add_subject(SUBJECT, skeletons="")
-    stage.add_subject(OTHER_SUBJECT)
-
-    run = stage.run(_user_qc_args(stage, has_user_file))
+    run = _excluded_stage(stage).run(_user_qc_args(stage, has_user_file))
 
     assert run.crop_qc_option() == run.crop_qc_path
 
@@ -520,10 +285,7 @@ def _subjects_kept_by_crop_step(crop_script, run: StageRun, subjects: list[str])
 )
 def test_exclusion_reaches_cortical_tiles_whatever_the_config(stage, crop_script, config_overrides, has_user_file):
     """With no "$local" left, cortical_tiles overwrites skel_qc_path by its option: the subject must stay out."""
-    stage.add_subject(SUBJECT, skeletons="")
-    stage.add_subject(OTHER_SUBJECT)
-
-    run = stage.run(_user_qc_args(stage, has_user_file), config_overrides=config_overrides)
+    run = _excluded_stage(stage).run(_user_qc_args(stage, has_user_file), config_overrides=config_overrides)
 
     assert _subjects_kept_by_crop_step(crop_script, run, [SUBJECT, OTHER_SUBJECT]) == [OTHER_SUBJECT]
 
@@ -531,63 +293,31 @@ def test_exclusion_reaches_cortical_tiles_whatever_the_config(stage, crop_script
 # ====================== REQ-NTUI-BDRABCZUK-0401777EE012: relative --sk_qc_path ======================
 
 
-def test_relative_sk_qc_path_on_a_skeleton_exclusion(stage, monkeypatch):
+def test_relative_sk_qc_path_on_a_crop_qc_run(stage, monkeypatch):
     """The relative file still feeds the input QC; cortical_tiles reads crop_qc.tsv, by its absolute path."""
     launch_dir = stage.root / "launch"
     launch_dir.mkdir()
     _sk_qc_file(launch_dir, {SUBJECT: 0, OTHER_SUBJECT: 1})
-    stage.add_subject(SUBJECT, skeletons="")
-    stage.add_subject(OTHER_SUBJECT)
+    _excluded_stage(stage)
     monkeypatch.chdir(launch_dir)
 
     run = stage.run((QC_OPTION, "sk_qc.tsv"))
 
-    assert run.reason(SUBJECT) == "missing_skeleton_L;missing_skeleton_R;excluded_by_sk_qc"
+    assert run.reason(SUBJECT) == f"excluded_by_sk_qc;{FAILED}"
     assert run.crop_qc_option() == run.crop_qc_path
 
 
-# ====================== REQ-PRECHECK-BDRABCZUK-042A92B1A567: the run ends partial ======================
-
-
-@pytest.mark.parametrize(
-    ("skeletons", "empty", "reason"),
-    [
-        pytest.param("L", "", "missing_skeleton_R", id="missing"),
-        pytest.param("LR", "R", "unusable_skeleton_R", id="unusable"),
-    ],
-)
-def test_skeleton_exclusion_ends_partial(stage, skeletons, empty, reason):
-    """Exit 3, with the reason in input_qc.tsv."""
-    stage.add_subject(SUBJECT, skeletons=skeletons)
-    stage.add_subject(OTHER_SUBJECT)
-    stage.empty.update(_skeleton(side) for side in empty)
-
-    run = stage.run()
-
-    assert (run.status, run.reason(SUBJECT)) == (3, reason)
-
-
-def test_skeleton_exclusion_ends_partial_on_existing_crops(stage):
-    """Finished crops skip the crop step; the run on an excluded subject stays partial."""
-    stage.add_subject(SUBJECT, skeletons="")
-    stage.add_subject(OTHER_SUBJECT)
-
-    run = stage.run(has_finished_crops=True)
-
-    assert (run.status, run.crop_calls) == (3, 0)
+# ====================== the crop status ======================
 
 
 def test_failed_crop_status_stays(stage):
     """A failed crop step keeps its status: only a run that would return 0 turns partial."""
-    stage.add_subject(SUBJECT, skeletons="")
-    stage.add_subject(OTHER_SUBJECT)
-
-    run = stage.run(crop_status=1)
+    run = _excluded_stage(stage).run(crop_status=1)
 
     assert run.status == 1
 
 
-# ====================== REQ-PRECHECK-BDRABCZUK-8B2157BA956B: default skeleton folder ======================
+# ====================== REQ-PRECHECK-BDRABCZUK-28A35D9CC2DF: default skeleton folder ======================
 
 
 def test_default_skeleton_path_is_the_segmentation_folder():

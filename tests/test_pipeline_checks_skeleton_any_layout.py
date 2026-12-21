@@ -7,6 +7,8 @@ though graph discovery finds its subjects. TASK-ARGDISC-BDRABCZUK-A12B4526C531 c
 t1mri folder and a graph below it is listed as one scan (first session only, for now).
 REQ-ARGDISC-BDRABCZUK-790E16CFDFD9 (2026-11-30) scopes that rule to non-BIDS mode, so these tests pass bids=False;
 in BIDS mode a graph-only subject is one scan per session, run and analysis (REQ-ARGDISC-BDRABCZUK-A363EE15BE7F).
+The skeleton tests of this file went with the skeleton check (TASK-HULLDROP-BDRABCZUK-D7C19452BBC0): the
+pre-check requires no skeleton (tests/test_pipeline_checks_no_skeleton.py).
 """
 
 import logging
@@ -16,9 +18,7 @@ import pytest
 
 from champollion_pipeline.config import PipelineConfig
 from champollion_pipeline.file_indexer.pipeline_checks import SubjectEligibilityChecker
-from champollion_pipeline.file_indexer.scan_id import ScanId
 from champollion_pipeline.pipeline_stages import RunCorticalTilesStage
-from champollion_pipeline.utils.skeleton_qc import compute_cli_skeleton_suffix, compute_skeleton_requirement
 from tests.morphologist_layout_fixtures import (
     CLASSIC_SUBJECTS,
     CLI_SUBJECTS,
@@ -76,58 +76,3 @@ def test_pre_check_leaves_out_a_folder_without_graph_or_t1mri(tmp_path):
     scans = SubjectEligibilityChecker(str(root), [], bids=False).list_scans()
 
     assert [scan.subject for scan in scans] == sorted(CLI_SUBJECTS)
-
-
-def _stage_patterns() -> list[str]:
-    config = PipelineConfig(root_path="/r", data_path="/r/data", models_path="/r/models", outputs_path="/r/outputs")
-    config.dataset.path_to_graph = None  # noqa: V101 - graphs are found by stage 2's input QC
-    return RunCorticalTilesStage(
-        "run_cortical_tiles", config, logging.getLogger("pre_check_text")
-    ).required_file_patterns()
-
-
-def test_report_names_the_cli_pattern_of_a_subject_without_t1mri(tmp_path, monkeypatch):
-    """A missing skeleton of a subject with no t1mri folder is named by its cli pattern, never the raw "|" string."""
-    root = build_morphologist_cli_tree(Path(tmp_path))
-    subject = sorted(CLI_SUBJECTS)[0]
-    for skeleton in (root / subject).rglob("*_skeleton.nii.gz"):
-        skeleton.unlink()
-    checker = SubjectEligibilityChecker(str(root), _stage_patterns())
-    scan = ScanId(subject, "ses-1")
-    monkeypatch.setattr(checker, "list_scans", lambda: [scan])
-
-    report = checker.check_subject_patterns()
-
-    skeleton_texts = [text for text in report.ineligible[scan] if "skeleton" in text]
-    assert skeleton_texts == ["**/*_hemi-L_skeleton.nii.gz", "**/*_hemi-R_skeleton.nii.gz"]
-    assert not any("|" in text for text in report.ineligible[scan])
-
-
-def test_report_names_the_classic_pattern_of_a_subject_with_t1mri(tmp_path):
-    """A subject with a t1mri folder and no skeleton keeps the classic text of before the cli naming."""
-    (tmp_path / "sub1" / "t1mri" / "acq1").mkdir(parents=True)
-    checker = SubjectEligibilityChecker(str(tmp_path), _stage_patterns())
-
-    report = checker.check_subject_patterns()
-
-    (missing,) = report.ineligible.values()
-    skeleton_texts = [text for text in missing if "skeleton" in text]
-    assert [text.rsplit("/", 1)[1] for text in skeleton_texts] == ["Lskeleton*.nii.gz", "Rskeleton*.nii.gz"]
-    assert not any("|" in text or "**" in text for text in skeleton_texts)
-
-
-def test_any_depth_skeleton_of_another_acquisition_does_not_satisfy_the_scan(tmp_path):
-    """DEF-SCANKEY-BDRABCZUK-7658E53B513E: a cli-named L skeleton inside aa01/t1mri/3TV1 leaves aa01/t1mri/3TV0 missing.
-
-    TASK-SCANKEY-BDRABCZUK-58D45191BC4B: the any-depth alternative is looked up inside the scan folder only.
-    """
-    (tmp_path / "aa01" / "t1mri" / "3TV0").mkdir(parents=True)
-    segmentation = tmp_path / "aa01" / "t1mri" / "3TV1" / "default_analysis" / "segmentation"
-    segmentation.mkdir(parents=True)
-    (segmentation / f"aa01{compute_cli_skeleton_suffix('L')}").touch()
-    checker = SubjectEligibilityChecker(str(tmp_path), [compute_skeleton_requirement("L", None)], bids=False)
-
-    report = checker.check_subject_patterns()
-
-    assert report.eligible == [ScanId("aa01", "3TV1")]
-    assert list(report.ineligible) == [ScanId("aa01", "3TV0")]

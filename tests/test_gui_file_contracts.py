@@ -25,7 +25,7 @@ QC_FILE_NAMES = [
     ("champollion_pipeline.run_cortical_tiles", "TRANSFORM_QC_FILENAME", "transform_qc.tsv"),
     ("champollion_pipeline.run_cortical_tiles", "OUTPUT_QC_FILENAME", "output_qc.tsv"),
     ("champollion_pipeline.run_cortical_tiles_whole_brain", "LABELLING_QC_FILENAME", "labelling_qc.tsv"),
-    ("champollion_pipeline.utils.skeleton_qc", "CROP_QC_FILENAME", "crop_qc.tsv"),
+    ("champollion_pipeline.run_cortical_tiles_inputs", "CROP_QC_FILENAME", "crop_qc.tsv"),
     ("champollion_pipeline.generate_champollion_config", "INPUT_QC_FILENAME", "input_qc.tsv"),
     ("champollion_pipeline.generate_champollion_config", "OUTPUT_QC_FILENAME", "output_qc.tsv"),
     ("champollion_pipeline.models.embeddings_qc", "OUTPUT_QC_FILENAME", "output_qc.tsv"),

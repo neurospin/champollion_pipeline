@@ -53,7 +53,8 @@ LOG_DIR_STAMP = "DIR/<stage>_<YYYYmmdd-HHMMSS>.log"
 # What the generated console-script wrapper does.
 _RUN_CONSOLE_SCRIPT = "import sys\nfrom champollion_pipeline.cli import main\nsys.exit(main())\n"
 
-# Module-level names main.py bound at commit da693ee (imports, classes, functions, assignments).
+# Module-level names main.py bound at commit da693ee (imports, classes, functions, assignments), less SKELETON_SIDES and
+# compute_skeleton_pattern, which went with the skeleton check (REQ-CLICMD-BDRABCZUK-F671CD4FB6A8).
 MAIN_PY_DA693EE_NAMES = (
     "AbstractContextManager",
     "ArgumentConflictError",
@@ -82,7 +83,6 @@ MAIN_PY_DA693EE_NAMES = (
     "RunCorticalTilesStage",
     "SCRIPT_DESCRIPTION",
     "SCRIPT_NAME",
-    "SKELETON_SIDES",
     "ScriptBuilder",
     "StageIndexer",
     "StageResult",
@@ -133,7 +133,6 @@ MAIN_PY_DA693EE_NAMES = (
     "compute_combined_embeddings_dir",
     "compute_region_embeddings_dir",
     "compute_region_model_names",
-    "compute_skeleton_pattern",
     "compute_snapshots_dir",
     "compute_versioned_crops_dir",
     "contextmanager",
@@ -288,7 +287,7 @@ def test_main_py_defines_no_function():
 
 @pytest.mark.unit
 def test_cli_binds_main_py_module_level_names():
-    """REQ-CLICMD-BDRABCZUK-80A5E739979B."""
+    """REQ-CLICMD-BDRABCZUK-F671CD4FB6A8."""
     cli = importlib.import_module(CLI_MODULE)
     missing = [name for name in MAIN_PY_DA693EE_NAMES if not hasattr(cli, name)]
     assert missing == [], f"{CLI_MODULE} binds none of {missing}"

@@ -3,12 +3,12 @@
 User answers of 2026-12-02 13:55: one file at <input>/qc/qc.tsv; a failed row names one sub/ses/run/ana scan (BIDS scan
 ids of TASK-ARGDISC-BDRABCZUK-0223919E520E); the reason is morphologist_failed; no file gives no reason; an unreadable
 file gives an ERROR and qc 0 with invalid_morphologist_qc_file on every row; a Morphologist failure writes crop_qc.tsv
-and ends with status 3, like a skeleton reason.
+and ends with status 3.
 
 - REQ-ARGDISC-BDRABCZUK-21A99467F680: in BIDS mode a morphologist_failed reason makes crop_qc.tsv.
 - REQ-ARGDISC-BDRABCZUK-D0EB51DD87E3: the crop step drops that scan and keeps its passing sibling (scan rows of
   TASK-ARGDISC-BDRABCZUK-2360E6CCB5C3, which supersede the subject folder rows of REQ-ARGDISC-BDRABCZUK-130C389843AF).
-- REQ-PRECHECK-BDRABCZUK-A65F4DDD9AD5: outside BIDS mode, so does a morphologist_failed reason (follows F350FB5591BD).
+- REQ-PRECHECK-BDRABCZUK-C218627BFB24: outside BIDS mode, so does a morphologist_failed reason (follows F350FB5591BD).
 - REQ-ARGDISC-BDRABCZUK-1A4E8DDF0C14: a morphologist_failed reason ends the run with status 3.
 - REQ-ARGDISC-BDRABCZUK-FB5A80EA2E1E: no qc/qc.tsv, no morphologist_failed reason.
 - REQ-ARGDISC-BDRABCZUK-ED4DD55D3B2D: a qc/qc.tsv that cannot be read as UTF-8 text fails each row.
@@ -69,12 +69,9 @@ SIDES = ("L", "R")
 
 
 @pytest.fixture(autouse=True)  # noqa: V103
-def _stub_stage2_skeletons(monkeypatch):
-    """No skeleton reason in these runs: overrides the conftest fixture of the same name, whose skeleton files a BIDS
-    scan would not see as its own."""
-    monkeypatch.setattr(
-        "champollion_pipeline.run_cortical_tiles_inputs.compute_skeleton_reasons", lambda *_args, **_kwargs: []
-    )
+def _stub_stage2_skeletons():
+    """Overrides the conftest fixture of the same name: these trees hold no skeleton, which gives no input QC reason
+    since the skeleton check went (TASK-HULLDROP-BDRABCZUK-D7C19452BBC0)."""
 
 
 def _classic_input(tmp_path: Path) -> Path:
@@ -155,7 +152,7 @@ def _lay_qc_file(input_dir: Path, content: str) -> Path:
 
 
 def test_morphologist_failed_row_makes_crop_qc(tmp_path: Path) -> None:
-    """REQ-PRECHECK-BDRABCZUK-A65F4DDD9AD5: outside BIDS mode crop_qc.tsv holds the qc 1 rows, sub-02 alone."""
+    """REQ-PRECHECK-BDRABCZUK-C218627BFB24: outside BIDS mode crop_qc.tsv holds the qc 1 rows, sub-02 alone."""
     script = _classic_script(tmp_path, _classic_input(tmp_path))
 
     _run_with_failed_rows(script, {"sub-01"})
