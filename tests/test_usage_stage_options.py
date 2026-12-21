@@ -70,16 +70,18 @@ def _stage_number(command: str) -> int:
 
 @functools.cache
 def _parser(command: str) -> argparse.ArgumentParser:
-    """The parser of ``command``: that of the one ScriptBuilder subclass its entry-point module defines."""
+    """The parser of ``command``: that of the one ScriptBuilder subclass its entry-point module binds."""
     scripts = tomllib.loads(read_text(PYPROJECT))["project"]["scripts"]
     assert command in scripts, f"pyproject.toml [project.scripts] declares no {command}"
     module = importlib.import_module(scripts[command].partition(":")[0])
-    builders = [
-        cls
-        for _, cls in inspect.getmembers(module, inspect.isclass)
-        if issubclass(cls, ScriptBuilder) and cls.__module__ == module.__name__
-    ]
-    assert len(builders) == 1, f"{module.__name__} defines {len(builders)} ScriptBuilder subclasses, expected 1"
+    builders = list(
+        {
+            id(cls): cls
+            for _, cls in inspect.getmembers(module, inspect.isclass)
+            if issubclass(cls, ScriptBuilder) and cls is not ScriptBuilder
+        }.values()
+    )
+    assert len(builders) == 1, f"{module.__name__} binds {len(builders)} ScriptBuilder subclasses, expected 1"
     return builders[0]().parser
 
 

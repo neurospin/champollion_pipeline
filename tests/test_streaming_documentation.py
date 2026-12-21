@@ -35,11 +35,33 @@ EXIT_0 = r"(?:code|exits?(?:\s+with)?|returns?)\s+`?0`?(?![\d.])"
 
 
 def _module_constant(path: Path, name: str):
-    """Value of the module-level constant ``name = <literal>`` in ``path``."""
+    """Value of the module-level constant ``name = <literal>`` in ``path``.
+
+    A ``from champollion_pipeline.<module> import <constant> as name`` re-export is followed to that module's
+    source (cli.py re-exports SCRIPT_NAME from cli_script.py after TASK-CODE-BDRABCZUK-4996F4E116F1).
+    """
     for node in ast.parse(path.read_text(encoding="utf-8")).body:
-        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
+        if _assigns(node, name):
             return ast.literal_eval(node.value)
+        reexport = _reexport_source(node, name)
+        if reexport is not None:
+            return _module_constant(*reexport)
     raise AssertionError(f"{path} defines no module constant {name!r}")
+
+
+def _assigns(node: ast.stmt, name: str) -> bool:
+    """True when ``node`` is a module-level ``name = <value>`` assignment."""
+    return isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets)
+
+
+def _reexport_source(node: ast.stmt, name: str):
+    """``(source path, imported name)`` when ``node`` imports ``name`` from a champollion_pipeline module, else None."""
+    if not isinstance(node, ast.ImportFrom) or not (node.module or "").startswith("champollion_pipeline."):
+        return None
+    for alias in node.names:
+        if (alias.asname or alias.name) == name:
+            return (ROOT / "src" / Path(*node.module.split("."))).with_suffix(".py"), alias.name
+    return None
 
 
 def _section(path: Path, title: str = SECTION_TITLE) -> str:

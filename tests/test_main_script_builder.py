@@ -193,12 +193,17 @@ def _load_main_module():
 
 
 def _script_classes(module) -> list[type]:
-    """ScriptBuilder subclasses defined in main.py itself (not imported into it)."""
-    return [
-        obj
+    """Distinct ScriptBuilder subclasses bound to a module-level name of the cli module (defined there or imported).
+
+    REQ-REFACTOR-BDRABCZUK-763BD3E85E5E (head REQ-REFACTOR-BDRABCZUK-6A31085227A9, user decision 2026-12-21):
+    the cli module binds the class; TASK-CODE-BDRABCZUK-4996F4E116F1 defines it in another module.
+    """
+    bound = {
+        id(obj): obj
         for _, obj in inspect.getmembers(module, inspect.isclass)
-        if issubclass(obj, ScriptBuilder) and obj is not ScriptBuilder and obj.__module__ == module.__name__
-    ]
+        if issubclass(obj, ScriptBuilder) and obj is not ScriptBuilder
+    }
+    return list(bound.values())
 
 
 def _script_class(module) -> type:
@@ -358,10 +363,12 @@ def _write_config(module, path: Path, log) -> Path:
 # --- ScriptBuilder subclass ---------------------------------------------------------------------------
 
 
-# REQ-REFACTOR-BDRABCZUK-763BD3E85E5E
+# REQ-REFACTOR-BDRABCZUK-763BD3E85E5E (head REQ-REFACTOR-BDRABCZUK-6A31085227A9): the cli module binds exactly
+# one ScriptBuilder subclass, named ChampollionPipeline.
 def test_main_defines_one_script_builder_subclass():
     classes = _script_classes(_load_main_module())
-    assert len(classes) == 1, f"main.py defines {classes!r}, expected exactly one ScriptBuilder subclass"
+    assert len(classes) == 1, f"the cli module binds {classes!r}, expected exactly one ScriptBuilder subclass"
+    assert classes[0].__name__ == "ChampollionPipeline", f"the cli module binds {classes[0]!r}, not ChampollionPipeline"
 
 
 # REQ-REFACTOR-BDRABCZUK-46E516AB195C (head REQ-REFACTOR-BDRABCZUK-29DC508C9967, user decision D4 2026-12-17):

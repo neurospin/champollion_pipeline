@@ -28,12 +28,9 @@ REQ-NTUI-BDRABCZUK-2E28B5218487 (stage 1 build_args includes --njobs=<dataset.nj
 
 import copy
 import importlib
-import importlib.util
 import json
 import logging
 import os
-import shutil
-import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -45,6 +42,7 @@ from champollion_pipeline._stage_base import PipelineStage
 from champollion_pipeline.config import DatasetConfig, PipelineConfig
 from champollion_pipeline.generate_morphologist_graphs import GenerateMorphologistGraphs
 from champollion_pipeline.pipeline_stages import GenerateMorphologistGraphsStage
+from tests.refactor_guard_helpers import load_reference_or_skip
 from tests.test_lazy_import_checkpoint_epoch import _toolchain_modules_added_by_import
 from tests.test_run_cortical_tiles_refactor_guard import removed_module_stub
 
@@ -57,7 +55,6 @@ MAX_FILE_LINES = 1000
 MEASURE = "cli_split_file_lines_max"
 REFERENCE_COMMIT = "5911c7a"
 REFERENCE_PATH = "src/champollion_pipeline/cli.py"
-REFERENCE_MODULE = "_cli_reference_5911c7a"
 STAGE_COUNT = 6
 LOGGER_NAME = "test_pipeline_stages_split"
 LOGGER = logging.getLogger(LOGGER_NAME)
@@ -125,29 +122,17 @@ def pipeline_configs(draw):
 @pytest.fixture(scope="module")
 def reference_cli(tmp_path_factory):
     """cli.py of commit 5911c7a, loaded under a private module name."""
-    if shutil.which("git") is None:
-        pytest.skip("git not available: the reference cli.py cannot be read")
-    shown = subprocess.run(
-        ["git", "-C", str(REPO_ROOT), "show", f"{REFERENCE_COMMIT}:{REFERENCE_PATH}"],
-        capture_output=True,
-        text=True,
+    return load_reference_or_skip(
+        tmp_path_factory.mktemp("reference"),
+        REFERENCE_COMMIT,
+        REFERENCE_PATH,
+        # 5911c7a imports AmbiguousGraphFolders, removed with the graph-folder rule
+        # (TASK-ARGDISC-BDRABCZUK-1601F53514C5); no stage class compared here uses it.
+        rewrite=lambda text: text.replace("AmbiguousGraphFolders, DatasetRootNotInferable", "DatasetRootNotInferable"),
+        # 5911c7a imports utils/skeleton_qc.py, removed by TASK-HULLDROP-BDRABCZUK-D7C19452BBC0 (USER DECISION
+        # 2026-12-21 13:00): the 5911c7a version of that module stands in for it during this load only.
+        loading=lambda directory: removed_module_stub(directory, REFERENCE_COMMIT),
     )
-    if shown.returncode != 0:
-        pytest.skip(f"reference commit {REFERENCE_COMMIT} not in this clone: {shown.stderr.strip()}")
-    source = tmp_path_factory.mktemp("reference") / "cli_5911c7a.py"
-    # 5911c7a imports AmbiguousGraphFolders, removed with the graph-folder rule (TASK-ARGDISC-BDRABCZUK-1601F53514C5);
-    # no stage class compared here uses it.
-    source.write_text(
-        shown.stdout.replace("AmbiguousGraphFolders, DatasetRootNotInferable", "DatasetRootNotInferable"),
-        encoding="utf-8",
-    )
-    spec = importlib.util.spec_from_file_location(REFERENCE_MODULE, source)
-    module = importlib.util.module_from_spec(spec)
-    # 5911c7a imports utils/skeleton_qc.py, removed by TASK-HULLDROP-BDRABCZUK-D7C19452BBC0 (USER DECISION 2026-12-21
-    # 13:00): the 5911c7a version of that module stands in for it during this load only.
-    with removed_module_stub(source.parent, REFERENCE_COMMIT):
-        spec.loader.exec_module(module)
-    return module
 
 
 def _stage_pairs(reference, new_module):

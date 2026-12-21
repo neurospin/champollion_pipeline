@@ -93,12 +93,15 @@ def _entry_point_and_script_class(name: str):
     """Import the console script's module; return its entry-point function and its ScriptBuilder subclass."""
     module_name, function_name = _console_scripts()[name].split(":")
     module = importlib.import_module(module_name)
-    classes = [
-        obj
-        for _, obj in inspect.getmembers(module, inspect.isclass)
-        if issubclass(obj, ScriptBuilder) and obj is not ScriptBuilder and obj.__module__ == module_name
-    ]
-    assert len(classes) == 1, f"{module_name} defines {classes!r}, expected one ScriptBuilder subclass"
+    # Bound, not defined: champollion_pipeline.cli imports its class (REQ 763B head 6A31).
+    classes = list(
+        {
+            id(obj): obj
+            for _, obj in inspect.getmembers(module, inspect.isclass)
+            if issubclass(obj, ScriptBuilder) and obj is not ScriptBuilder
+        }.values()
+    )
+    assert len(classes) == 1, f"{module_name} binds {classes!r}, expected one ScriptBuilder subclass"
     return module, getattr(module, function_name), classes[0]
 
 

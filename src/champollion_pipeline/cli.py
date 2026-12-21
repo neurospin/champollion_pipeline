@@ -32,63 +32,60 @@ import functools
 import logging
 import os
 import sys
-import tempfile
 from collections.abc import Callable
 from collections.abc import Iterator as Iterator
-from contextlib import AbstractContextManager, nullcontext, suppress
+from contextlib import AbstractContextManager, nullcontext
 from contextlib import contextmanager as contextmanager
-from datetime import datetime
 from pathlib import Path
 from types import ModuleType
 from typing import ClassVar
 
 from champollion_utils.process import active_profiling, start_profiling
-from champollion_utils.script_builder import ScriptBuilder
+from champollion_utils.script_builder import ScriptBuilder as ScriptBuilder
 from champollion_utils.update_check import check_for_updates
 
 from champollion_pipeline import replay_config
 from champollion_pipeline._stage_base import PARTIAL_STATUS, PipelineStage, StageIndexer
 from champollion_pipeline._stage_base import StageResult as StageResult
 from champollion_pipeline._stage_base import existing_dir as existing_dir
-from champollion_pipeline.cli_options import (
-    ArgumentConflictError,
-    add_config_arguments,
-    add_path_arguments,
-    apply_config_arguments,
-    fold_path_arguments,
-)
+from champollion_pipeline.cli_options import ArgumentConflictError, apply_config_arguments, fold_path_arguments
+from champollion_pipeline.cli_options import add_config_arguments as add_config_arguments
+from champollion_pipeline.cli_options import add_path_arguments as add_path_arguments
+from champollion_pipeline.cli_script import _HELP_EPILOG as _HELP_EPILOG
+from champollion_pipeline.cli_script import _RUN_LOG_ROOT_MISSING_TEXT as _RUN_LOG_ROOT_MISSING_TEXT
+from champollion_pipeline.cli_script import _USAGE_ERROR_STATUS as _USAGE_ERROR_STATUS
+from champollion_pipeline.cli_script import AUTO_HELP as AUTO_HELP
+from champollion_pipeline.cli_script import SCRIPT_DESCRIPTION as SCRIPT_DESCRIPTION
+from champollion_pipeline.cli_script import SCRIPT_NAME, ChampollionPipeline
+from champollion_pipeline.cli_script import RunLogRootMissing as RunLogRootMissing
+from champollion_pipeline.cli_script import _auto_mode as _auto_mode
+from champollion_pipeline.cli_script import _system_exit_status as _system_exit_status
 from champollion_pipeline.config import (
     ConfigLoader,
     DatasetConfig,
-    GraphSelectionFilterError,
     PipelineConfig,
     check_graph_selection_filters,
     graph_selection_filters,
 )
 from champollion_pipeline.dataset_input_record import check_dataset_input, ensure_dataset_input_record
-from champollion_pipeline.derivatives_layout import DERIVATIVES_DIRNAME, compute_run_log_path
 from champollion_pipeline.derivatives_layout import compute_champollion_configs_root as compute_champollion_configs_root
 from champollion_pipeline.derivatives_layout import compute_combined_embeddings_dir as compute_combined_embeddings_dir
 from champollion_pipeline.derivatives_layout import compute_region_embeddings_dir as compute_region_embeddings_dir
 from champollion_pipeline.derivatives_layout import compute_region_model_names as compute_region_model_names
 from champollion_pipeline.derivatives_layout import compute_snapshots_dir as compute_snapshots_dir
-from champollion_pipeline.env_file import EnvFileError, add_env_argument, apply_env_values, read_env_values
+from champollion_pipeline.env_file import EnvFileError as EnvFileError
+from champollion_pipeline.env_file import add_env_argument as add_env_argument
+from champollion_pipeline.env_file import apply_env_values, read_env_values
 from champollion_pipeline.file_indexer.pipeline_checks import FileIndexStageIndexer
-from champollion_pipeline.generate_morphologist_graphs import (
-    REMOVED_SULCAL_RECOGNITION_MESSAGE,
-    REMOVED_SULCAL_RECOGNITION_OPTION,
-)
+from champollion_pipeline.input_kind_choice import InputChoiceError as InputChoiceError
 from champollion_pipeline.input_kind_choice import (
-    InputChoiceError,
-    auto_choices,
     check_input_kind_value,
     choose_input_kind,
     choose_subjects_folder,
     is_auto,
     prompts_off,
 )
-from champollion_pipeline.mask_version_checks import MaskVersionStop, check_run_masks, compute_run_region_names
-from champollion_pipeline.option_description import add_describe_option, exit_if_describe_asked
+from champollion_pipeline.mask_version_checks import check_run_masks, compute_run_region_names
 from champollion_pipeline.path_inference import DatasetRootNotInferable as DatasetRootNotInferable
 from champollion_pipeline.path_inference import infer_paths, refresh_version_paths
 from champollion_pipeline.pipeline_stages import _HF_REPO_ID_REQUIRED as _HF_REPO_ID_REQUIRED
@@ -110,11 +107,8 @@ from champollion_pipeline.pipeline_stages import _compute_snapshots_output_dir a
 from champollion_pipeline.pipeline_stages import _compute_stage4_crops_dir as _compute_stage4_crops_dir
 from champollion_pipeline.pipeline_stages import _scoped_env as _scoped_env
 from champollion_pipeline.plan_mode import (
-    DRY_RUN_REMOVED_TEXT,
-    add_plan_option,
     build_plan,
     child_stdout_to_stderr,
-    is_dry_run_given,
     log_streaming_choices,
     log_streaming_models,
     plan_streaming_acquisitions,
@@ -124,7 +118,7 @@ from champollion_pipeline.plan_mode import (
 from champollion_pipeline.process_setup import init_pipeline_process
 from champollion_pipeline.replay_config import write_replay_config
 from champollion_pipeline.run_cancel import raise_if_cancelled, run_cancellable
-from champollion_pipeline.run_masks import RegionMasksError, RunMasks, parse_given_region_masks, resolve_run_masks
+from champollion_pipeline.run_masks import RunMasks, parse_given_region_masks, resolve_run_masks
 from champollion_pipeline.run_status import ProgressPoll, RunStatusFile, stage_state
 from champollion_pipeline.scan_choice import choose_scans, selected_acquisitions
 from champollion_pipeline.scan_choice_graphs import choose_graphs
@@ -140,50 +134,12 @@ logger = logging.getLogger("champollion_pipeline.main")
 
 # Stage 1, skipped when the input already holds Morphologist outputs
 _MORPHOLOGIST_STAGE = "generate_morphologist_graphs"
-# Exit status of a command-line usage error, as argparse uses.
-_USAGE_ERROR_STATUS = 2
 # Stage 4's Mask version checks: their loggers, and the text of each accepted-mismatch WARNING record.
 _STAGE4_CHECKS_LOGGERS = (
     "champollion_pipeline.models.version_options",
     "champollion_pipeline.models.local_model_set_check",
 )
 _STAGE4_ACCEPTED_TEXT = "running anyway (--allow-version-mismatch)"
-# Help text of --auto.
-AUTO_HELP = (
-    "At each choice the run would otherwise ask at a prompt or stop on, take the first candidate in sorted read "
-    "order and log the pick; a choice an option, a --scan-choices line or the config file decides stays decided"
-)
-
-SCRIPT_NAME = "champollion_pipeline"
-SCRIPT_DESCRIPTION = "Champollion Pipeline Orchestrator"
-_HELP_EPILOG = """
-Examples:
-  # Run with default config
-  python main.py
-
-  # Run with custom config
-  python main.py --config configs/my_experiment.yaml
-
-  # Run specific stages
-  python main.py --stages generate_embeddings
-
-  # Enable all stages
-  python main.py --enable-all-stages
-
-  # Generate template config
-  python main.py --generate-config my_config.yaml
-        """
-
-
-class RunLogRootMissing(ValueError):
-    """A bare --log in a run with an empty dataset.datasets_root: its run log has no folder (exit status 2)."""
-
-
-_RUN_LOG_ROOT_MISSING_TEXT = (
-    "a bare --log writes the run log under the datasets root, and this run has none: give --log <PATH>, "
-    "or a datasets root (OUTPUT, --datasets-root or dataset.datasets_root)"
-)
-
 
 # ====================== Pipeline Orchestrator ======================
 
@@ -736,212 +692,42 @@ def _apply_run_masks(config: PipelineConfig, run_masks: RunMasks, *, inferred: b
         refresh_version_paths(config, previous)
 
 
-class ChampollionPipeline(ScriptBuilder):
-    """main.py as a ScriptBuilder script: the shared run log, profiling and process setup."""
+def _run_pipeline(
+    args: argparse.Namespace,
+    settle_run_files: Callable[[PipelineConfig], str | None],
+    run_status: RunStatusFile | None,
+) -> int:
+    """The --generate-config template, or the configured run in streaming or batch mode.
 
-    def __init__(self) -> None:
-        self._spool_path: str | None = None
-        self._run_started_at: datetime | None = None
-        self._run_root = ""
-        self._run_status: RunStatusFile | None = None
-        super().__init__(SCRIPT_NAME, SCRIPT_DESCRIPTION)
-        self._add_pipeline_options()
-
-    def _create_parser(self) -> argparse.ArgumentParser:  # noqa: V105 - ScriptBuilder hook
-        """Keep main.py's raw help layout and its examples epilog."""
-        return argparse.ArgumentParser(
-            prog=self.script_name,
-            description=self.description,
-            formatter_class=argparse.RawDescriptionHelpFormatter,
-            epilog=_HELP_EPILOG,
-            allow_abbrev=False,
-        )
-
-    def _add_log_option(self) -> None:  # noqa: V105 - ScriptBuilder hook
-        """Add nothing: main.py's --log takes a DIR (or none), and _add_pipeline_options adds it in place."""
-
-    def _add_pipeline_options(self) -> None:
-        """Add the orchestrator options, then one option per config field from the registry."""
-        self.parser.add_argument("--config", type=str, help="Path to configuration YAML file")
-        self.parser.add_argument("--enable-all-stages", action="store_true", help="Enable all pipeline stages")
-        self.parser.add_argument(
-            "--generate-config", type=str, metavar="OUTPUT_PATH", help="Generate a template configuration file and exit"
-        )
-        add_describe_option(self.parser)
-        add_plan_option(self.parser)
-        self.parser.add_argument("--auto", action="store_true", help=AUTO_HELP)
-        add_config_arguments(self.parser)
-        add_path_arguments(self.parser)
-        add_env_argument(self.parser)
-
-    def _resolve_log_path(self) -> str | None:  # noqa: V105 - ScriptBuilder hook
-        """main.py's own run log: only with a bare --log and no --plan, a spool in the temporary directory first.
-
-        _settle_run_files moves it to default_log_path() once the datasets root is known. args.log is left as is.
-        """
-        if self.args.log != "" or self.args.plan:
-            return None
-        self._run_started_at = datetime.now().astimezone()
-        fd, self._spool_path = tempfile.mkstemp(prefix=f"{SCRIPT_NAME}_spool_", suffix=".log")
-        os.close(fd)
-        return self._spool_path
-
-    def default_log_path(self) -> str:
-        """<datasets_root>/derivatives/.log/champollion_pipeline_<YYYYmmdd-HHMMSS>.log, stamped with the start time."""
-        return compute_run_log_path(
-            os.path.join(self._run_root, DERIVATIVES_DIRNAME), SCRIPT_NAME, self._run_started_at
-        )
-
-    def _settle_run_files(self, config: PipelineConfig) -> str | None:
-        """Refuse a run with no run-log or logs folder, then move the spool to the run log; its path, else None.
-
-        Called once per run, --plan included, before any scan-choice prompt, run file or stage. A failed move logs one
-        WARNING and the run goes on without a kept run log.
-        """
-        if self.args.log == "" and not config.dataset.datasets_root:
-            raise RunLogRootMissing(_RUN_LOG_ROOT_MISSING_TEXT)
-        replay_config.logs_folder(config)
-        if self.args.plan or self._spool_path is None:
-            return None
-        self._run_root = os.path.abspath(config.dataset.datasets_root)
-        path = self.default_log_path()
-        try:
-            self.run_log_capture.move_to(path)
-        except OSError as error:
-            logger.warning("Run log not moved to %s: %s; it is not kept", path, error)
-        return path
-
-    def _discard_spool(self) -> None:
-        """Remove the run-log spool when it is still there (a moved spool is already gone)."""
-        if self._spool_path is None:
-            return
-        with suppress(FileNotFoundError):
-            os.unlink(self._spool_path)
-
-    def main(self) -> int:
-        """ScriptBuilder.main, then the run-log spool removed whatever the outcome."""
-        try:
-            return super().main()
-        finally:
-            self._discard_spool()
-
-    def parse_args(self, args: list[str] | None = None) -> argparse.Namespace:
-        """Refuse --dry-run, --enable-sulcal-recognition (one ERROR each, exit 2); else describe options or parse."""
-        argv = sys.argv[1:] if args is None else args
-        removed = any(arg.split("=", 1)[0] == REMOVED_SULCAL_RECOGNITION_OPTION for arg in argv)
-        if is_dry_run_given(argv):
-            logger.error(DRY_RUN_REMOVED_TEXT)
-        if removed:
-            logger.error(REMOVED_SULCAL_RECOGNITION_MESSAGE)
-        if removed or is_dry_run_given(argv):
-            self.parser.exit(_USAGE_ERROR_STATUS)
-        exit_if_describe_asked(self.parser, argv)
-        return super().parse_args(args)
-
-    def build(self) -> "ChampollionPipeline":
-        """Parse the arguments, then check for updates once, never with --generate-config or --plan.
-
-        With --plan, --profile and --profile-mode are dropped: ScriptBuilder.main then starts no profiling.
-        """
-        self.parse_args()
-        if self.args.plan:
-            self.args.profile = None
-            self.args.profile_mode = None  # noqa: V101 - read by ScriptBuilder.main
-        if not self.args.generate_config and not self.args.plan:
-            check_for_updates()
-        return self
-
-    def print_args(self) -> "ChampollionPipeline":
-        """Log the parsed arguments at debug level only: the console shows no raw argument dict."""
-        shown = {
-            key: value
-            for key, value in vars(self.args).items()
-            if not (key in ("log", "profile", "profile_mode") and value is None)
-        }
-        logger.debug("%s arguments: %s", self.script_name, shown)
-        return self
-
-    def run(self) -> int:
-        """Run the pipeline; InputChoiceError (its exit_status: 1; NeitherInput, its subclass DerivedVolumesOnly and
-        LooseGraphInput 2), ArgumentConflictError, EnvFileError, RegionMasksError, MaskVersionStop,
-        GraphSelectionFilterError (2): one ERROR record. With --plan, standard output carries
-        only the plan: every other write goes to standard error. The run_status.json file, when the run opened one,
-        ends with the exit status of the process. A sequential run cancelled by SIGTERM or SIGINT returns 128 + the
-        signal number (run_cancel.py wrote the file's end); KeyboardInterrupt and other BaseException outside the
-        stage loop leave the file as it is."""
-        self._run_status = RunStatusFile(sys.argv)
-        try:
-            exit_status = self._exit_status()
-        except SystemExit as error:
-            self._run_status.finish(_system_exit_status(error.code))
-            raise
-        except Exception:
-            self._run_status.finish(1)
-            raise
-        self._run_status.finish(exit_status)
-        return exit_status
-
-    def _exit_status(self) -> int:
-        """The exit status of _run_pipeline, its expected refusals mapped to their exit statuses."""
-        try:
-            with planning_stdout() if self.args.plan else nullcontext(), _auto_mode(self.args):
-                return self._run_pipeline(self.args)
-        except InputChoiceError as error:
-            logger.error(str(error))
-            return error.exit_status
-        except (
-            ArgumentConflictError,
-            EnvFileError,
-            RegionMasksError,
-            MaskVersionStop,
-            GraphSelectionFilterError,
-            RunLogRootMissing,
-            replay_config.LogsFolderMissing,
-        ) as error:
-            logger.error(str(error))
-            return _USAGE_ERROR_STATUS
-
-    def _run_pipeline(self, args: argparse.Namespace) -> int:
-        """The --generate-config template, or the configured run in streaming or batch mode.
-
-        The --env file and the process environment are read first, so their refusals come before any output; their
-        values go over the --config YAML (or the default config) of a run and under its command-line arguments, never
-        into the template.
-        """
-        env_values = read_env_values(args.env)
-        if args.generate_config:
-            return _save_config_template(args)
-        config = _load_config(args)
-        apply_env_values(config, env_values)
-        _apply_cli_overrides(config, args, from_default=not args.config)
-        check_input_kind_value(config.dataset)
-        check_graph_selection_filters(config.dataset)
-        is_map_dropped = _check_given_masks(config, args)
-        if not args.plan:
-            _start_config_profiling(config, args)
-        if config.mode == "streaming":
-            return _run_streaming_mode(
-                config, args, settle_run_files=self._settle_run_files, run_status=self._run_status
-            )
-        if args.plan:
-            return _print_plan(config, args, is_map_dropped, self._settle_run_files)
-        config, _kind, accepted = _resolve_batch_config(config, args, is_map_dropped)
-        self._settle_run_files(config)
-        choose_scans(config)
-        choose_graphs(config)
-        write_replay_config(config)
-        ensure_dataset_input_record(config, args)
-        with _silence_stage4_mismatch(bool(accepted)):
-            orchestrator = PipelineOrchestrator(config)
-            orchestrator.run_status = self._run_status
-            return run_cancellable(orchestrator.run, self._run_status)
-
-
-def _system_exit_status(code: object) -> int:
-    """The process exit status of a SystemExit code, as Python sets it: None 0, an int itself, anything else 1."""
-    if code is None:
-        return 0
-    return code if isinstance(code, int) else 1
+    The --env file and the process environment are read first, so their refusals come before any output; their
+    values go over the --config YAML (or the default config) of a run and under its command-line arguments, never
+    into the template.
+    """
+    env_values = read_env_values(args.env)
+    if args.generate_config:
+        return _save_config_template(args)
+    config = _load_config(args)
+    apply_env_values(config, env_values)
+    _apply_cli_overrides(config, args, from_default=not args.config)
+    check_input_kind_value(config.dataset)
+    check_graph_selection_filters(config.dataset)
+    is_map_dropped = _check_given_masks(config, args)
+    if not args.plan:
+        _start_config_profiling(config, args)
+    if config.mode == "streaming":
+        return _run_streaming_mode(config, args, settle_run_files=settle_run_files, run_status=run_status)
+    if args.plan:
+        return _print_plan(config, args, is_map_dropped, settle_run_files)
+    config, _kind, accepted = _resolve_batch_config(config, args, is_map_dropped)
+    settle_run_files(config)
+    choose_scans(config)
+    choose_graphs(config)
+    write_replay_config(config)
+    ensure_dataset_input_record(config, args)
+    with _silence_stage4_mismatch(bool(accepted)):
+        orchestrator = PipelineOrchestrator(config)
+        orchestrator.run_status = run_status
+        return run_cancellable(orchestrator.run, run_status)
 
 
 def _resolve_batch_config(
@@ -965,11 +751,6 @@ def _resolve_batch_config(
     return config, kind, accepted
 
 
-def _auto_mode(args: argparse.Namespace) -> AbstractContextManager[None]:
-    """auto_choices() with --auto, else a context that changes nothing."""
-    return auto_choices() if args.auto else nullcontext()
-
-
 def _print_plan(
     config: PipelineConfig,
     args: argparse.Namespace,
@@ -991,7 +772,7 @@ def _print_plan(
 def main() -> int:
     """Main entry point for the pipeline."""
     init_pipeline_process()
-    return ChampollionPipeline().main()
+    return ChampollionPipeline(run_pipeline=_run_pipeline, check_updates=check_for_updates).main()
 
 
 if __name__ == "__main__":
