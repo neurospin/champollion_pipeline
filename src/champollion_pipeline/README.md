@@ -28,6 +28,7 @@ Subpackages, each with its own README:
 | `cli.py` | The orchestrator and command line of `champollion-pipeline` (and of `python main.py`): argument parsing, config loading, path inference, streaming mode and the stage loop. |
 | `cli_options.py` | One optional command-line argument per `PipelineConfig` and `DatasetConfig` field, built from the dataclass fields, and the input and output path aliases. |
 | `config.py` | `DatasetConfig`, `PipelineConfig` and `ConfigLoader`, which loads and saves the pipeline YAML config. |
+| `dataset_input_record.py` | The input path a config-less default dataset folder `<data_path>/<dataset name>` records in `derivatives/champollion_pipeline_input.txt` before stage 1 (not with `--plan`): the same input resumes there, another input under the same dataset name exits 2 with one ERROR naming both input paths and `--dataset-name`. |
 | `derivatives_layout.py` | Where the champollion_V1 outputs live in a dataset's derivatives tree (configs, crops, embeddings, snapshots, models cache, run logs). Pure path computation. |
 | `env_file.py` | Reads the HF token, root path, config path, stage dependencies and data root from a `--env` file and from the process environment. |
 | `flag_aliases.py` | `add_kebab_argument`: declares a kebab-case flag with its underscore spelling as a deprecated alias; help and errors show the kebab spelling, the underscore one logs one WARNING per run. Standard library only. |

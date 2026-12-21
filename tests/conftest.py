@@ -281,3 +281,28 @@ def replay_files_in_tmp(monkeypatch, tmp_path_factory):
         return folder
 
     monkeypatch.setattr(replay_config, "logs_folder", _redirected)
+
+
+@pytest.fixture(autouse=True)  # noqa: V103
+def dataset_input_records_in_tmp(monkeypatch, tmp_path_factory):
+    """Keep the input path records of config-less runs out of the repository's data/ folder.
+
+    A config-less main() run without --data-path uses the default root <repo>/data/<dataset name> and records its
+    input path there (REQ-OUTDEFAULT-BDRABCZUK-8AE9BBECE1DB); a later test with another input of the same basename
+    would then exit 2 (REQ-OUTDEFAULT-BDRABCZUK-C9D545EF08D8). A record file inside the repository moves to the same
+    relative place under a temporary folder of this test; any other record (a test's own tmp_path) is left as it is.
+    """
+    try:
+        dataset_input_record = importlib.import_module("champollion_pipeline.dataset_input_record")
+    except ImportError:  # a collection test that hides champollion_pipeline: nothing to redirect
+        return
+    original = dataset_input_record.compute_input_record_path
+    sink = tmp_path_factory.mktemp("dataset_input_record_sink")
+
+    def _redirected(datasets_root):
+        record = Path(os.path.abspath(original(datasets_root)))
+        if record.is_relative_to(REPO_ROOT):
+            return str(sink / record.relative_to(REPO_ROOT))
+        return str(record)
+
+    monkeypatch.setattr(dataset_input_record, "compute_input_record_path", _redirected)

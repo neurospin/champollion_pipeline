@@ -316,6 +316,7 @@ champollion_pipeline/
 │       ├── run_cortical_tiles_inputs.py       # Stage 2 input listing, --path-to-graph resolution and input QC rows
 │       ├── run_cortical_tiles_whole_brain.py  # Stage 2 whole-brain fusion, labelling pre-check and ventricle removal
 │       ├── derivatives_layout.py
+│       ├── dataset_input_record.py  # Records the input path in a config-less dataset folder; a different input exits 2
 │       ├── path_inference.py        # Infers the dataset root and Morphologist graph folder from the input path
 │       ├── generate_champollion_config.py
 │       ├── generate_embeddings.py
