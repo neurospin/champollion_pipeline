@@ -31,7 +31,7 @@ from champollion_pipeline.models.fetch import HF_FALLBACK_REPO_ID, resolve_model
 from champollion_pipeline.run_masks import compute_crops_versions
 from champollion_pipeline.utils.cortical_tiles_config import compute_versioned_crops_dir
 from champollion_pipeline.utils.input_kind import stage1_subjects_dir
-from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER, find_dataset_folder
+from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER, NO_SULCAL_RECOGNITION_OPTION, find_dataset_folder
 from champollion_pipeline.utils.region_masks import REGION_MASKS_OPTION
 
 
@@ -100,6 +100,9 @@ class GenerateMorphologistGraphsStage(PipelineStage):
             args.append("--overwrite")
         if self.config.dataset.trailer_input_check:
             args.append("--trailer-input-check")
+        # Stage 1 runs sulcal recognition by default; the opt-out leaves the graphs unlabelled.
+        if not self.config.dataset.sulcal_recognition:
+            args.append(NO_SULCAL_RECOGNITION_OPTION)
         # Processes of the stage 1 input NIfTI check; the stage 1 parser refuses a value below 1.
         args.append(f"--njobs={self.config.dataset.njobs}")
         return args

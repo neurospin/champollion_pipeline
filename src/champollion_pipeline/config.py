@@ -53,6 +53,8 @@ class DatasetConfig:
     njobs: int = 22
     # True: stage 1 judges each .nii.gz input by its gzip ISIZE trailer (--trailer-input-check); False: the full check
     trailer_input_check: bool = False
+    # True: stage 1 runs Morphologist's sulcal recognition (labelled graphs); False: it gets --no-sulcal-recognition
+    sulcal_recognition: bool = True
     # None: no graph folder path, stage 2 finds the graphs by graph discovery (set for a Morphologist input)
     path_to_graph: str | None = "t1mri/*/default_analysis/folds/3.3/base"
     path_sk_with_hull: str = "t1mri/*/default_analysis/segmentation"

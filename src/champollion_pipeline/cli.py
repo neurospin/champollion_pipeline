@@ -74,6 +74,10 @@ from champollion_pipeline.derivatives_layout import compute_region_model_names a
 from champollion_pipeline.derivatives_layout import compute_snapshots_dir as compute_snapshots_dir
 from champollion_pipeline.env_file import EnvFileError, add_env_argument, apply_env_values, read_env_values
 from champollion_pipeline.file_indexer.pipeline_checks import FileIndexStageIndexer
+from champollion_pipeline.generate_morphologist_graphs import (
+    REMOVED_SULCAL_RECOGNITION_MESSAGE,
+    REMOVED_SULCAL_RECOGNITION_OPTION,
+)
 from champollion_pipeline.input_kind_choice import (
     InputChoiceError,
     auto_choices,
@@ -822,10 +826,14 @@ class ChampollionPipeline(ScriptBuilder):
             self._discard_spool()
 
     def parse_args(self, args: list[str] | None = None) -> argparse.Namespace:
-        """Refuse --dry-run (exit 2), print the --describe-options description and exit 0 when asked; else parse."""
+        """Refuse --dry-run, --enable-sulcal-recognition (one ERROR each, exit 2); else describe options or parse."""
         argv = sys.argv[1:] if args is None else args
+        removed = any(arg.split("=", 1)[0] == REMOVED_SULCAL_RECOGNITION_OPTION for arg in argv)
         if is_dry_run_given(argv):
             logger.error(DRY_RUN_REMOVED_TEXT)
+        if removed:
+            logger.error(REMOVED_SULCAL_RECOGNITION_MESSAGE)
+        if removed or is_dry_run_given(argv):
             self.parser.exit(_USAGE_ERROR_STATUS)
         exit_if_describe_asked(self.parser, argv)
         return super().parse_args(args)
