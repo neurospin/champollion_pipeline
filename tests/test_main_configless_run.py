@@ -2,22 +2,26 @@
 
 With no --config, main.py reads the kind of the input path, infers every path from it with infer_paths, and runs the
 stages from the first applicable one to the last: stages 1 to 6 for T1 files, stages 2 to 6 for Morphologist outputs.
-The dataset root comes from OUTPUT, --output-path, --datasets-root or inference only (user answer 2026-11-16, Q2), and
-the dataset is named after the dataset root folder unless --dataset-name is given (Q1).
+The dataset root comes from OUTPUT, --output-path or --datasets-root, else it is <data_path>/<dataset name> (user
+decision 2026-12-17, TASK-OUTDEFAULT-BDRABCZUK-604EAA13C69F; it was inferred from the input), and the dataset is named
+after the dataset root folder unless --dataset-name is given (Q1).
 
 Requirements (wording in the ledger):
     test_t1_input_runs_stages_1_to_6: Config-less T1 run runs stages 1 to 6.
     test_morphologist_input_runs_stages_2_to_6: Config-less Morphologist run runs stages 2 to 6.
     test_stages_narrows_configless_run: --stages narrows a config-less run.
-    test_t1_run_uses_inferred_config: Config-less T1 run uses the inferred paths.
-    test_morphologist_run_uses_inferred_config: Config-less Morphologist run uses the inferred paths.
+    test_t1_run_uses_inferred_config (REQ-INPUTKIND-BDRABCZUK-4B115FA95F39): Config-less T1 run uses the paths
+        infer_paths returns for the dataset root of the run.
+    test_morphologist_run_uses_inferred_config (REQ-INPUTKIND-BDRABCZUK-443BDEB2E054): Config-less Morphologist run
+        uses the paths infer_paths returns for the dataset root of the run.
     test_outputs_path_under_dataset_root: Config-less run outputs_path under the dataset root.
     test_dataset_name_is_root_folder_name: Config-less run names the dataset after the dataset root folder.
-    test_input_path_root_is_inferred: Config-less run with an input path takes the inferred dataset root.
+The dataset root of a run with no OUTPUT: tests/test_configless_output_default.py.
 
 main() runs in a temporary working directory with the update check, the process setup and profiling stubbed. The
 real PipelineOrchestrator orders the stages; its _run_stage is replaced by a recorder, so no stage executes, and its
 logger writes no file. The observables are the PipelineConfig handed to the orchestrator and the stages it runs.
+A run without --data-path gets --data-path <tmp_path>/data, so its run_status.json is never written in the repository.
 """
 
 import dataclasses
@@ -78,8 +82,12 @@ def work_dir(monkeypatch, tmp_path) -> Path:
     return enter_work_dir(monkeypatch, tmp_path)
 
 
+def _data_path(tmp_path: Path) -> Path:
+    return tmp_path / "data"
+
+
 @pytest.fixture
-def run_main(monkeypatch, work_dir):
+def run_main(monkeypatch, work_dir, tmp_path):
     """Run main() with the given arguments; return the RunRecord, failing on a refused command line."""
     stub_main_setup(MAIN, monkeypatch)
     monkeypatch.setattr(MAIN, "start_profiling", lambda *a, **k: None)
@@ -101,6 +109,8 @@ def run_main(monkeypatch, work_dir):
     monkeypatch.setattr(orchestrator, "_run_stage", _run_stage)
 
     def _run(*cli_args: str) -> RunRecord:
+        if "--data-path" not in cli_args:
+            cli_args = (*cli_args, "--data-path", str(_data_path(tmp_path)))
         monkeypatch.setattr("sys.argv", ["main.py", *cli_args])
         try:
             exit_code = MAIN.main()
@@ -127,11 +137,11 @@ def _input_of(kind: str, tmp_path: Path) -> Path:
     return _t1_input(tmp_path) if kind == T1 else _morphologist_input(tmp_path)
 
 
-def _expected_inferred(input_path: Path, kind: str) -> PipelineConfig:
-    """The PipelineConfig infer_paths returns for input_path and kind from a config whose datasets_root is empty."""
+def _expected_inferred(input_path: Path, kind: str, datasets_root: str) -> PipelineConfig:
+    """The PipelineConfig infer_paths returns for input_path and kind from a config with the given datasets_root."""
     config = PipelineConfig()
     config.dataset.input_path = str(input_path)  # noqa: V101
-    assert config.dataset.datasets_root == ""
+    config.dataset.datasets_root = datasets_root  # noqa: V101
     return infer_paths(config, str(input_path), InputKind(kind))
 
 
@@ -161,17 +171,17 @@ def test_stages_narrows_configless_run(run_main, tmp_path, kind):
 
 def test_t1_run_uses_inferred_config(run_main, tmp_path):
     input_path = _t1_input(tmp_path)
-    record = run_main(str(input_path))
-    _assert_inferred_paths(record.configs[0], _expected_inferred(input_path, T1))
+    ran = run_main(str(input_path)).configs[0]
+    _assert_inferred_paths(ran, _expected_inferred(input_path, T1, ran.dataset.datasets_root))
 
 
 def test_morphologist_run_uses_inferred_config(run_main, tmp_path):
     input_path = _morphologist_input(tmp_path)
-    record = run_main(str(input_path))
-    _assert_inferred_paths(record.configs[0], _expected_inferred(input_path, MORPHOLOGIST))
+    ran = run_main(str(input_path)).configs[0]
+    _assert_inferred_paths(ran, _expected_inferred(input_path, MORPHOLOGIST, ran.dataset.datasets_root))
 
 
-OUTPUT_CASES = pytest.mark.parametrize("output_given", [False, True], ids=["root_inferred", "root_from_output"])
+OUTPUT_CASES = pytest.mark.parametrize("output_given", [False, True], ids=["root_default", "root_from_output"])
 
 
 @OUTPUT_CASES
@@ -191,7 +201,7 @@ def test_outputs_path_under_dataset_root(run_main, tmp_path, kind, output_given)
 def test_dataset_name_is_root_folder_name(run_main, tmp_path, kind, output_given):
     input_path = _input_of(kind, tmp_path)
     args = [str(input_path)]
-    expected_root = Path(_expected_inferred(input_path, kind).dataset.datasets_root)
+    expected_root = _data_path(tmp_path) / input_path.name
     if output_given:
         expected_root = tmp_path / "outset"
         args.append(str(expected_root))
@@ -199,17 +209,3 @@ def test_dataset_name_is_root_folder_name(run_main, tmp_path, kind, output_given
     ran = record.configs[0]
     assert Path(ran.dataset.datasets_root) == expected_root
     assert ran.dataset.name == expected_root.name
-
-
-@pytest.mark.parametrize("extra", ["none", "dataset_name", "data_path"])
-@KIND_CASES
-def test_input_path_root_is_inferred(run_main, tmp_path, kind, extra):
-    input_path = _input_of(kind, tmp_path)
-    args = [str(input_path)]
-    if extra == "dataset_name":
-        args += ["--dataset-name", "other_name"]
-    elif extra == "data_path":
-        args += ["--data-path", str(tmp_path / "elsewhere")]
-    record = run_main(*args)
-    expected = _expected_inferred(input_path, kind).dataset.datasets_root
-    assert record.configs[0].dataset.datasets_root == expected

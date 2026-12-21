@@ -1,7 +1,8 @@
 """main.py input autodetect for the two detected kinds (TASK-INPUTKIND-BDRABCZUK-CBD99FAED57E).
 
 From dataset.input_path alone, main.py reads the input kind with detect_input_kind. A T1 input runs stage 1
-(generate_morphologist_graphs) below the input itself, then the later stages on the subjects folder stage 1 writes.
+(generate_morphologist_graphs) below the dataset root <data_path>/<input folder name>, never below the input, which is
+only read (TASK-OUTDEFAULT-BDRABCZUK-604EAA13C69F), then the later stages on the subjects folder stage 1 writes.
 A Morphologist input skips stage 1, logs the skip, and runs stage 2 onward on the folder resolve_subjects_dir
 finds. Inputs holding neither kind or both kinds belong to the next Task (TASK-INPUTKIND-BDRABCZUK-5ECD06E2023D).
 
@@ -14,8 +15,11 @@ Requirements (wording in the ledger):
     test_morphologist_input_runs_stage2_after_skip: Stage 2 runs after the stage 1 skip.
     test_morphologist_input_stage2_reads_resolved_subjects_folder: Stage 2 reads the resolved subjects folder.
     test_morphologist_input_stage6_reads_resolved_subjects_folder: Stage 6 reads the resolved subjects folder.
-    test_t1_input_stage1_output_root_is_input: Stage 1 output root of a T1 input.
-    test_t1_input_chains_stage1_into_stage2: A T1 input chains stage 1 into stage 2.
+    test_t1_input_stage1_output_root_is_data_path_dataset: REQ-OUTDEFAULT-BDRABCZUK-C0786A4E9D4E (config-less
+        dataset root <data_path>/<dataset.name>) and REQ-OUTDEFAULT-BDRABCZUK-CFDBF395C70E (dataset.name = input
+        folder name), seen as the stage 1 output root of a T1 input.
+    test_t1_input_chains_stage1_into_stage2: REQ-OUTDEFAULT-BDRABCZUK-5CA3DE6534D1: stage 2 reads the subjects folder
+        stage 1 writes, <data_path>/<dataset.name>/derivatives/morphologist-6.0.
 
 The stage scripts are replaced by MagicMock classes in their own modules. main() runs in a temporary working
 directory with the update check and the process setup stubbed; create_default_config returns the test's config.
@@ -84,6 +88,11 @@ def _t1_dataset(tmp_path: Path) -> Path:
 def _relative(path: Path) -> str:
     """``path`` relative to the working directory, so the absolute form differs from the given value."""
     return os.path.relpath(path)
+
+
+def _dataset_root(config, input_folder: Path) -> Path:
+    """Config-less dataset root of a run on ``input_folder``: <data_path>/<input folder name>."""
+    return Path(config.data_path) / input_folder.name
 
 
 def _config(main_module, tmp_path: Path, input_path: str, datasets_root: str = ""):
@@ -192,16 +201,18 @@ def test_morphologist_input_stage6_reads_resolved_subjects_folder(main_module, m
     assert option_values(argv[STAGE6], "--morphologist-dir") == [str(subjects)]
 
 
-# ====================== T1 input: stage 1 below the input, then stage 2 ======================
+# ====================== T1 input: stage 1 below <data_path>/<input name>, then stage 2 ======================
 
 
 @pytest.mark.unit
-def test_t1_input_stage1_output_root_is_input(main_module, monkeypatch, tmp_path):
+def test_t1_input_stage1_output_root_is_data_path_dataset(main_module, monkeypatch, tmp_path):
     raw = _t1_dataset(tmp_path)
     config = _config(main_module, tmp_path, _relative(raw))
     argv = _run_stages(main_module, monkeypatch, config, STAGE1)
     assert STAGE1 in argv, "stage 1 did not run on a T1 input given alone"
-    assert argv[STAGE1][1] == str(raw), f"stage 1 output root {argv[STAGE1][1]!r}"
+    expected_root = _dataset_root(config, raw)
+    assert argv[STAGE1][1] == str(expected_root), f"stage 1 output root {argv[STAGE1][1]!r}, expected {expected_root}"
+    assert not Path(argv[STAGE1][1]).is_relative_to(raw), f"stage 1 output root {argv[STAGE1][1]!r} below the input"
 
 
 @pytest.mark.unit
@@ -211,4 +222,5 @@ def test_t1_input_chains_stage1_into_stage2(main_module, monkeypatch, tmp_path):
     argv = _run_stages(main_module, monkeypatch, config, STAGE1, STAGE2)
     assert STAGE1 in argv, "stage 1 did not run on a T1 input given alone"
     assert STAGE2 in argv, "stage 2 did not run after stage 1"
-    assert argv[STAGE2][0] == str(raw.joinpath(*STAGE1_SUBJECTS)), f"stage 2 subjects folder {argv[STAGE2][0]!r}"
+    expected = _dataset_root(config, raw).joinpath(*STAGE1_SUBJECTS)
+    assert argv[STAGE2][0] == str(expected), f"stage 2 subjects folder {argv[STAGE2][0]!r}, expected {expected}"

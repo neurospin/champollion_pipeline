@@ -406,8 +406,8 @@ class RunCorticalTiles(ScriptBuilder):
     ) -> list[dict[str, object]]:
         """The rows the input QC of run() would write to input_qc.tsv; [] when run() stops before it. Writes nothing:
         no input_qc.tsv, crop_qc.tsv, graphs file or folder, no subprocess. choices, when not None, stand in for the
-        --scan-choices file (plan_mode's in-memory answers)."""
-        if not self.validate_paths([self.args.input, self.args.output]):
+        --scan-choices file (plan_mode's in-memory answers). The output folder is not checked (absent before a run)."""
+        if not self.validate_paths([self.args.input]):
             return []
         input_abs = abspath(self.args.input)
         output_abs = abspath(self.args.output)

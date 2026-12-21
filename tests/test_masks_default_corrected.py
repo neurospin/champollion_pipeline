@@ -77,8 +77,12 @@ def main_module():
 
 
 def _default_config(main_module, dataset_root: Path, hf_enabled: bool = False):
-    """PipelineConfig main.py builds for a T1 input at dataset_root with no Mask version given."""
+    """PipelineConfig main.py builds for a T1 input at dataset_root, the run's dataset root, with no Mask version given.
+
+    main.py sets dataset.datasets_root before infer_paths, which keeps it (REQ-OUTDEFAULT-BDRABCZUK-29F277DCB3BF).
+    """
     config = main_module.PipelineConfig(models_path="/models")
+    config.dataset.datasets_root = str(dataset_root)  # noqa: V101
     config.dataset.hf_enabled = hf_enabled  # noqa: V101
     if hf_enabled:
         config.dataset.hf_repo_id = HF_REPO  # noqa: V101

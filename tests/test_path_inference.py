@@ -2,6 +2,8 @@
 
 Trees copy the two real shapes: raw T1 files in a BIDS folder (stage 1 not run yet) and a Morphologist tree, either
 ``<root>/derivatives/morphologist-6.0/<sub>`` as stage 1 writes it or an older tree with a ``subjects`` level.
+infer_paths infers no dataset root (TASK-OUTDEFAULT-BDRABCZUK-604EAA13C69F): the derived paths sit below the root it
+gets, empty included (REQ-OUTDEFAULT-BDRABCZUK-717008C37A28, tested in test_path_inference_decisions.py).
 """
 
 import os
@@ -28,7 +30,7 @@ MORPHOLOGIST_LAYOUTS = [
     pytest.param(f"{MORPHOLOGIST_6}/subjects", f"{MORPHOLOGIST_6}/subjects", id="legacy_subjects_folder"),
     pytest.param(".", "derivatives/morphologist-2021/subjects", id="dataset_root_morphologist_2021"),
 ]
-ROOT_SOURCES = [pytest.param(False, id="inferred_root"), pytest.param(True, id="explicit_root")]
+ROOT_SOURCES = [pytest.param(False, id="empty_root"), pytest.param(True, id="explicit_root")]
 # Path fields infer_paths fills, as attribute paths of a PipelineConfig.
 PATH_FIELDS = (
     "dataset.datasets_root",
@@ -91,27 +93,10 @@ def _with_field(config: PipelineConfig, name: str, value: str) -> PipelineConfig
 
 
 def _t1_result(tmp_path: Path, explicit_root: bool) -> tuple[PipelineConfig, str]:
-    """Return infer_paths of a T1 input, and the dataset root the derived paths must use."""
-    explicit = str(tmp_path / "elsewhere")
-    config = _config(datasets_root=explicit) if explicit_root else _config()
-    result = infer_paths(config, str(_t1_input(tmp_path)), InputKind.T1)
-    return result, explicit if explicit_root else str(tmp_path / "bids")
-
-
-def test_t1_datasets_root_is_absolute_input(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A T1 input given as a relative path is its own dataset root, as an absolute path."""
-    _t1_input(tmp_path)
-    monkeypatch.chdir(tmp_path)
-    result = infer_paths(_config(), "bids", InputKind.T1)
-    assert result.dataset.datasets_root == os.path.abspath("bids")
-
-
-@pytest.mark.parametrize(("input_below", "subjects_below"), MORPHOLOGIST_LAYOUTS)
-def test_morphologist_datasets_root_above_derivatives(tmp_path: Path, input_below: str, subjects_below: str) -> None:
-    """The dataset root of a Morphologist input is the folder holding the derivatives folder of its subjects."""
-    root = _morphologist_root(tmp_path, subjects_below)
-    result = infer_paths(_config(), str(root / input_below), InputKind.MORPHOLOGIST)
-    assert result.dataset.datasets_root == str(root)
+    """Return infer_paths of a T1 input, and the dataset root the derived paths must use: the given one, even empty."""
+    root = str(tmp_path / "elsewhere") if explicit_root else ""
+    result = infer_paths(_config(datasets_root=root), str(_t1_input(tmp_path)), InputKind.T1)
+    return result, root
 
 
 @pytest.mark.parametrize("explicit_root", ROOT_SOURCES)
