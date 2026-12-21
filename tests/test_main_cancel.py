@@ -181,7 +181,8 @@ class CancelRun(StagedChildProcess):
         self.outputs = tmp_path / "outputs"
         self.signals = tmp_path / "signals"
         self.work = tmp_path / "work"
-        for folder in (self.outputs, self.signals, self.work):
+        self.data = tmp_path / "data"
+        for folder in (self.outputs, self.signals, self.work, self.data):
             folder.mkdir()
         self.stderr_path = tmp_path / "stderr.txt"
         self.stderr_file = None
@@ -199,7 +200,7 @@ class CancelRun(StagedChildProcess):
         """Start the child on STAGES (sequential mode), its first stage starting a process tree and blocking; with
         trap, the processes of that tree catch every terminating signal SIGKILL is not."""
         plan = {STAGE_A: {"tree": True, "block": True, "trap": trap}}
-        args = ["--stages", *STAGES, "--outputs-path", str(self.outputs)]
+        args = ["--stages", *STAGES, "--outputs-path", str(self.outputs), "--data-path", str(self.data)]
         env = {k: v for k, v in os.environ.items() if k != "HF_TOKEN" and not k.startswith("CHAMPOLLION_")}
         env["PYTHONPATH"] = os.pathsep.join(p for p in (str(REPO_ROOT / "src"), env.get("PYTHONPATH")) if p)
         env["CANCEL_TEST_PLAN"] = json.dumps(plan)
@@ -277,11 +278,20 @@ class CancelRun(StagedChildProcess):
             self.stderr_file.close()
 
 
+def _data_files() -> set[Path]:
+    """Every file under the working tree's data/ folder (git ignores it, so git status cannot show a new one)."""
+    data = REPO_ROOT / "data"
+    return {path for path in data.rglob("*") if path.is_file()} if data.is_dir() else set()
+
+
 @pytest.fixture
 def cancel_run(tmp_path):
+    before = _data_files()
     run = CancelRun(tmp_path)
     yield run
     run.cleanup()
+    created = sorted(_data_files() - before)
+    assert not created, f"the child process wrote {len(created)} files under {REPO_ROOT / 'data'}, first {created[0]}"
 
 
 def _check_tree_ended(run: CancelRun, signum: int) -> None:
