@@ -44,6 +44,9 @@ CLOCK_SLACK = timedelta(seconds=2)
 # Seconds the stage process tree and the non-descendant process sleep when nothing ends them.
 SLEEP_SECONDS = 600
 
+# Bytes of a new file under the data folder read to tell whether the test's child wrote it.
+ATTRIBUTION_READ_BYTES = 1 << 20
+
 # Run by the first test stage: a child process that starts a grandchild in a new session, publishes both process
 # IDs, then sleeps. The grandchild runs this same script with a fifth argument. Arguments: the signals folder, the test
 # marker, the sleep in seconds and "trap" (or "plain"). With "trap", each of the two processes catches every
@@ -178,6 +181,7 @@ class CancelRun(StagedChildProcess):
     """One champollion-pipeline child process with test stages, cancelled by a signal while its first stage runs."""
 
     def __init__(self, tmp_path: Path) -> None:
+        self.tmp_path = tmp_path
         self.outputs = tmp_path / "outputs"
         self.signals = tmp_path / "signals"
         self.work = tmp_path / "work"
@@ -191,6 +195,11 @@ class CancelRun(StagedChildProcess):
         self.bystander: subprocess.Popen | None = None
         self.stages = STAGES
         self.started = datetime.now().astimezone()
+
+    def attribution_tokens(self) -> tuple[bytes, ...]:
+        """The per-test tmp_path followed by a separator (so ``..._name1`` never matches ``..._name10``) and the
+        per-test marker: a file under the data folder holding one of them was written by this test's child."""
+        return (os.fsencode(f"{self.tmp_path}{os.sep}"), self.mark.encode())
 
     @property
     def status_path(self) -> Path:
@@ -279,9 +288,30 @@ class CancelRun(StagedChildProcess):
 
 
 def _data_files() -> set[Path]:
-    """Every file under the working tree's data/ folder (git ignores it, so git status cannot show a new one)."""
+    """Every file under the working tree's data/ folder (git ignores it, so git status cannot show a new one), by
+    os.walk: a folder another process removes during the walk is skipped; empty when there is no data/ folder."""
     data = REPO_ROOT / "data"
-    return {path for path in data.rglob("*") if path.is_file()} if data.is_dir() else set()
+    if not data.is_dir():
+        return set()
+    return {Path(folder) / name for folder, _, names in os.walk(data) for name in names}
+
+
+def _written_by(path: Path, tokens: tuple[bytes, ...]) -> bool:
+    """True when the first ATTRIBUTION_READ_BYTES bytes of path hold one of tokens; False when path cannot be read
+    (vanished, removed or unreadable)."""
+    try:
+        with path.open("rb") as handle:
+            head = handle.read(ATTRIBUTION_READ_BYTES)
+    except OSError:
+        return False
+    return any(token in head for token in tokens)
+
+
+def _data_files_of(run: CancelRun, before: set[Path]) -> list[Path]:
+    """The files under the data/ folder that are not in before and that run's child wrote, sorted: other processes
+    (xdist workers, writers) create files there too, and those hold neither of the run's attribution tokens."""
+    tokens = run.attribution_tokens()
+    return sorted(path for path in _data_files() - before if _written_by(path, tokens))
 
 
 @pytest.fixture
@@ -290,7 +320,7 @@ def cancel_run(tmp_path):
     run = CancelRun(tmp_path)
     yield run
     run.cleanup()
-    created = sorted(_data_files() - before)
+    created = _data_files_of(run, before)
     assert not created, f"the child process wrote {len(created)} files under {REPO_ROOT / 'data'}, first {created[0]}"
 
 
