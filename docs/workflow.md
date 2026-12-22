@@ -10,7 +10,7 @@ This document describes the internal mechanics of the two external submodules:
 ### Entry point
 
 ```
-generate_sulcal_regions.py  -d <output_dir>  --path_to_graph …  --path_sk_with_hull …  --njobs N
+generate_sulcal_regions.py  -d <output_dir>  --path_to_graph …  --njobs N
 ```
 
 Invoked by `src/champollion_pipeline/run_cortical_tiles.py`, which first writes a resolved `pipeline_loop_2mm.json` into the output directory and then calls this script from its own directory.
@@ -89,7 +89,6 @@ Key fields resolved at runtime:
 | `output_dir` | Where derivatives are written |
 | `brain_regions_json` | Absolute path of the packaged region table `resources/sulci_regions_champollion_V1.json` |
 | `path_to_graph` | Sub-path under each subject to the `.arg` graph |
-| `path_to_skeleton_with_hull` | Sub-path to the skeleton-with-hull NIfTI |
 | `masks_version` | Which canonical mask set to use (`canonical_corrected_26_1` by default; `canonical_25` stays selectable with `--masks canonical_25`, and a missing `canonical_corrected_26_1` mask stops the run with an error) |
 | `skel_qc_path` | Path to QC TSV; empty string = no filtering |
 

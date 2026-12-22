@@ -55,11 +55,13 @@ TEMPLATE = "pipeline_loop_2mm.json"
 # is the current file, pinned by REQ-LAYOUT-BDRABCZUK-E39834C1AE4D, which supersedes REQ-LAYOUT-BDRABCZUK-6E194496B465;
 # and pipeline_loop_2mm.json, whose skip_distbottom line was then dropped and whose input_type extremities became
 # skeleton (epic NODISTB), and whose masks_version canonical_25 became canonical_corrected_26_1 (the default Mask
-# version, TASK-MODELVER-BDRABCZUK-39D727185A86), pinned by REQ-LAYOUT-BDRABCZUK-44129E71CC9E.
+# version, TASK-MODELVER-BDRABCZUK-39D727185A86), pinned by REQ-LAYOUT-BDRABCZUK-44129E71CC9E, and whose
+# path_to_skeleton_with_hull line was then dropped (REQ-HULLDROP-BDRABCZUK-A8F9A3D08EA8): its digest is the 7a9867d
+# file minus that one line.
 RESOURCE_DIGESTS = {
     REGION_TABLE: "82585e8e531a1e11c9ee6a480444d1689444100686e8dfaf602487fafabf8500",
     REFERENCE_YAML: "a22fee84bcbd6e5adf08ae2c40c0580132c9302833eb92c26f1dfced8c1733ec",
-    TEMPLATE: "144d87b9b0380da02491de60bb972425b6a9604164ffaddd78fc7ce4349e7c54",
+    TEMPLATE: "423460eee571809aadbb338e6ec9bbddbb190f9370323234fa2a79868d1683e0",
 }
 DATASET = "TEST01"
 SUBPROCESS_TIMEOUT = 120
@@ -145,7 +147,7 @@ def run_until_stage2(command, **_kwargs):
 
 
 script = run_cortical_tiles.RunCorticalTiles()
-script.parse_args([sys.argv[1], sys.argv[2], "--path_to_graph", "graphs", "--path_sk_with_hull", "skeleton"])
+script.parse_args([sys.argv[1], sys.argv[2], "--path_to_graph", "graphs"])
 script.execute_command = run_until_stage2
 try:
     script.run()
@@ -170,7 +172,7 @@ def _run_until_stage2(command, **_kwargs):
 def _run_stage2_from_checkout(input_dir, output_dir):
     """Run RunCorticalTiles.run() in this process up to the launch of generate_sulcal_regions.py."""
     script = RunCorticalTiles()
-    script.parse_args([str(input_dir), str(output_dir), "--path_to_graph", "graphs", "--path_sk_with_hull", "skeleton"])
+    script.parse_args([str(input_dir), str(output_dir), "--path_to_graph", "graphs"])
     script.execute_command = _run_until_stage2
     with pytest.raises(_Stage2Reached):
         script.run()

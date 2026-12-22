@@ -90,7 +90,6 @@ def pipeline_configs(draw):
         embeddings_path=draw(_PATHS),
         njobs=draw(st.integers(min_value=1, max_value=64)),
         path_to_graph=draw(_WORDS),
-        path_sk_with_hull=draw(_WORDS),
         sk_qc_path=draw(_PATHS),
         masks_version=draw(_MASKS),
         skel_seed=draw(st.one_of(st.none(), st.integers(min_value=0, max_value=9))),
@@ -111,6 +110,10 @@ def pipeline_configs(draw):
         reference_data_path=draw(_PATHS),
         champollion_data_root=draw(st.one_of(st.none(), _PATHS)),
     )
+    # The 5911c7a stage 2 class reads dataset.path_sk_with_hull, a field removed since TASK-HULLDROP-BDRABCZUK-
+    # B017A142A143: set as a plain attribute for the reference, its --path_sk_with_hull argument left out of the
+    # comparison (_without_removed_args).
+    setattr(dataset, _REMOVED_FIELD, draw(_WORDS))
     return PipelineConfig(
         models_path=draw(_PATHS),
         outputs_path=draw(_PATHS),
@@ -174,6 +177,19 @@ _OVERWRITE = "--overwrite"
 _NJOBS_ADDED_STAGE = "generate_morphologist_graphs"
 
 
+# The stage 2 option removed since TASK-HULLDROP-BDRABCZUK-B017A142A143 (REQ-HULLDROP-BDRABCZUK-5B17026FF627), which
+# 5911c7a passes; its dataset field.
+_REMOVED_FIELD = "path_sk_with_hull"
+_REMOVED_STAGE2_PREFIXES = ("--path_sk_with_hull=", "--path-sk-with-hull=")
+
+
+def _without_removed_args(name, outcome):
+    """The reference stage 2 argv without the removed --path_sk_with_hull argument; any other outcome unchanged."""
+    if outcome[0] != "returned" or name != "run_cortical_tiles":
+        return outcome
+    return ("returned", [arg for arg in outcome[1] if not arg.startswith(_REMOVED_STAGE2_PREFIXES)])
+
+
 def _without_later_args(name, outcome):
     """The argv without the arguments added after 5911c7a; any other outcome unchanged.
 
@@ -219,7 +235,6 @@ _REFERENCE_UNDERSCORE_OPTIONS = frozenset(
         "--morphologist_dir",
         "--output_dir",
         "--output_path",
-        "--path_sk_with_hull",
         "--path_to_graph",
         "--reference_data_dir",
         "--sk_qc_path",
@@ -247,8 +262,9 @@ def _with_kebab_options(outcome):
 
 
 def _build_args_compared(name, moved, reference, config):
-    """The moved argv without the arguments added after 5911c7a, and the reference argv with stage 1's --njobs and
-    kebab-case option names."""
+    """The moved argv without the arguments added after 5911c7a, and the reference argv without the removed stage 2
+    --path_sk_with_hull, with stage 1's --njobs and kebab-case option names."""
+    reference = _without_removed_args(name, reference)
     return _without_later_args(name, moved), _with_kebab_options(_with_stage1_njobs(name, reference, config))
 
 

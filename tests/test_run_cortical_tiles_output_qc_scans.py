@@ -61,8 +61,6 @@ def _script(tmp_path: Path) -> tuple[RunCorticalTiles, str]:
             str(output_dir),
             "--path_to_graph",
             GRAPH_DIR,
-            "--path_sk_with_hull",
-            "skeleton/path",
             "--regions",
             *REGIONS,
             "--bids",

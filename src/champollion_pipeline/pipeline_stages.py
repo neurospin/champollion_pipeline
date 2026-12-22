@@ -141,7 +141,6 @@ class RunCorticalTilesStage(PipelineStage):
             _compute_morphologist_subjects_dir(self.config.dataset),
             str(self.config.dataset.cortical_tiles_output),
             *_compute_path_to_graph_args(self.config.dataset),
-            f"--path-sk-with-hull={self.config.dataset.path_sk_with_hull}",
             f"--njobs={self.config.dataset.njobs}",
             *_compute_masks_args(self.config.dataset),
         ]
@@ -159,6 +158,8 @@ class RunCorticalTilesStage(PipelineStage):
             args.append("--bids")
         if self.config.dataset.allow_prefix_ids:
             args.append("--allow-prefix-ids")
+        if self.config.dataset.allow_removed_keys:
+            args.append("--allow-removed-keys")
         if self.config.dataset.overwrite:
             args.append("--overwrite")
 

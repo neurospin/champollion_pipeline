@@ -209,8 +209,6 @@ def _run_stage(temp_dir, subjects, extra_args=None, **crop_step):
             str(output_dir),
             "--path_to_graph",
             GRAPH_DIR,
-            "--path_sk_with_hull",
-            "skeleton/path",
             *(["--regions", *_REGIONS] if extra_args is None else extra_args),
         ]
     )
@@ -714,7 +712,7 @@ class TestCropChild:
         child.write_text(_CHILD_SOURCE)
         log_path = root / "run.log"
         command = [sys.executable, str(child), str(staged), str(derivatives), _CHILD_LINE, str(_PARTIAL_STATUS)]
-        argv = [str(input_dir), str(output_dir), "--path_to_graph", GRAPH_DIR, "--path_sk_with_hull", "skeleton/path"]
+        argv = [str(input_dir), str(output_dir), "--path_to_graph", GRAPH_DIR]
         monkeypatch.setattr(sys, "argv", ["run_cortical_tiles", *argv, "--regions", *_REGIONS, f"--log={log_path}"])
         monkeypatch.setattr("champollion_utils.script_builder.check_for_updates", lambda *_a, **_k: None)
         monkeypatch.setattr("champollion_utils.script_builder.init_process", lambda *_a, **_k: None)

@@ -21,6 +21,7 @@ from champollion_pipeline.cli_options import ArgumentConflictError, add_config_a
 from champollion_pipeline.config import GraphSelectionFilterError, PipelineConfig
 from champollion_pipeline.derivatives_layout import DERIVATIVES_DIRNAME, compute_run_log_path
 from champollion_pipeline.env_file import EnvFileError, add_env_argument
+from champollion_pipeline.flag_aliases import strip_removed_option
 from champollion_pipeline.generate_morphologist_graphs import (
     REMOVED_SULCAL_RECOGNITION_MESSAGE,
     REMOVED_SULCAL_RECOGNITION_OPTION,
@@ -36,6 +37,10 @@ logger = logging.getLogger("champollion_pipeline.main")
 
 # Exit status of a command-line usage error, as argparse uses.
 _USAGE_ERROR_STATUS = 2
+REMOVED_HULL_OPTION = "--path-sk-with-hull"
+REMOVED_HULL_OPTION_TEXT = (
+    "--path-sk-with-hull is removed and ignored: champollion-pipeline no longer reads a skeleton-with-hull folder."
+)
 # Help text of --auto.
 AUTO_HELP = (
     "At each choice the run would otherwise ask at a prompt or stop on, take the first candidate in sorted read "
@@ -170,8 +175,13 @@ class ChampollionPipeline(ScriptBuilder):
             self._discard_spool()
 
     def parse_args(self, args: list[str] | None = None) -> argparse.Namespace:
-        """Refuse --dry-run, --enable-sulcal-recognition (one ERROR each, exit 2); else describe options or parse."""
-        argv = sys.argv[1:] if args is None else args
+        """Refuse --dry-run, --enable-sulcal-recognition (one ERROR each, exit 2); else describe options or parse.
+
+        --path-sk-with-hull and its value are dropped first, with one WARNING: the option is removed and ignored.
+        """
+        argv, is_hull_given = strip_removed_option(sys.argv[1:] if args is None else args, (REMOVED_HULL_OPTION,))
+        if is_hull_given:
+            logger.warning(REMOVED_HULL_OPTION_TEXT)
         removed = any(arg.split("=", 1)[0] == REMOVED_SULCAL_RECOGNITION_OPTION for arg in argv)
         if is_dry_run_given(argv):
             logger.error(DRY_RUN_REMOVED_TEXT)
@@ -180,7 +190,7 @@ class ChampollionPipeline(ScriptBuilder):
         if removed or is_dry_run_given(argv):
             self.parser.exit(_USAGE_ERROR_STATUS)
         exit_if_describe_asked(self.parser, argv)
-        return super().parse_args(args)
+        return super().parse_args(argv)
 
     def build(self) -> "ChampollionPipeline":
         """Parse the arguments, then check for updates once, never with --generate-config or --plan.

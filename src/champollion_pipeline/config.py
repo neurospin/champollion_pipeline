@@ -12,6 +12,7 @@ import yaml
 
 from champollion_pipeline.derivatives_layout import DEFAULT_MASKS_VERSION
 from champollion_pipeline.models.defaults import DEFAULT_CHECKPOINT_EPOCH
+from champollion_pipeline.utils.file_backup import replace_keeping_backup
 
 logger = logging.getLogger(__name__)
 
@@ -22,6 +23,10 @@ _REMOVED_DATASET_KEYS = {
     "use_last_checkpoint": "replaced by dataset.checkpoint_epoch (training epoch N, 0-based, of the Lightning "
     "checkpoint epoch=N-step=*.ckpt to evaluate; default 80)",
 }
+
+# Dataset keys of fields removed after a release, which a --config file (a 1.0.0 replay file among them) may still
+# hold: dropped silently at load, kept in the file or taken out of it by removed_config_keys (main.py).
+_RETIRED_DATASET_KEYS: tuple[str, ...] = ("path_sk_with_hull",)
 
 # Dataset fields never written by save_to_yaml: secrets, supplied through the environment (REQ-HFTOKEN-01).
 _UNSAVED_DATASET_KEYS = ("hf_token",)
@@ -57,7 +62,6 @@ class DatasetConfig:
     sulcal_recognition: bool = True
     # None: no graph folder path, stage 2 finds the graphs by graph discovery (set for a Morphologist input)
     path_to_graph: str | None = "t1mri/*/default_analysis/folds/3.3/base"
-    path_sk_with_hull: str = "t1mri/*/default_analysis/segmentation"
     sk_qc_path: str = ""
     masks_version: str = DEFAULT_MASKS_VERSION
     # NAME=VERSION entries, one Mask version per region model name: stages 2 to 4 get them as --region-masks, no --masks
@@ -120,6 +124,10 @@ class DatasetConfig:
     # Run on when the given Mask version or per-region map differs from the local model set's; forwarded to stage 4
     allow_version_mismatch: bool = False
 
+    # True: a --config file holding a removed key runs as is (key ignored, file unchanged) and stage 2 gets
+    # --allow-removed-keys
+    allow_removed_keys: bool = False
+
     # Snapshots parameters
     snapshots_path: str = ""
     reference_data_path: str = ""  # noqa: V107 - YAML config field
@@ -149,6 +157,76 @@ def check_graph_selection_filters(dataset: DatasetConfig) -> None:
             raise GraphSelectionFilterError(
                 f"--{name} {value!r} (dataset.{name}) is not a valid regular expression: {re_error}"
             ) from re_error
+
+
+def find_retired_dataset_keys(config_path: str) -> list[str]:
+    """The _RETIRED_DATASET_KEYS members the top-level dataset mapping of the YAML file holds, named-set order.
+
+    An unreadable file, invalid YAML, or a document or dataset value that is not a mapping: [] (load_from_yaml
+    reports those).
+    """
+    try:
+        with open(config_path, encoding="utf-8") as f:
+            config_dict = yaml.safe_load(f)
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
+        return []
+    dataset_dict = config_dict.get("dataset") if isinstance(config_dict, dict) else None
+    if not isinstance(dataset_dict, dict):
+        return []
+    return [key for key in _RETIRED_DATASET_KEYS if key in dataset_dict]
+
+
+def _find_dataset_pair(root: yaml.Node | None, key: str) -> tuple[yaml.Node, yaml.Node] | None:
+    """The (key node, value node) pair named key of the block-style dataset mapping of root; None otherwise."""
+    if not isinstance(root, yaml.MappingNode):
+        return None
+    for key_node, value_node in root.value:
+        if key_node.value != "dataset" or not isinstance(value_node, yaml.MappingNode) or value_node.flow_style:
+            continue
+        for item_key, item_value in value_node.value:
+            if item_key.value == key:
+                return item_key, item_value
+    return None
+
+
+def _remove_key_lines(text: str, key: str) -> str | None:
+    """text without the lines of the block-style dataset.<key> entry; None when the layout does not allow it.
+
+    Allowed: only spaces precede the key on its line, and only spaces or a # comment follow the value on its last
+    line. Every other byte of text is kept.
+    """
+    found = _find_dataset_pair(yaml.compose(text), key)
+    if found is None:
+        return None
+    key_node, value_node = found
+    lines = text.splitlines(keepends=True)
+    first = key_node.start_mark.line
+    if lines[first][: key_node.start_mark.column].strip(" "):
+        return None
+    end = value_node.end_mark
+    is_at_line_start = end.column == 0 and end.line > first
+    last = end.line - 1 if is_at_line_start else end.line
+    rest = "" if is_at_line_start or last >= len(lines) else lines[last][end.column :].strip()
+    if rest and not rest.startswith("#"):
+        return None
+    return "".join(lines[:first] + lines[last + 1 :])
+
+
+def remove_dataset_key(config_path: str, key: str) -> str:
+    """Take dataset.<key> out of the YAML file, a backup kept beside it; return the backup path.
+
+    The lines of the entry are removed when the layout allows it and the result loads as the former mapping without
+    the key; else the mapping without the key is dumped again. An OSError propagates with the file unchanged and no
+    backup left.
+    """
+    with open(config_path, encoding="utf-8") as f:
+        text = f.read()
+    expected = yaml.safe_load(text)
+    del expected["dataset"][key]
+    new = _remove_key_lines(text, key)
+    if new is None or yaml.safe_load(new) != expected:
+        new = yaml.safe_dump(expected, default_flow_style=False, sort_keys=False)
+    return replace_keeping_backup(config_path, new.encode("utf-8"))
 
 
 @dataclass
@@ -240,6 +318,8 @@ class ConfigLoader:
             if key in dataset_dict:
                 dataset_dict.pop(key)
                 logger.warning("Ignoring removed config key dataset.%s: %s", key, hint)
+        for key in _RETIRED_DATASET_KEYS:
+            dataset_dict.pop(key, None)
         if isinstance(dataset_dict.get("graph_label"), str):  # an older config: one label, "" for none
             dataset_dict["graph_label"] = [dataset_dict["graph_label"]] if dataset_dict["graph_label"] else []
         dataset_config = DatasetConfig(**dataset_dict)

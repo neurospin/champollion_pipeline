@@ -126,7 +126,6 @@ classDiagram
 classDiagram
     class CorticalTilesConfig {
         +path_to_graph str
-        +path_sk_with_hull str
     }
     class CorticalTilesConfigFactory {
         +from_args(args) CorticalTilesConfig

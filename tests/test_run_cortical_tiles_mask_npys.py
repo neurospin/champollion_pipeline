@@ -32,8 +32,6 @@ class TestGenerateMaskNpys:
                 str(output_dir),
                 "--path_to_graph",
                 "graphs/path",
-                "--path_sk_with_hull",
-                "skel/path",
             ]
         )
 

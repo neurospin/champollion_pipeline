@@ -29,7 +29,7 @@ def _run(base: Path, input_name: str = "input", output_name: str = "output"):
     add_graphs(input_dir, "sub-a")
 
     script = RunCorticalTiles()
-    script.parse_args([str(input_dir), str(output_dir), "--path_to_graph", "graphs", "--path_sk_with_hull", "skeleton"])
+    script.parse_args([str(input_dir), str(output_dir), "--path_to_graph", "graphs"])
     with (
         patch.object(script, "execute_command", return_value=0) as execute,
         patch.object(script, "_generate_mask_npys"),

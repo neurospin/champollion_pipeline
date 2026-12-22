@@ -43,9 +43,7 @@ def _run(temp_dir: str, folders, *extra: str, files=()):
     _layout(input_dir, folders, files)
 
     script = RunCorticalTiles()
-    script.parse_args(
-        [str(input_dir), str(output_dir), "--path_to_graph", "graphs", "--path_sk_with_hull", "skeleton", *extra]
-    )
+    script.parse_args([str(input_dir), str(output_dir), "--path_to_graph", "graphs", *extra])
     with (
         patch.object(script, "execute_command", return_value=0) as execute,
         patch.object(script, "_generate_mask_npys"),

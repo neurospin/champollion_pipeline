@@ -206,8 +206,6 @@ def _run_stage(  # noqa: PLR0913 - keyword-only variations of the one fixture
             str(output_dir),
             "--path_to_graph",
             GRAPH_DIR,
-            "--path_sk_with_hull",
-            "skeleton/path",
             "--regions",
             *_REGIONS,
         ]

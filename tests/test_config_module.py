@@ -109,7 +109,6 @@ dataset:
   trailer_input_check: false
   sulcal_recognition: true
   path_to_graph: t1mri/*/default_analysis/folds/3.3/base
-  path_sk_with_hull: t1mri/*/default_analysis/segmentation
   sk_qc_path: ''
   masks_version: canonical_corrected_26_1
   region_masks: []
@@ -146,6 +145,7 @@ dataset:
   bids: false
   allow_prefix_ids: false
   allow_version_mismatch: false
+  allow_removed_keys: false
   snapshots_path: ''
   reference_data_path: ''
   champollion_data_root: null
@@ -197,7 +197,6 @@ dataset:
   trailer_input_check: true
   sulcal_recognition: false
   path_to_graph: g/path
-  path_sk_with_hull: sk/path
   sk_qc_path: /qc.tsv
   masks_version: canonical_28
   region_masks:
@@ -244,6 +243,7 @@ dataset:
   bids: true
   allow_prefix_ids: true
   allow_version_mismatch: true
+  allow_removed_keys: true
   snapshots_path: /snap
   reference_data_path: /ref
   champollion_data_root: /root
@@ -291,7 +291,6 @@ _CUSTOM_DATASET_VALUES = {
     "trailer_input_check": True,
     "sulcal_recognition": False,
     "path_to_graph": "g/path",
-    "path_sk_with_hull": "sk/path",
     "sk_qc_path": "/qc.tsv",
     "masks_version": "canonical_28",
     "region_masks": ["SC-sylv_left=canonical_25", "SC-sylv_right=canonical_corrected_26_1"],
@@ -326,6 +325,7 @@ _CUSTOM_DATASET_VALUES = {
     "bids": True,
     "allow_prefix_ids": True,
     "allow_version_mismatch": True,
+    "allow_removed_keys": True,
     "snapshots_path": "/snap",
     "reference_data_path": "/ref",
     "champollion_data_root": "/root",

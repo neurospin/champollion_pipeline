@@ -85,7 +85,6 @@ def test_cortical_tiles_bare_log_writes_under_cortical_tiles_derivatives(output)
         join(ROOT, "derivatives", "morphologist-6.0", "subjects"),
         output,
         "--path_to_graph=t1mri/default_acquisition/default_analysis/folds/3.3/base",
-        "--path_sk_with_hull=t1mri/default_acquisition/default_analysis/segmentation/mesh",
         "--log",
     ]
     path, candidates = _default_log_path_and_candidates(RunCorticalTiles(), argv, "cortical_tiles", derivatives_dir)

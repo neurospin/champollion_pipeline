@@ -40,7 +40,6 @@ ENTRY_POINT_ARGV = {
         join(DERIVATIVES, "morphologist-6.0", "subjects"),
         DERIVATIVES,
         "--path_to_graph=t1mri/default_acquisition/default_analysis/folds/3.3/base",
-        "--path_sk_with_hull=t1mri/default_acquisition/default_analysis/segmentation/mesh",
     ],
     "champollion-config": [
         join(DERIVATIVES, "cortical_tiles-2026", "crops", "canonical_26", "2mm"),

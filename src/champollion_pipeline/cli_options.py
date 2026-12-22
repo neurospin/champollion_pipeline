@@ -53,6 +53,11 @@ _ALLOW_VERSION_MISMATCH_HELP = (
     "Run on when the given Mask version or per-region map differs from the local model set's; logs one WARNING per "
     "region model name and forwards the flag to stage 4"
 )
+_ALLOW_REMOVED_KEYS_HELP = (
+    "Run a --config file holding a removed key as is: one WARNING, the key ignored, the file unchanged, and "
+    "--allow-removed-keys passed to stage 2. Without it the key is taken out of the file, a backup kept beside it; at "
+    "a terminal without --auto a question first asks keep or update."
+)
 _MODE_HELP = (
     "Execution mode: 'sequential' (default, stage-centric batch) or "
     "'streaming' (scan-centric parallel, one worker per scan). "
@@ -177,6 +182,7 @@ _FIELD_OPTIONS = {
     "bids": {"help": _BIDS_HELP},
     "allow_prefix_ids": {"help": _ALLOW_PREFIX_IDS_HELP},
     "allow_version_mismatch": {"help": _ALLOW_VERSION_MISMATCH_HELP},
+    "allow_removed_keys": {"help": _ALLOW_REMOVED_KEYS_HELP},
     "mode": {"choices": ("sequential", "streaming"), "help": _MODE_HELP},
     "n_workers": {
         "metavar": "N",

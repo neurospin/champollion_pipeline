@@ -50,7 +50,6 @@ PARSER_CLASSES = (
 STAGE_UNDERSCORE_FLAGS = (
     "--path_to_graph",
     "--graph_label",
-    "--path_sk_with_hull",
     "--sk_qc_path",
     "--sk_qc_input_only",
     "--labelling_session",
@@ -74,7 +73,7 @@ UNDERSCORE_FLAG_PATTERN = re.compile(
 # Modules of tools out of scope, which keep their own underscore options, and the alias helper itself.
 OUT_OF_SCOPE_MODULES = ("generate_labelling_qc.py", "generate_masks.py", "train_champollion.py", "flag_aliases.py")
 # cortical_tiles' own options, which the stage 2 modules forward to generate_sulcal_regions.py unchanged.
-CORTICAL_TILES_FORWARDED = ("--path_to_graph", "--path_sk_with_hull", "--sk_qc_path")
+CORTICAL_TILES_FORWARDED = ("--path_to_graph", "--sk_qc_path")
 STAGE2_MODULE_PREFIX = "run_cortical_tiles"
 
 DOC_FILES = ("README.md", "docs/usage.md", "docs/workflow.md", "src/champollion_pipeline/README.md")

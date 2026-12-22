@@ -178,8 +178,6 @@ def parsed_script(input_dir, output_dir, *extra_args):
             str(output_dir),
             "--path_to_graph",
             GRAPH_DIR,
-            "--path_sk_with_hull",
-            SKELETON_DIR,
             *extra_args,
         ]
     )

@@ -53,7 +53,6 @@ PATH_FIELDS = (
     "embeddings_path",
     "snapshots_path",
     "outputs_path",
-    "path_sk_with_hull",
 )
 MORPHOLOGIST_STAGE = "generate_morphologist_graphs"
 CORTICAL_TILES_STAGE = "run_cortical_tiles"

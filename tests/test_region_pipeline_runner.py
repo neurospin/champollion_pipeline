@@ -29,7 +29,6 @@ RESOLVED_CONFIG = {
     "nb_subjects_mask": -1,
     "graphs_dir": "/data/graphs",
     "path_to_graph": "t1mri/folds/3.1",
-    "path_to_skeleton_with_hull": "t1mri/segmentation",
     "skel_qc_path": "",
     "output_dir": "/data/output",
     "junction": "thin",
