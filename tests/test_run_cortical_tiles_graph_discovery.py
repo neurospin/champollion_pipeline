@@ -95,7 +95,7 @@ def _parsed(input_dir: Path, output_dir: Path, *extra_args: str) -> RunCorticalT
     """A RunCorticalTiles parsed on the two folders, a skeleton folder and ``extra_args``; no --path_to_graph unless
     ``extra_args`` holds one."""
     script = RunCorticalTiles()
-    script.parse_args([str(input_dir), str(output_dir), "--path_sk_with_hull", SKELETON_DIR, *extra_args])
+    script.parse_args([str(input_dir), str(output_dir), *extra_args])
     return script
 
 

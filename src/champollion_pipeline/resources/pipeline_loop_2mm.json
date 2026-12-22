@@ -13,7 +13,6 @@
    "nb_subjects_mask": -1,
    "graphs_dir": "$local",
    "path_to_graph": "$local",
-   "path_to_skeleton_with_hull": "$local",
    "skel_qc_path": "",
    "output_dir": "$local",
    "junction": "thin",

@@ -17,6 +17,5 @@ dataset:
   embeddings_path: /opt/e2e/run/derivatives/champollion_V1
   # Morphologist 6.0 layout, as written by the pipeline's own Morphologist stage.
   path_to_graph: t1mri/default_acquisition/default_analysis/folds/3.1
-  path_sk_with_hull: t1mri/default_acquisition/default_analysis/segmentation
   njobs: 8
   hf_enabled: false

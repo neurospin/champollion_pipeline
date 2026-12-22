@@ -3,7 +3,9 @@ Guard for the split of tests/test_run_cortical_tiles.py into topic files (TASK-C
 behaviour-preserving).
 
 The reference is tests/test_run_cortical_tiles.py at WIP commit 5c291de: its 65 class-qualified test function names are
-frozen in REFERENCE_TEST_NAMES below. The split keeps each of them defined in exactly one file matching
+frozen in REFERENCE_TEST_NAMES below, minus the two TestGraphPathConfigOverride path_sk_with_hull tests that
+TASK-HULLDROP-BDRABCZUK-B017A142A143 removed with the option (63 names).
+The split keeps each of them defined in exactly one file matching
 tests/test_run_cortical_tiles*.py, and keeps each of those files within the project's max_file_lines (1000).
 
 Requirements:
@@ -30,9 +32,7 @@ REFERENCE_TEST_NAMES = (
     "TestBidsConfig::test_bids_flag_sets_bids_true_in_config",
     "TestBidsConfig::test_no_bids_flag_leaves_bids_unchanged_in_config",
     "TestGraphPathConfigOverride::test_path_to_graph_written_to_config",
-    "TestGraphPathConfigOverride::test_path_sk_with_hull_written_to_config",
     "TestGraphPathConfigOverride::test_path_to_graph_overrides_hardcoded_default",
-    "TestGraphPathConfigOverride::test_path_sk_with_hull_overrides_hardcoded_default",
     "TestConfigLocationInvariants::test_config_copied_to_output_not_input",
     "TestConfigLocationInvariants::test_d_arg_points_to_output_not_input",
     "TestHypothesisConfigInvariants::test_graphs_dir_always_overwritten_to_input",
@@ -89,7 +89,7 @@ REFERENCE_TEST_NAMES = (
 
 def test_reference_test_names_each_defined_once():
     """REQ-CTSPLIT-BDRABCZUK-5EFA5CDE7D87: each 5c291de test name is defined in exactly one split file."""
-    assert_each_name_defined_once(REFERENCE_TEST_NAMES, 65, SPLIT_GLOB)
+    assert_each_name_defined_once(REFERENCE_TEST_NAMES, 63, SPLIT_GLOB)
 
 
 def test_run_cortical_tiles_test_files_at_most_1000_lines():

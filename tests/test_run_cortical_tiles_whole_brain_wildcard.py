@@ -119,9 +119,7 @@ class TestWholeBrainKeptLabel:
             (skeleton_dir / side).mkdir(parents=True)
             (skeleton_dir / side / f"{side}{WHOLE_BRAIN_SRC_FILENAME}_s1.nii.gz").touch()
         script = RunCorticalTiles()
-        script.parse_args(
-            [str(input_dir), str(output_dir), "--path_sk_with_hull", "skeleton/path", "--graph_label", "manual"]
-        )
+        script.parse_args([str(input_dir), str(output_dir), "--graph_label", "manual"])
         recorder = _RemoveVentricleRecorder()
         remove_ventricle_whole_brain(
             script.args,

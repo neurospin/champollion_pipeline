@@ -70,9 +70,7 @@ def _parsed_fixture_script(temp_dir, extra_args=None):
     _add_fixture_subject(input_dir, output_dir)
     script = RunCorticalTiles()
     positional = [str(input_dir), str(output_dir)]
-    script.parse_args(
-        positional + ["--path_to_graph", _GRAPH_SUBPATH, "--path_sk_with_hull", "skeleton/path"] + (extra_args or [])
-    )
+    script.parse_args(positional + ["--path_to_graph", _GRAPH_SUBPATH] + (extra_args or []))
     return script, input_dir, output_dir
 
 
@@ -133,8 +131,6 @@ def _run_whole_brain_step(temp_dir, subjects, extra_args=None, *, path_to_graph=
             str(output_dir),
             "--path_to_graph",
             path_to_graph,
-            "--path_sk_with_hull",
-            "skeleton/path",
         ]
         + (extra_args or [])
     )

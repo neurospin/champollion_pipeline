@@ -92,7 +92,6 @@ repository's root; OUTPUT is the dataset root (the second positional argument, o
 | `--analysis` | `REGEX` | empty: no `ana-` filter, every analysis is its own scan | A regular expression matched at the start of the `ana-` folder name of a scan (Python `re.match`), for graph selection: anchored at the start of the folder name, its `ana-` prefix kept (for example `ana-default`); a value equal to a folder name of the input selects that folder alone (`--analysis ana-1` keeps `ana-1`, not `ana-10`) |
 | `--scan-choices` | `FILE` | empty: no file | Tab-separated file with a header line and the columns `participant_id` (subject folder name), `acquisition` (t1mri acquisition folder name, left empty for a subject folder holding no t1mri folder), `graph_label` (a label) and `graph_folder` (a graph folder relative to the subject folder, one line per folder): stage 2 keeps for each subject folder named the graphs of the acquisition folders on its lines (outside BIDS mode, one line per acquisition folder), of that labelling set and of those graph folders alone (see the Scan choices section of docs/usage.md) |
 | `--acquisition-default` | `NAME [NAME ...]` | empty: no default | Acquisition folder names in priority order (the option may be repeated): outside BIDS mode, each classic subject folder left with several acquisition folders and named on no `--scan-choices` line takes the first given name that `--session` keeps in it; a name no subject folder holds is skipped (see the Scan choices section of docs/usage.md) |
-| `--path-sk-with-hull` | `PATH_SK_WITH_HULL` | `t1mri/*/default_analysis/segmentation` | Folder of the skeletons with hull below each subject |
 | `--cortical-tiles-output` | `CORTICAL_TILES_OUTPUT` | `OUTPUT/derivatives` | Output folder of cortical_tiles (stage 2) |
 | `--njobs` | `NJOBS` | `22` | Number of parallel jobs of cortical_tiles |
 | `--sk-qc-path` | `SK_QC_PATH` | none | QC file passed to cortical_tiles |
@@ -101,6 +100,7 @@ repository's root; OUTPUT is the dataset root (the second positional argument, o
 | `--bids`, `--no-bids` | - | off | Input follows the BIDS layout (`subjects/sub-*/ses-*/...`); passed to cortical_tiles |
 | `--allow-prefix-ids`, `--no-allow-prefix-ids` | - | off | Deprecated, no effect: a subject ID that is a strict prefix of another (`sub-1`, `sub-10`) is accepted; kept so a replayed config still parses |
 | `--allow-version-mismatch`, `--no-allow-version-mismatch` | - | off: a mismatch exits with status 2 | Run on when the given Mask version or per-region map differs from the local model set's: one WARNING per region model name, and the flag is passed to stage 4 |
+| `--allow-removed-keys`, `--no-allow-removed-keys` | - | off | Run a `--config` file holding a removed key (the removed skeleton key of 1.0.0 files) as is: one WARNING, the key ignored, the file unchanged, and the flag passed to stage 2; without it the key is taken out of the file (a backup `<file>.<YYYYmmdd-HHMMSS>.bak` kept beside it), and a run at a terminal without `--auto` first asks keep or update |
 | `--masks-version` | `MASKS_VERSION` | `canonical_corrected_26_1` | Mask version of the crops, embeddings and snapshots (`canonical_25` or `canonical_corrected_26_1`); without it, on a local model set (`--models-path`, Hugging Face off), stages 2, 3 and 4 use, for each region model name, the Mask version that the local model set names; the run exits with status 2 before any stage when that set lacks a model for a region model name the run processes or names no single Mask version for one, and when a given Mask version differs from the set's (unless `--allow-version-mismatch`) |
 | `--region-masks` | `REGION_MASKS [REGION_MASKS ...]` | none: read from a local model set | Mask version of each region model, as `NAME=VERSION` entries (e.g. `SC-sylv_left=canonical_25`), passed to stages 2, 3 and 4 instead of `--masks-version`; not with `--masks-version` |
 | `--crops-path` | `CROPS_PATH` | inferred below `OUTPUT/derivatives` | 2mm crops folder read by stages 3 and 4 |
@@ -143,8 +143,7 @@ Each stage also has its own command; with `/data/myproject/` as the dataset root
 ```bash
 pixi run champollion-morphologist /data/myproject/sourcedata /data/myproject/
 pixi run champollion-cortical-tiles /data/myproject/derivatives/morphologist-6.0 /data/myproject/derivatives/ \
-    --path-to-graph "t1mri/default_acquisition/*/folds/3.1" \
-    --path-sk-with-hull "t1mri/default_acquisition/default_analysis/segmentation"
+    --path-to-graph "t1mri/default_acquisition/*/folds/3.1"
 pixi run champollion-config /data/myproject/derivatives/cortical_tiles-2026/crops/canonical_25/2mm \
     --dataset myproject --output /data/myproject/derivatives/champollion_V1/configs
 pixi run champollion-embeddings neurospin/Champollion_V1 /data/myproject/ --masks canonical_25
@@ -344,6 +343,7 @@ champollion_pipeline/
 │       ├── env_file.py              # Reads champollion-pipeline --env files and CHAMPOLLION_* variables (python-dotenv)
 │       ├── flag_aliases.py          # Kebab-case flag helper: deprecated underscore aliases that log a WARNING
 │       ├── replay_config.py         # Writes the replay config of a champollion-pipeline run into its logs folder (--config replays it)
+│       ├── removed_config_keys.py   # An old --config file holding a removed key: kept as is or the key taken out, a backup beside it
 │       ├── run_masks.py             # Resolves the run's per-region Mask version map once before stage 1 (--region-masks)
 │       ├── mask_version_checks.py   # Stops champollion-pipeline before stage 1 when a Mask version contradicts the local model set (--allow-version-mismatch)
 │       ├── _stage_base.py           # Template base class of the pipeline stages of champollion-pipeline

@@ -36,8 +36,8 @@ from champollion_pipeline.derivatives_layout import RUN_LOG_DIRNAME, compute_run
 
 logger = logging.getLogger(__name__)
 
-# Path fields made absolute: PipelineConfig then DatasetConfig. path_to_graph and path_sk_with_hull stay relative
-# (they are relative to each subject folder).
+# Path fields made absolute: PipelineConfig then DatasetConfig. path_to_graph stays relative (it is relative to each
+# subject folder).
 _PIPELINE_PATH_FIELDS = (
     "data_path",
     "models_path",

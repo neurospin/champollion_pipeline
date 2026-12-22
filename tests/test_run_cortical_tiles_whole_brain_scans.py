@@ -133,7 +133,7 @@ def _parsed(input_dir: Path, output_dir: Path, path_to_graph: str | None, entity
     script = RunCorticalTiles()
     extra = ["--path_to_graph", path_to_graph] if path_to_graph else []
     mode = [] if entity == CLASSIC else ["--bids"]
-    script.parse_args([str(input_dir), str(output_dir), "--path_sk_with_hull", "skeleton/path", *mode, *extra])
+    script.parse_args([str(input_dir), str(output_dir), *mode, *extra])
     return script
 
 

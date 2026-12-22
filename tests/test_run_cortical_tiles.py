@@ -54,9 +54,7 @@ class TestBuildCommand:
         """Test that command includes all required parameters."""
         add_graphs(temp_dir, graph_dir="custom/graph/path")
         script = RunCorticalTiles()
-        script.parse_args(
-            [temp_dir, temp_dir, "--path_to_graph", "custom/graph/path", "--path_sk_with_hull", "custom/skeleton/path"]
-        )
+        script.parse_args([temp_dir, temp_dir, "--path_to_graph", "custom/graph/path"])
 
         with (
             patch.object(script, "validate_paths", return_value=True),
@@ -71,7 +69,6 @@ class TestBuildCommand:
             # Verify command structure
             assert "-d" in cmd
             assert "--path_to_graph" in cmd
-            assert "--path_sk_with_hull" in cmd
             assert "--njobs" in cmd
 
     def test_command_includes_input_types_when_set(self, temp_dir):
@@ -84,8 +81,6 @@ class TestBuildCommand:
                 temp_dir,
                 "--path_to_graph",
                 "graphs",
-                "--path_sk_with_hull",
-                "skeleton",
                 "--input-types",
                 "skeleton",
                 "foldlabel",
@@ -115,8 +110,6 @@ class TestBuildCommand:
                 temp_dir,
                 "--path_to_graph",
                 "graphs",
-                "--path_sk_with_hull",
-                "skeleton",
                 "--sk_qc_path",
                 str(qc_file),
             ]
@@ -189,24 +182,15 @@ class TestBidsConfig:
 
 
 class TestGraphPathConfigOverride:
-    """Test that path_to_graph and path_sk_with_hull are written into the JSON config."""
+    """Test that path_to_graph is written into the JSON config."""
 
-    def _run_with_config(self, temp_dir, config_data, graph_path, skel_path):
+    def _run_with_config(self, temp_dir, config_data, graph_path):
 
         input_dir, output_dir = stage_dirs(temp_dir, graph_path)
         config_path = output_dir / "pipeline_loop_2mm.json"
         config_path.write_text(json.dumps(config_data))
         script = RunCorticalTiles()
-        script.parse_args(
-            [
-                str(input_dir),
-                str(output_dir),
-                "--path_to_graph",
-                graph_path,
-                "--path_sk_with_hull",
-                skel_path,
-            ]
-        )
+        script.parse_args([str(input_dir), str(output_dir), "--path_to_graph", graph_path])
         with (
             patch.object(script, "validate_paths", return_value=True),
             patch.object(script, "execute_command", return_value=0),
@@ -220,19 +204,8 @@ class TestGraphPathConfigOverride:
             temp_dir,
             {"graphs_dir": "", "output_dir": ""},
             "t1mri/M12/default_analysis/folds/3.1",
-            "t1mri/M12/default_analysis/segmentation",
         )
         assert updated["path_to_graph"] == "t1mri/M12/default_analysis/folds/3.1"
-
-    def test_path_sk_with_hull_written_to_config(self, temp_dir):
-        """path_sk_with_hull CLI arg is written into pipeline_loop_2mm.json."""
-        updated = self._run_with_config(
-            temp_dir,
-            {"graphs_dir": "", "output_dir": ""},
-            "t1mri/M12/default_analysis/folds/3.1",
-            "t1mri/M12/default_analysis/segmentation",
-        )
-        assert updated["path_to_skeleton_with_hull"] == "t1mri/M12/default_analysis/segmentation"
 
     def test_path_to_graph_overrides_hardcoded_default(self, temp_dir):
         """CLI arg overrides the old hardcoded default value in the JSON."""
@@ -240,23 +213,8 @@ class TestGraphPathConfigOverride:
             temp_dir,
             {"graphs_dir": "", "output_dir": "", "path_to_graph": "t1mri/default_acquisition/0/folds/3.1"},
             "t1mri/M12/custom/folds/3.1",
-            "t1mri/M12/custom/segmentation",
         )
         assert updated["path_to_graph"] == "t1mri/M12/custom/folds/3.1"
-
-    def test_path_sk_with_hull_overrides_hardcoded_default(self, temp_dir):
-        """CLI arg overrides the old hardcoded skeleton default value in the JSON."""
-        updated = self._run_with_config(
-            temp_dir,
-            {
-                "graphs_dir": "",
-                "output_dir": "",
-                "path_to_skeleton_with_hull": "t1mri/default_acquisition/0/segmentation",
-            },
-            "t1mri/M12/custom/folds/3.1",
-            "t1mri/M12/custom/segmentation",
-        )
-        assert updated["path_to_skeleton_with_hull"] == "t1mri/M12/custom/segmentation"
 
 
 class TestConfigLocationInvariants:
@@ -274,8 +232,6 @@ class TestConfigLocationInvariants:
                 str(output_dir),
                 "--path_to_graph",
                 "graphs",
-                "--path_sk_with_hull",
-                "skeleton",
             ]
         )
 
@@ -299,8 +255,6 @@ class TestConfigLocationInvariants:
                 str(output_dir),
                 "--path_to_graph",
                 "graphs",
-                "--path_sk_with_hull",
-                "skeleton",
             ]
         )
 
@@ -334,8 +288,6 @@ class TestHypothesisConfigInvariants:
                     str(output_dir),
                     "--path_to_graph",
                     "g",
-                    "--path_sk_with_hull",
-                    "s",
                 ]
             )
             with (
@@ -438,8 +390,6 @@ class TestHypothesisConfigInvariants:
                         str(output_dir),
                         "--path_to_graph",
                         "g",
-                        "--path_sk_with_hull",
-                        "s",
                     ]
                 )
                 with (
@@ -463,7 +413,7 @@ class TestRunMethod:
         """Test that command is executed with shell=False."""
         add_graphs(temp_dir)
         script = RunCorticalTiles()
-        script.parse_args([temp_dir, temp_dir, "--path_to_graph", "graphs", "--path_sk_with_hull", "skeleton"])
+        script.parse_args([temp_dir, temp_dir, "--path_to_graph", "graphs"])
 
         with (
             patch.object(script, "validate_paths", return_value=True),
@@ -478,7 +428,7 @@ class TestRunMethod:
         """Test that run returns the result from execute_command."""
         add_graphs(temp_dir)
         script = RunCorticalTiles()
-        script.parse_args([temp_dir, temp_dir, "--path_to_graph", "graphs", "--path_sk_with_hull", "skeleton"])
+        script.parse_args([temp_dir, temp_dir, "--path_to_graph", "graphs"])
 
         with (
             patch.object(script, "validate_paths", return_value=True),
@@ -491,7 +441,7 @@ class TestRunMethod:
         """run logs the input and output paths at LOG (REQ-LOGGING-BDRABCZUK-72B7182FAE4D, -3CD073B72CB8)."""
         add_graphs(temp_dir)
         script = RunCorticalTiles()
-        script.parse_args([temp_dir, temp_dir, "--path_to_graph", "graphs", "--path_sk_with_hull", "skeleton"])
+        script.parse_args([temp_dir, temp_dir, "--path_to_graph", "graphs"])
 
         with (
             patch.object(script, "validate_paths", return_value=True),
@@ -540,8 +490,6 @@ class TestRunCorticalTilesIntegration:
                 str(output_dir),
                 "--path_to_graph",
                 "graphs/path",
-                "--path_sk_with_hull",
-                "skeleton/path",
                 "--njobs",
                 "4",
             ]

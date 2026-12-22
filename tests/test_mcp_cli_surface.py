@@ -130,8 +130,6 @@ def test_cortical_tiles_accepts_mcp_argv():
         "/out",
         "--path_to_graph",
         "t1mri/default_acquisition/default_analysis/folds/3.1",
-        "--path_sk_with_hull",
-        "t1mri/default_acquisition/default_analysis/segmentation",
         "--sk_qc_path",
         "/qc.tsv",
         "--njobs",
@@ -151,7 +149,6 @@ def test_cortical_tiles_accepts_mcp_argv():
             "input": "/in",
             "output": "/out",
             "path_to_graph": "t1mri/default_acquisition/default_analysis/folds/3.1",
-            "path_sk_with_hull": "t1mri/default_acquisition/default_analysis/segmentation",
             "sk_qc_path": "/qc.tsv",
             "njobs": 4,
             "masks": "canonical_25",
@@ -344,7 +341,7 @@ def test_morphologist_defaults():
 
 
 def test_cortical_tiles_defaults():
-    ns = _parse("run_cortical_tiles", ["/in", "/out", "--path_to_graph", "g", "--path_sk_with_hull", "s"])
+    ns = _parse("run_cortical_tiles", ["/in", "/out", "--path_to_graph", "g"])
     _assert_subset(
         ns,
         {
@@ -425,8 +422,9 @@ def test_prune_defaults():
 
 
 def test_cortical_tiles_required_options():
-    # --path_to_graph is optional since TASK-ARGDISC-BDRABCZUK-1601F53514C5 (REQ-ARGDISC-BDRABCZUK-86F0D7690C07)
-    _assert_exit_2("run_cortical_tiles", ["/in", "/out", "--path_to_graph", "g"])
+    # --path_to_graph is optional since TASK-ARGDISC-BDRABCZUK-1601F53514C5 (REQ-ARGDISC-BDRABCZUK-86F0D7690C07) and
+    # --path_sk_with_hull is removed since TASK-HULLDROP-BDRABCZUK-B017A142A143: the output positional is required
+    _assert_exit_2("run_cortical_tiles", ["/in", "--path_to_graph", "g"])
 
 
 def test_config_required_options():

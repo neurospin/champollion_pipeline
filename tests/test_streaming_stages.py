@@ -64,7 +64,6 @@ from tests.streaming_fixtures import make_dataset, make_settings
 
 STAGES_MODULE = "champollion_pipeline.streaming.stages"
 PATH_TO_GRAPH = "t1mri/default_acquisition/default_analysis/folds/3.3/base"
-PATH_SK_WITH_HULL = "t1mri/default_acquisition/default_analysis/segmentation/mesh"
 
 # One scan per Morphologist flavour: classic (str() is the subject alone) and BIDS (str() is
 # sub-01_ses-1_run-1); each subject also holds another acquisition that must stay out of sight.
@@ -136,7 +135,6 @@ def dataset(tmp_path: Path) -> DatasetConfig:
     return make_dataset(
         tmp_path,
         path_to_graph=PATH_TO_GRAPH,
-        path_sk_with_hull=PATH_SK_WITH_HULL,
         masks_version="synthetic_masks",
     )
 
@@ -259,7 +257,6 @@ def test_tiles_base_options(tiles, settings, dataset) -> None:
     stages.run_cortical_tiles_for_scan(CLASSIC_SCAN, settings, dataset)
     args = _tiles_namespace(tiles.argv)
     assert args.path_to_graph == PATH_TO_GRAPH
-    assert args.path_sk_with_hull == PATH_SK_WITH_HULL
     assert args.masks == "synthetic_masks"
     assert args.njobs == settings.njobs_per_worker
 

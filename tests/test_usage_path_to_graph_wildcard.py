@@ -221,7 +221,7 @@ def _run_whole_brain(
     for subject in fused:
         _touch(fused_dir / f"Fresampled_skeleton_{subject}.nii.gz")
     script = RunCorticalTiles()
-    script.parse_args([str(input_dir), str(output_dir), "--path_to_graph", PATTERN, "--path_sk_with_hull", "skeleton"])
+    script.parse_args([str(input_dir), str(output_dir), "--path_to_graph", PATTERN])
     staged: list[list[str]] = []
 
     def remove_ventricle(**kwargs):

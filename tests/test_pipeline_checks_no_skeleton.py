@@ -27,16 +27,13 @@ from tests.morphologist_layout_fixtures import (
 pytestmark = pytest.mark.unit  # noqa: V107
 
 CLASSIC_GRAPH_PATH = "t1mri/default_acquisition/default_analysis/folds/3.1"
-CLASSIC_SKELETON_PATH = "t1mri/default_acquisition/default_analysis/segmentation"
 SKELETON_GLOBS = ("*skeleton*.nii.gz",)
 
 
-def _stage_patterns(path_to_graph: str | None, path_sk_with_hull: str | None = None) -> list[str]:
-    """Stage 2 patterns of the pre-check of main.py, for these two dataset paths (the second at its default if None)."""
+def _stage_patterns(path_to_graph: str | None) -> list[str]:
+    """Stage 2 patterns of the pre-check of main.py, for this dataset graph path."""
     config = PipelineConfig(root_path="/r", data_path="/r/data", models_path="/r/models", outputs_path="/r/outputs")
     config.dataset.path_to_graph = path_to_graph  # noqa: V101
-    if path_sk_with_hull is not None:
-        config.dataset.path_sk_with_hull = path_sk_with_hull  # noqa: V101
     return RunCorticalTilesStage(
         "run_cortical_tiles", config, logging.getLogger("pre_check_no_skeleton")
     ).required_file_patterns()
@@ -49,15 +46,15 @@ def _remove_skeletons(root: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("path_to_graph", "path_sk_with_hull"),
+    "path_to_graph",
     [
-        pytest.param(None, None, id="graph-discovery-default-skeleton-path"),
-        pytest.param(CLASSIC_GRAPH_PATH, CLASSIC_SKELETON_PATH, id="named-paths"),
+        pytest.param(None, id="graph-discovery-default-skeleton-path"),
+        pytest.param(CLASSIC_GRAPH_PATH, id="named-paths"),
     ],
 )
-def test_stage_2_requires_no_skeleton_pattern(path_to_graph, path_sk_with_hull):
-    """No required pattern of stage 2 names a skeleton, whatever path_sk_with_hull holds."""
-    patterns = _stage_patterns(path_to_graph, path_sk_with_hull)
+def test_stage_2_requires_no_skeleton_pattern(path_to_graph):
+    """No required pattern of stage 2 names a skeleton."""
+    patterns = _stage_patterns(path_to_graph)
 
     assert [pattern for pattern in patterns if "skeleton" in pattern] == []
 
@@ -66,7 +63,7 @@ def test_pre_check_passes_a_classic_scan_without_skeleton(tmp_path):
     """Classic scans holding both graphs and no skeleton file are eligible, none missing a file."""
     root = build_classic_tree(tmp_path / "classic")
     _remove_skeletons(root)
-    checker = SubjectEligibilityChecker(str(root), _stage_patterns(CLASSIC_GRAPH_PATH, CLASSIC_SKELETON_PATH))
+    checker = SubjectEligibilityChecker(str(root), _stage_patterns(CLASSIC_GRAPH_PATH))
 
     report = checker.check_subject_patterns()
 

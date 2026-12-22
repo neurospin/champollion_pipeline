@@ -76,8 +76,6 @@ def _run(temp_dir: str, transforms: dict[tuple[str, str], str], exit_code: int =
             str(output_dir),
             "--path_to_graph",
             "graphs",
-            "--path_sk_with_hull",
-            "skeleton",
             "--allow-prefix-ids",
         ]
     )

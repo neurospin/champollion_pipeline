@@ -44,9 +44,7 @@ MASK_SUBPATH = Path("crops") / NEW_VERSION / "2mm" / "SC-sylv" / "mask"
 
 def _script(input_dir: Path, output_dir: Path, *extra: str) -> RunCorticalTiles:
     script = RunCorticalTiles()
-    script.parse_args(
-        [str(input_dir), str(output_dir), "--path_to_graph", "graphs", "--path_sk_with_hull", "skeleton", *extra]
-    )
+    script.parse_args([str(input_dir), str(output_dir), "--path_to_graph", "graphs", *extra])
     return script
 
 

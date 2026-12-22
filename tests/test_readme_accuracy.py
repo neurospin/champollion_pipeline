@@ -413,20 +413,25 @@ class TestCorticalTilesQuickstartMatchesReadme:
     """REQ-DOCS-10: README's cortical_tiles docs must match run_cortical_tiles.py's real argparse/output."""
 
     def test_quickstart_step_includes_required_flags(self):
-        """As written, the quickstart's step 2 command is missing run_cortical_tiles.py's required flags."""
+        """The quickstart's step 2 command gives exactly run_cortical_tiles.py's required flags among its flags.
+
+        The real required set may be empty (no required flag since --path-sk-with-hull was removed); the
+        check still fails once a required flag is added that the quickstart line does not give.
+        """
         step = _quickstart_command("champollion-cortical-tiles")
-        real_required = {
-            action.option_strings[0]
+        required_actions = [
+            action
             for action in RunCorticalTiles().parser._actions
             if getattr(action, "required", False) and action.option_strings
-        }
-        assert real_required, "expected run_cortical_tiles.py to declare at least one required flag"
-        missing = sorted(flag for flag in real_required if flag not in step)
-        assert not missing, (
-            f"the quickstart champollion-cortical-tiles line omits required run_cortical_tiles.py flag(s) {missing}; "
-            "as written, "
-            "running this exact command would exit with an argparse 'the following arguments are "
-            "required' error"
+        ]
+        real_required = {action.option_strings[0] for action in required_actions}
+        canonical = {alias: action.option_strings[0] for action in required_actions for alias in action.option_strings}
+        step_flags = set(re.findall(r"(?<![\w-])--[A-Za-z][\w-]*", step))
+        quickstart_required = {canonical[flag] for flag in step_flags if flag in canonical}
+        assert quickstart_required == real_required, (
+            f"the quickstart champollion-cortical-tiles line gives required flag(s) {sorted(quickstart_required)}, "
+            f"run_cortical_tiles.py requires {sorted(real_required)}; as written, running this exact command "
+            "would exit with an argparse 'the following arguments are required' error"
         )
 
     def test_crops_output_path_includes_masks_version_segment(self):

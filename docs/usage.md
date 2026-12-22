@@ -84,7 +84,6 @@ both in the Option column; a list option takes one or more values.
 | `--analysis` | `REGEX` | empty: no `ana-` filter, every analysis is its own scan | `dataset.analysis` | A regular expression matched at the start of the `ana-` folder name of a scan (Python `re.match`), for graph selection: anchored at the start of the folder name, its `ana-` prefix kept (for example `ana-default`); a value equal to a folder name of the input selects that folder alone (`--analysis ana-1` keeps `ana-1`, not `ana-10`); an invalid regular expression exits with status 2 before any stage |
 | `--scan-choices` | `FILE` | empty: no file | `dataset.scan_choices` | Tab-separated file with a header line and the columns `participant_id` (subject folder name), `acquisition` (t1mri acquisition folder name, left empty for a subject folder holding no t1mri folder), and the optional `graph_label` (a label) and `graph_folder` (a graph folder relative to the subject folder, one line per folder), other columns ignored: stage 2 keeps for each subject folder named the graphs of the acquisition folders on its lines (outside BIDS mode, one line per acquisition folder), of that labelling set and of those graph folders alone. A line naming an acquisition folder that `--session` does not keep in its subject folder, an empty acquisition cell for a subject folder holding a t1mri folder, a filled one for a subject folder holding none, or a file that cannot be read, exits with status 2 before any stage (see [Scan choices](#scan-choices)) |
 | `--acquisition-default` | `NAME [NAME ...]` | empty: no default | `dataset.acquisition_default` | Acquisition folder names in priority order; the option may be repeated, each repeat adding its names in command-line order. Outside BIDS mode, each classic subject folder left with several acquisition folders that `--session` keeps, and named on no `--scan-choices` line, takes the first given name that it holds among the acquisition folders `--session` keeps; a name no subject folder holds is skipped. A subject folder holding none is asked on a terminal, else stops the run with exit status 2 (see [Scan choices](#scan-choices)). The [replay config](#replay-config) leaves this field out and keeps the per-subject answers file instead |
-| `--path-sk-with-hull` | `PATH_SK_WITH_HULL` | `t1mri/*/default_analysis/segmentation`; config-less input run: the `segmentation` folder beside the graph folder | `dataset.path_sk_with_hull` | Folder of the skeleton-with-hull volumes below each subject, given to stage 2 |
 | `--sk-qc-path` | `SK_QC_PATH` | empty: no QC filter | `dataset.sk_qc_path` | QC TSV file (`participant_id`, `qc`) that stage 2 filters subjects with |
 | `--masks-version` | `MASKS_VERSION` | `canonical_corrected_26_1` | `dataset.masks_version` | Mask version of stages 2, 3 and 4; names the versioned output folders. Without it, on a local model set (`--models-path`, Hugging Face off), stages 2, 3 and 4 use, for each region model name, the Mask version that the local model set names (see the `model_set.json` subsection of Stage 4). The set must then hold a model for each region model name the run processes and name one Mask version for each, else the run exits with status 2 before any stage. A given Mask version, or a given `--region-masks` map, that differs from the local model set's exits with status 2 before any stage, unless `--allow-version-mismatch` is given (then one WARNING record per mismatching region model name and the run goes on) |
 | `--region-masks` | `REGION_MASKS [REGION_MASKS ...]` | empty: in sequential mode, the map the local model set names when it names a Mask version for each region model and no Mask version is given | `dataset.region_masks` | One `NAME=VERSION` entry per region model (e.g. `SC-sylv_left=canonical_25`): stages 2, 3 and 4 get it as their `--region-masks` option, with no single Mask version; the versioned output folders are named after its Mask versions joined by `_and_` (`canonical_25_and_canonical_corrected_26_1`). Exits with status 2 beside `--masks-version` or on an entry the stages refuse |
@@ -113,6 +112,7 @@ both in the Option column; a list option takes one or more values.
 | `--cpu`, `--no-cpu` | - | `false` | `dataset.cpu` | On: stage 4 runs on the CPU, CUDA off |
 | `--bids`, `--no-bids` | - | `false` | `dataset.bids` | On: the input follows the BIDS layout (`subjects/sub-*/ses-*/...`): BIDS-aware scan listing, passed on to stages 1 and 2 |
 | `--allow-prefix-ids`, `--no-allow-prefix-ids` | - | `false` | `dataset.allow_prefix_ids` | Deprecated, no effect: stage 2 accepts a subject id that is a strict prefix of another (`sub-1` and `sub-10`); kept so a replayed config still parses, and logs a warning |
+| `--allow-removed-keys`, `--no-allow-removed-keys` | - | `false` | `dataset.allow_removed_keys` | Run a `--config` file holding a removed key (the removed skeleton key of 1.0.0 files) as is: one WARNING, the key ignored, the file unchanged, and the flag passed to stage 2; without it the key is taken out of the file (a backup `<file>.<YYYYmmdd-HHMMSS>.bak` kept beside it), and a run at a terminal without `--auto` first asks keep or update |
 | `--allow-version-mismatch`, `--no-allow-version-mismatch` | - | `false` | `dataset.allow_version_mismatch` | On: a given Mask version or per-region map that differs from the local model set's (`model_set.json`, `PROVENANCE.csv`) logs one WARNING per region model name before stage 1 and the run goes on, with `--allow-version-mismatch` passed to stage 4; off: such a mismatch exits with status 2 before any stage |
 | `--snapshots-path` | `SNAPSHOTS_PATH` | empty: `<Dataset root>/derivatives/champollion_V1/<masks version>/snapshots` | `dataset.snapshots_path` | Output folder of stage 6 |
 | `--reference-data-path` | `REFERENCE_DATA_PATH` | empty: no UMAP snapshots | `dataset.reference_data_path` | UMAP reference folder of stage 6; without it stage 6 skips the UMAP snapshots with a warning |
@@ -208,13 +208,11 @@ pixi run champollion-cortical-tiles \
     /data/myproject/derivatives/morphologist-6.0 \
     /data/myproject/derivatives/ \
     --path-to-graph "t1mri/default_acquisition/*/folds/3.1" \
-    --path-sk-with-hull "t1mri/default_acquisition/default_analysis/segmentation" \
     --masks canonical_25
 ```
 
 - **First argument** — directory containing one folder per subject (the folder stage 1 writes, `derivatives/morphologist-6.0/`, or the `subjects/` folder of an existing tree that has one). This path may be read-only (e.g. a shared NFS database); the script never writes to it.
 - **Second argument** — derivatives parent directory. Crops are written to `{output}/cortical_tiles-2026/crops/{masks_version}/2mm/` (`{masks_version}` defaults to `canonical_corrected_26_1`, see [Mask versions](#mask-versions)).
-- **`--path-sk-with-hull`** — required; there is no default, since the sub-path under a subject's Morphologist output depends on your acquisition/analysis naming.
 - **`--path-to-graph`** — optional. Without it, stage 2 finds the graphs of each subject folder by graph discovery (any `.arg` file below the subject folder; a labelled graph is listed in preference to an unlabelled one, then the first in natural path order) and hands cortical_tiles a `--graphs` map. A subject folder holding graphs of several labelling sets stops the run with status 2 unless a `--scan-choices` `graph_label` or a `--graph-label` value it holds names one.
 
 `--path-to-graph` supports wildcards (`*`) for variable path segments (e.g. an acquisition or analysis label that differs per subject); `*` is the only wildcard, other glob characters are taken literally.
@@ -250,7 +248,6 @@ pixi run champollion-cortical-tiles \
     /data/myproject/derivatives/morphologist-6.0 \
     /data/myproject/derivatives/ \
     --path-to-graph "t1mri/default_acquisition/*/folds/3.1" \
-    --path-sk-with-hull "t1mri/default_acquisition/default_analysis/segmentation" \
     --sk-qc-path /path/to/qc.tsv
 ```
 
@@ -287,7 +284,6 @@ Datasets whose crops were built before the `skel_seed` key existed used clock-se
 | `--run` | `REGEX` | empty: no `run-` filter, every run is its own scan | Regular expression matched at the start of the `run-` folder name of a graph (Python `re.match`); graphs of other runs are left out of the graphs map; a value equal to a `run-` folder name of the input selects that folder alone. Read with `--bids` and without `--path-to-graph`. |
 | `--analysis` | `REGEX` | empty: no `ana-` filter, every analysis is its own scan | Regular expression matched at the start of the `ana-` folder name of a graph (Python `re.match`); graphs of other analyses are left out of the graphs map; a value equal to an `ana-` folder name of the input selects that folder alone. Read with `--bids` and without `--path-to-graph`. |
 | `--scan-choices` | `FILE` | empty: no file | Tab-separated file with a header line and the columns `participant_id`, `acquisition` (empty for a subject folder holding no t1mri folder), `graph_label` and `graph_folder` (the last two optional). Without `--bids`, for each subject folder named, only the graphs of the t1mri acquisition folders on its lines are listed in the graphs map (one line per acquisition folder; with `--path-to-graph` too); in both modes, only the graphs of its `graph_label` labelling set and of its `graph_folder` folders. A wrong acquisition cell stops the run with status 2. |
-| `--path-sk-with-hull` | `SUBPATH` | none: required | **Required.** Skeleton-with-hull sub-path, relative to the subjects dir. |
 | `--sk-qc-path` | `PATH` | none: every subject is processed | Path to QC TSV file (`participant_id` and `qc` columns, see [QC File](#qc-file)); subjects with `qc` 0 are skipped |
 | `--sk-qc-input-only` | - | off | Limit the input QC to the subjects of the input: an id of the `--sk-qc-path` file with no input subject folder gets no `input_qc.tsv` row. For a run on part of the cohort the file covers. |
 | `--njobs` | `N` | the CPU count minus 2, between 1 and 22 | Number of CPU cores allowed to use; a value at or above the CPU count logs a warning |
@@ -301,6 +297,7 @@ Datasets whose crops were built before the `skel_seed` key existed used clock-se
 | `--overwrite` | - | off | Regenerate crops even if crops for the requested mask version already exist; without it the run keeps crops holding `crops_complete.marker` and regenerates crops without it, with a warning. Also removes legacy unversioned `crops/2mm/` crops when they conflict with versioned ones. |
 | `--bids` | - | off | Input is BIDS-named (`sub-`, `ses-`, `run-` prefixed files); passed on to the pipeline JSON config and to the whole-brain ventricle removal |
 | `--allow-prefix-ids` | - | off | Deprecated, no effect: a subject ID that strictly prefixes another (e.g. `sub-1` and `sub-10`) is accepted, as cortical_tiles matches subject folders exactly; logs a warning |
+| `--allow-removed-keys` | - | off | Leave a removed key of an existing `{output}/pipeline_loop_2mm.json` (the removed skeleton key of 1.0.0 runs) as it is, with one WARNING; without it the key is taken out of the file, a backup `pipeline_loop_2mm.json.<YYYYmmdd-HHMMSS>.bak` kept beside it, with one WARNING. Never asks. |
 | `--log` | `PATH` (optional) | none: no run log | Copy the run output (stdout, stderr, child processes) into a run-log file at `PATH`; a bare `--log` writes it in the stage's default folder (see [Run logs](#run-logs)) |
 | `--profile` | `DIR` | none: no profiling | Profile this run and its Python children into `DIR` (same as `CHAMPOLLION_PROFILE=DIR`) |
 | `--profile-mode` | `cpu` or `light` | `cpu` | Profiling mode; requires `--profile` |
@@ -741,7 +738,7 @@ cannot be inferred (a single subject, or a subjects folder below no `derivatives
 
 From the Dataset root and the input, `champollion-pipeline` fills the fields that are still unset, among them
 `dataset.morphologist_graphs`, `cortical_tiles_output`, `crops_path`, `embeddings_path`, `snapshots_path`,
-`outputs_path`, `path_to_graph` and `path_sk_with_hull`, and it names the Dataset after the root folder. `models_path`
+`outputs_path` and `path_to_graph`, and it names the Dataset after the root folder. `models_path`
 and `sk_qc_path` are never inferred.
 
 ### An argument for every config field
@@ -917,6 +914,25 @@ A run made with `--auto` replays without `--auto`: the acquisition and graph pic
 
 If the replay file cannot be written (a read-only logs folder, for example), the run logs one WARNING that names the
 path and the error, and the run goes on.
+
+### Old config files
+
+A `--config` file written by an earlier release (a 1.0.0 replay file among them) may still hold the removed skeleton key
+of the `dataset` mapping. `champollion-pipeline` ignores the key and, before any other question and any stage:
+
+- with `--allow-removed-keys`: logs one WARNING naming the key and the file, and runs the file as is (the file is
+  unchanged, and stage 2 gets `--allow-removed-keys`);
+- with `--plan`: logs one WARNING naming the key and the file; it asks nothing and changes no file;
+- with `--auto`, or without a terminal: takes the key out of the file, keeps the former file beside it as
+  `<file>.<YYYYmmdd-HHMMSS>.bak` (never overwriting a file: `-<number>` comes before `.bak` when the name is taken) and
+  logs one WARNING naming the key, the file and the backup;
+- at a terminal: asks `keep` (as `--allow-removed-keys`) or `update` (the key taken out of the file, as above); another
+  answer, or the end of the input, logs one ERROR and ends with exit status 1 before any stage.
+
+When the key cannot be taken out of the file (a folder without write permission, for example), the run logs one
+WARNING naming the key and the file, leaves the file as it is and goes on. Stage 2 follows the same rule for a
+`pipeline_loop_2mm.json` of an earlier run in its output folder: with `--allow-removed-keys` the key stays, with one
+WARNING; without it the key is taken out, a backup kept beside the file.
 
 ## Streaming mode
 

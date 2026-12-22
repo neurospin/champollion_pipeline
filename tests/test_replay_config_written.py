@@ -101,7 +101,6 @@ PATH_FIELDS = tuple((None, name) for name in PIPELINE_PATH_FIELDS) + tuple(
 )
 SUBJECT_RELATIVE = {
     "path_to_graph": "t1mri/default_acquisition/default_analysis/folds/3.3/base",
-    "path_sk_with_hull": "t1mri/default_acquisition/default_analysis/segmentation",
 }
 TOKEN = "hf_replayTestToken0123456789"
 MORPHOLOGIST = "morphologist"

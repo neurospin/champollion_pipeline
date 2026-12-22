@@ -19,6 +19,10 @@ from tests import pypi_dependency_check
 from tests.log_assertions import PipelineLogCapture
 from tests.stage2_skeletons import SIDES, SKELETON_FILE, lay_scan_skeletons, skeleton_volume
 
+# The subject-relative skeleton folder the stub lays: the former --path_sk_with_hull default with its acquisition
+# wildcard named (the option is removed since TASK-HULLDROP-BDRABCZUK-B017A142A143).
+SUBJECT_SKELETON_FOLDER = "t1mri/acquisition/default_analysis/segmentation"
+
 # Keep src/ on path for non-package scripts (compare tools, file_indexer, etc.)
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../src")))
 
@@ -111,7 +115,7 @@ def _stub_stage2_skeletons(monkeypatch):
 
     def write_input_qc_on_skeletons(script, input_abs, *args, **kwargs):
         for subject in list_input_subjects(input_abs):
-            folder = Path(input_abs, subject, script.args.path_sk_with_hull.replace("*", "acquisition"))
+            folder = Path(input_abs, subject, SUBJECT_SKELETON_FOLDER)
             folder.mkdir(parents=True, exist_ok=True)
             for side in SIDES:
                 (folder / SKELETON_FILE.format(side=side, subject=subject)).touch()

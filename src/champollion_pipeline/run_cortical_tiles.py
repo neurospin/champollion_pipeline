@@ -25,6 +25,7 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime
 from os.path import abspath, dirname, exists, isdir, join
+from typing import Any
 
 import numpy as np
 from champollion_utils.script_builder import ScriptBuilder
@@ -35,7 +36,7 @@ from joblib import cpu_count
 from soma import aims
 
 from champollion_pipeline.derivatives_layout import compute_run_log_path
-from champollion_pipeline.flag_aliases import add_kebab_argument
+from champollion_pipeline.flag_aliases import add_kebab_argument, strip_removed_option
 from champollion_pipeline.generate_masks import _REGIONS_DEFAULT
 from champollion_pipeline.process_setup import init_pipeline_process
 from champollion_pipeline.run_cortical_tiles_graphs import (
@@ -85,6 +86,7 @@ from champollion_pipeline.utils.cortical_tiles_config import (
     read_marker_names,
     remove_marker,
     remove_scan_crop_files,
+    settle_removed_crop_keys,
     warn_stale_bids,
     write_crop_config,
     write_marker_names,
@@ -119,6 +121,14 @@ INPUT_QC_FILENAME = "input_qc.tsv"
 OUTPUT_QC_FILENAME = "output_qc.tsv"
 BRAIN_REGIONS_JSON: str = join(RESOURCES_DIR, "sulci_regions_champollion_V1.json")  # packaged, cwd-independent
 SkipLists = dict[str, list[SkipEntry]]  # side -> skip-list entries
+REMOVED_HULL_OPTIONS = ("--path-sk-with-hull", "--path_sk_with_hull")
+REMOVED_HULL_OPTION_TEXT = (
+    "--path-sk-with-hull is removed and ignored: cortical_tiles no longer reads a skeleton-with-hull folder."
+)
+ALLOW_REMOVED_KEYS_HELP = (
+    "Leave a removed key of an existing pipeline_loop_2mm.json as it is, with one WARNING; without this flag the key "
+    "is taken out of the file, a backup kept beside it."
+)
 
 
 class _ExplicitLabellingSession(argparse.Action):
@@ -153,13 +163,6 @@ class RunCorticalTiles(ScriptBuilder):
             .add_optional_argument("--region-file", "Absolute path to the user's sulcal region's configuration file.")
         )
         add_graph_selection_options(self)
-        add_kebab_argument(
-            self.parser,
-            "--path-sk-with-hull",
-            type=str,
-            required=True,
-            help="Contains the sub-path where to get the skeleton with hull.",
-        )
         add_kebab_argument(
             self.parser, "--sk-qc-path", type=str, default="", help="The path to the QC file if it exists."
         )
@@ -221,16 +224,21 @@ class RunCorticalTiles(ScriptBuilder):
                 "Deprecated, no effect: a subject ID that prefixes another (e.g. sub-1 and sub-10) is accepted. "
                 "Kept so that a replayed config still parses; logs a warning.",
             )
+            .add_flag("--allow-removed-keys", ALLOW_REMOVED_KEYS_HELP)
         )
         add_region_masks_option(self)
         self.parser.set_defaults(labelling_session_explicit=False)
         self._graphs_file: str | None = None  # the --graphs file of the crop command (graph discovery runs only)
         self._lacking: dict[str, list[str]] = {}  # Mask version -> scans passing the input QC that lack its crops
         self._input_rows: dict[str, int] = {}  # participant_id -> qc of the input QC rows of the run
+        self._kept_removed_keys: dict[str, Any] = {}  # removed pipeline_loop_2mm.json keys --allow-removed-keys kept
 
     def parse_args(self, args: list[str] | None = None) -> argparse.Namespace:
         """Parse; exit 2 on --masks beside --region-masks, or on a hemisphere of the run the map gives no version."""
-        parsed = super().parse_args(args)
+        argv, is_stripped = strip_removed_option(sys.argv[1:] if args is None else args, REMOVED_HULL_OPTIONS)
+        if is_stripped:
+            logger.warning(REMOVED_HULL_OPTION_TEXT)
+        parsed = super().parse_args(argv)
         refuse_masks_with_region_masks(self.parser, self.args)
         missing = find_unmapped_region_models(self.args.region_mask_versions or {}, self._list_run_regions())
         if self.args.region_mask_versions is not None and missing:
@@ -534,8 +542,6 @@ class RunCorticalTiles(ScriptBuilder):
                 if self._graphs_file is None
                 else ["--graphs", self._graphs_file]
             ),
-            "--path_sk_with_hull",
-            self.args.path_sk_with_hull,
             "--njobs",
             str(self.args.njobs),
         ]
@@ -648,6 +654,7 @@ class RunCorticalTiles(ScriptBuilder):
         sk_qc_abs = abspath(self.args.sk_qc_path) if self.args.sk_qc_path else ""
         config_file_path: str = join(output_abs, "pipeline_loop_2mm.json")
         warn_stale_bids(config_file_path, self.args.bids, logger)
+        self._kept_removed_keys = settle_removed_crop_keys(config_file_path, self.args.allow_removed_keys, logger)
         if self.args.allow_prefix_ids:
             logger.warning(
                 "--allow-prefix-ids is deprecated and has no effect: a subject ID that prefixes another is accepted."
@@ -683,7 +690,7 @@ class RunCorticalTiles(ScriptBuilder):
 
         crop_sk_qc = crop_qc.path or sk_qc_abs
         derivatives_abs = join(output_abs, DERIVATIVES_FOLDER)
-        write_crop_config(config_file_path, input_abs, derivatives_abs, self.args, crop_sk_qc)
+        write_crop_config(config_file_path, input_abs, derivatives_abs, self.args, crop_sk_qc, self._kept_removed_keys)
 
         if self.args.njobs is None:
             self.args.njobs = max(1, min(22, cpu_count() - 2))

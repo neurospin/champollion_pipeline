@@ -1,7 +1,7 @@
 """Stage 2 pre-check on real Morphologist trees (TASK-PRECHECK-BDRABCZUK-E89EBABE58FB).
 
 DEF-PRECHECK-BDRABCZUK-761792C8EAF3: the IXI run logged "0 of 2 scans eligible" though the graphs existed.
-path_to_graph and path_sk_with_hull are relative to the subject folder, the checker's patterns to the scan
+path_to_graph is relative to the subject folder, the checker's patterns to the scan
 folder, so <subject>/t1mri/<acquisition> came out doubled in front of each pattern.
 
 REQ-PRECHECK-BDRABCZUK-3760929352FB: a graph is missing exactly when absent from the scan's own folder.
@@ -45,11 +45,9 @@ GRAPH_SUBPATH = "folds/3.1"
 SKELETON_SUBPATH = "segmentation"
 # The values of the IXI run on rosette.
 GRAPH_PATH = f"t1mri/{ACQUISITION}/{ANALYSIS}/{GRAPH_SUBPATH}"
-SKELETON_PATH = f"t1mri/{ACQUISITION}/{ANALYSIS}/{SKELETON_SUBPATH}"
 # The README's wildcard, and the one the streaming stages ask for when acquisition folders differ.
 ANY_ANALYSIS_GRAPH_PATH = f"t1mri/{ACQUISITION}/*/{GRAPH_SUBPATH}"
 ANY_ACQUISITION_GRAPH_PATH = f"t1mri/*/{ANALYSIS}/{GRAPH_SUBPATH}"
-ANY_ACQUISITION_SKELETON_PATH = f"t1mri/*/{ANALYSIS}/{SKELETON_SUBPATH}"
 
 COMPLETE_SUBJECT = "sub-001"
 OTHER_SUBJECT = "sub-002"
@@ -125,7 +123,7 @@ def subjects(tmp_path) -> Path:
 def run_pre_check(main_module, subjects, tmp_path, pipeline_caplog):
     """Run the sequential stage 2 on ``subjects`` with its crop step mocked; return its PreCheck."""
 
-    def run(path_to_graph: str = GRAPH_PATH, path_sk_with_hull: str = SKELETON_PATH, bids: bool = False) -> PreCheck:
+    def run(path_to_graph: str = GRAPH_PATH, bids: bool = False) -> PreCheck:
         config = main_module.PipelineConfig(
             root_path=str(tmp_path),
             data_path=str(tmp_path / "data"),
@@ -139,7 +137,6 @@ def run_pre_check(main_module, subjects, tmp_path, pipeline_caplog):
         dataset.morphologist_graphs = str(subjects)  # noqa: V101
         dataset.cortical_tiles_output = str(tmp_path / "tiles")  # noqa: V101
         dataset.path_to_graph = path_to_graph  # noqa: V101
-        dataset.path_sk_with_hull = path_sk_with_hull  # noqa: V101
         dataset.bids = bids  # noqa: V101
         records_before = len(pipeline_caplog.records)
         with patch("champollion_pipeline.run_cortical_tiles.RunCorticalTiles.run", return_value=0):
@@ -160,20 +157,20 @@ def run_pre_check(main_module, subjects, tmp_path, pipeline_caplog):
 
 
 @pytest.mark.parametrize(
-    ("path_to_graph", "path_sk_with_hull", "bids"),
+    ("path_to_graph", "bids"),
     [
-        pytest.param(GRAPH_PATH, SKELETON_PATH, False, id="defect-tree"),
-        pytest.param(GRAPH_PATH, SKELETON_PATH, True, id="defect-tree-bids"),
-        pytest.param(ANY_ANALYSIS_GRAPH_PATH, SKELETON_PATH, False, id="wildcard-analysis"),
-        pytest.param(ANY_ACQUISITION_GRAPH_PATH, ANY_ACQUISITION_SKELETON_PATH, False, id="wildcard-acquisition"),
+        pytest.param(GRAPH_PATH, False, id="defect-tree"),
+        pytest.param(GRAPH_PATH, True, id="defect-tree-bids"),
+        pytest.param(ANY_ANALYSIS_GRAPH_PATH, False, id="wildcard-analysis"),
+        pytest.param(ANY_ACQUISITION_GRAPH_PATH, False, id="wildcard-acquisition"),
     ],
 )
-def test_present_graphs_are_not_missing(subjects, run_pre_check, path_to_graph, path_sk_with_hull, bids):
+def test_present_graphs_are_not_missing(subjects, run_pre_check, path_to_graph, bids):
     """The tree of the Defect, then the same tree through wildcard paths: 2 of 2 eligible, nothing missing."""
     _add_complete_scan(subjects, COMPLETE_SUBJECT)
     _add_complete_scan(subjects, OTHER_SUBJECT)
 
-    result = run_pre_check(path_to_graph, path_sk_with_hull, bids)
+    result = run_pre_check(path_to_graph, bids)
 
     assert result.missing == {}
     assert result.counts == (2, 2)
@@ -198,7 +195,7 @@ def test_graph_of_another_acquisition_does_not_count(subjects, run_pre_check):
     _add_complete_scan(subjects, COMPLETE_SUBJECT, "ses-1")
     _add_skeletons(_scan_dir(subjects, COMPLETE_SUBJECT, "ses-2"), COMPLETE_SUBJECT)
 
-    result = run_pre_check(ANY_ACQUISITION_GRAPH_PATH, ANY_ACQUISITION_SKELETON_PATH, bids=True)
+    result = run_pre_check(ANY_ACQUISITION_GRAPH_PATH, bids=True)
 
     expected = {f"{ANY_ACQUISITION_GRAPH_PATH}/{side}*.arg" for side in "LR"}
     assert result.missing == {_scan_name(COMPLETE_SUBJECT, "ses-2"): expected}

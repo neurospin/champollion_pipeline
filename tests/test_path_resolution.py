@@ -87,8 +87,6 @@ class TestExternalPathResolution:
                 temp_dir,
                 "--path_to_graph",
                 "graphs",
-                "--path_sk_with_hull",
-                "skeleton",
             ]
         )
 

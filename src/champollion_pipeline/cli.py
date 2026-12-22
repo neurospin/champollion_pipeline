@@ -116,6 +116,7 @@ from champollion_pipeline.plan_mode import (
     write_plan,
 )
 from champollion_pipeline.process_setup import init_pipeline_process
+from champollion_pipeline.removed_config_keys import settle_removed_config_keys
 from champollion_pipeline.replay_config import write_replay_config
 from champollion_pipeline.run_cancel import raise_if_cancelled, run_cancellable
 from champollion_pipeline.run_masks import RunMasks, parse_given_region_masks, resolve_run_masks
@@ -709,6 +710,7 @@ def _run_pipeline(
     config = _load_config(args)
     apply_env_values(config, env_values)
     _apply_cli_overrides(config, args, from_default=not args.config)
+    settle_removed_config_keys(config, args)
     check_input_kind_value(config.dataset)
     check_graph_selection_filters(config.dataset)
     is_map_dropped = _check_given_masks(config, args)

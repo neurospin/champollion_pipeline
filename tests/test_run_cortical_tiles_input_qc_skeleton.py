@@ -51,7 +51,6 @@ SUBJECT = "sub-002"
 OTHER_SUBJECT = "sub-001"
 FAILED = "morphologist_failed"
 MORPHOLOGIST_QC_HEADER = ("participant_id", "bids", "morpho_qc")
-ANY_ACQUISITION_SKELETON_PATH = "t1mri/*/default_analysis/segmentation"
 ANY_ACQUISITION_GRAPH_PATH = "t1mri/*/default_analysis/folds/3.3/base"
 
 
@@ -101,12 +100,11 @@ class _Stage:
             raise self.unreadable[name]
         return skeleton_volume(0) if name in self.empty else skeleton_volume()
 
-    def run(  # noqa: PLR0913 - one keyword per stage case
+    def run(
         self,
         extra_args: tuple[str, ...] = (),
         *,
         path_to_graph: str = GRAPH_FOLDER,
-        path_sk_with_hull: str = SKELETON_FOLDER,
         crop_status: int = 0,
         has_finished_crops: bool = False,
         config_overrides: dict | None = None,
@@ -134,8 +132,6 @@ class _Stage:
                 str(output_dir),
                 "--path_to_graph",
                 path_to_graph,
-                "--path_sk_with_hull",
-                path_sk_with_hull,
                 *extra_args,
             ]
         )
@@ -267,7 +263,6 @@ def _subjects_kept_by_crop_step(crop_script, run: StageRun, subjects: list[str])
         verbose=0,
         output_dir=None,
         path_to_graph=GRAPH_FOLDER,
-        path_sk_with_hull=SKELETON_FOLDER,
         sk_qc_path=sk_qc_path,
         njobs=1,
     )
@@ -315,13 +310,6 @@ def test_failed_crop_status_stays(stage):
     run = _excluded_stage(stage).run(crop_status=1)
 
     assert run.status == 1
-
-
-# ====================== REQ-PRECHECK-BDRABCZUK-28A35D9CC2DF: default skeleton folder ======================
-
-
-def test_default_skeleton_path_is_the_segmentation_folder():
-    assert DatasetConfig().path_sk_with_hull == ANY_ACQUISITION_SKELETON_PATH
 
 
 # ====================== REQ-ARGDISC-BDRABCZUK-161BED1F0AB4: default graph folder ======================

@@ -13,8 +13,8 @@ Inputs:
     derivatives_layout.py and utils/cortical_tiles_config.py: derivatives folder names and path helpers
     main.py: calls infer_paths before running the stages
 Outputs:
-    a copy of config with morphologist_graphs, cortical_tiles_output, crops_path, embeddings_path, snapshots_path,
-    outputs_path and path_sk_with_hull filled and datasets_root as given; path_to_graph filled for a T1 input, set to
+    a copy of config with morphologist_graphs, cortical_tiles_output, crops_path, embeddings_path, snapshots_path
+    and outputs_path filled and datasets_root as given; path_to_graph filled for a T1 input, set to
     None for a Morphologist input that gave none (stage 2 then finds the graphs by graph discovery)
     ValueError when the input kind has no path inference
     main.py: runs the stages on the returned config
@@ -50,8 +50,6 @@ from champollion_pipeline.utils.lib import DERIVATIVES_FOLDER
 # Subject-relative graph folder stage 1 writes, without and with --bids (the acquisition matched by a wildcard).
 _STAGE1_GRAPH_FOLDER = "t1mri/default_acquisition/default_analysis/folds/3.1"
 _STAGE1_BIDS_GRAPH_FOLDER = "t1mri/*/default_analysis/folds/3.1"
-_FOLDS_SEGMENT = "/folds/"
-_SEGMENTATION = "segmentation"
 _DATASETS_ROOT_FLAG = "--datasets-root"
 
 _DATASET_DEFAULTS = DatasetConfig()
@@ -154,5 +152,3 @@ def _infer_derived_paths(config: PipelineConfig) -> None:
         dataset.snapshots_path = compute_snapshots_dir(root, dataset.masks_version)
     if config.outputs_path == _PIPELINE_DEFAULTS.outputs_path:
         config.outputs_path = os.path.join(derivatives, CHAMPOLLION_DERIVATIVES_FOLDER)
-    if _is_unset(dataset, "path_sk_with_hull") and dataset.path_to_graph and _FOLDS_SEGMENT in dataset.path_to_graph:
-        dataset.path_sk_with_hull = dataset.path_to_graph.partition(_FOLDS_SEGMENT)[0] + "/" + _SEGMENTATION

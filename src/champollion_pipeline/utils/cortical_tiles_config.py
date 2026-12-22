@@ -14,6 +14,7 @@ from champollion_pipeline.derivatives_layout import (
     compute_region_model_name,
     compute_region_model_names,
 )
+from champollion_pipeline.utils.file_backup import replace_keeping_backup
 from champollion_pipeline.utils.qc_report import (
     CROP_FILE_STEMS,
     CROP_MASK_FOLDER,
@@ -23,6 +24,8 @@ from champollion_pipeline.utils.qc_report import (
 )
 from champollion_pipeline.utils.region_masks import REGION_MODEL_NAMES
 
+# Keys an earlier pipeline wrote into <output>/pipeline_loop_2mm.json that cortical_tiles no longer reads.
+REMOVED_CROP_CONFIG_KEYS = ("path_to_skeleton_with_hull",)
 CROPS_DIRNAME = "crops"
 DEFAULT_VOXEL_SIZE = 2.0
 INPUT_TYPES_DEFAULT = ("skeleton", "foldlabel")
@@ -282,12 +285,51 @@ def warn_stale_bids(config_path: str, is_bids: bool, stage_logger: logging.Logge
     return True
 
 
-def write_crop_config(path: str, input_abs: str, derivatives_abs: str, args: Any, sk_qc_abs: str) -> None:
+def settle_removed_crop_keys(config_path: str, is_allowed: bool, stage_logger: logging.Logger) -> dict[str, Any]:
+    """Settle the REMOVED_CROP_CONFIG_KEYS that the JSON config at config_path holds; return the kept ones with values.
+
+    is_allowed (--allow-removed-keys): one WARNING per key, the file left as it is, the keys returned. Else the keys
+    are taken out of the file, a backup kept beside it, one WARNING per key naming the key, the file and the backup;
+    {} returned. A missing or unreadable file, or one that is not a JSON object: {}.
+    """
+    try:
+        with open(config_path) as f:
+            config = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(config, dict):
+        return {}
+    found = [key for key in REMOVED_CROP_CONFIG_KEYS if key in config]
+    if is_allowed:
+        for key in found:
+            stage_logger.warning(
+                f"{config_path}: {key} is a removed key; it is left as it is and ignored (--allow-removed-keys)."
+            )
+        return {key: config[key] for key in found}
+    if found:
+        kept = {key: value for key, value in config.items() if key not in found}
+        backup = replace_keeping_backup(config_path, json.dumps(kept, indent=3).encode())
+        for key in found:
+            stage_logger.warning(
+                f"{config_path}: removed key {key} taken out of the file; its former content is kept in {backup}."
+            )
+    return {}
+
+
+def write_crop_config(  # noqa: PLR0913 - kept optional, the five-argument calls unchanged
+    path: str,
+    input_abs: str,
+    derivatives_abs: str,
+    args: Any,
+    sk_qc_abs: str,
+    kept: Mapping[str, Any] | None = None,
+) -> None:
     """Set the run's paths and options in the pipeline JSON config at ``path``, when it exists.
 
     generate_sulcal_regions.py derives graphs_dir and output_dir from -d when they are "$local"; -d being the
     output (not the dataset root), both are set explicitly so outputs land in the derivatives folder.
     ``args.path_to_graph`` None (graphs handed over as a --graphs map) writes no graph folder path (JSON null).
+    ``kept``: removed keys settle_removed_crop_keys kept (--allow-removed-keys), set back when the file lacks them.
     """
     if not os.path.exists(path):
         return
@@ -297,11 +339,12 @@ def write_crop_config(path: str, input_abs: str, derivatives_abs: str, args: Any
     config["output_dir"] = derivatives_abs
     config["brain_regions_json"] = os.path.join(RESOURCES_DIR, "sulci_regions_champollion_V1.json")
     config["path_to_graph"] = args.path_to_graph
-    config["path_to_skeleton_with_hull"] = args.path_sk_with_hull
     config["masks_version"] = args.masks if args.masks else DEFAULT_MASKS_VERSION
     config["skel_qc_path"] = sk_qc_abs
     config["bids"] = bool(args.bids)
     config.pop("skip_distbottom", None)
+    for key, value in (kept or {}).items():
+        config.setdefault(key, value)
     with open(path, "w") as f:
         json.dump(config, f, indent=3)
 

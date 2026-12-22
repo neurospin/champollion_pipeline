@@ -13,8 +13,8 @@ entirely"): the skeleton input QC goes, with utils/skeleton_qc.py; baseline 1.0.
 - REQ-PRECHECK-BDRABCZUK-C218627BFB24: outside BIDS mode, no crop_qc.tsv without a morphologist_failed reason.
 - REQ-ARGDISC-BDRABCZUK-EFD059DD1804: in BIDS mode, no crop_qc.tsv without an exclusion.
 
-Each run goes through RunCorticalTiles.run() with the crop step mocked, still given --path_sk_with_hull (the option goes
-with TASK-HULLDROP-BDRABCZUK-0B7B33D26571), on synthetic trees of names only. tests.stage2_skeletons replaces the
+Each run goes through RunCorticalTiles.run() with the crop step mocked, without --path_sk_with_hull (removed by
+TASK-HULLDROP-BDRABCZUK-B017A142A143), on synthetic trees of names only. tests.stage2_skeletons replaces the
 conftest stub that lays skeletons, so the trees hold only the skeletons a test lays.
 """
 

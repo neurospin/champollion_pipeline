@@ -79,8 +79,6 @@ def _run_stage(temp_dir, subjects, extra_args=(), *, crop_status=0, layout=(_GRA
             str(output_dir),
             "--path_to_graph",
             path_to_graph,
-            "--path_sk_with_hull",
-            "skeleton/path",
             *extra_args,
         ]
     )

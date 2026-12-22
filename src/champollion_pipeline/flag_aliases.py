@@ -10,6 +10,7 @@ import argparse
 import logging
 import re
 import weakref
+from collections.abc import Collection, Sequence
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -77,3 +78,23 @@ def add_kebab_argument(
     action.option_strings = [kebab_flag]
     _check_post(parser, kebab_flag, underscore, action)
     return action
+
+
+def strip_removed_option(argv: Sequence[str], names: Collection[str]) -> tuple[list[str], bool]:
+    """argv without each occurrence of an option of names, and whether one was there.
+
+    A token in names goes with the token after it, when there is one (its value); a token whose text before the
+    first "=" is in names goes alone. Every other token keeps its place. Pure: the caller logs its own WARNING.
+    """
+    kept: list[str] = []
+    is_found = False
+    tokens = iter(argv)
+    for token in tokens:
+        if token in names:
+            is_found = True
+            next(tokens, None)
+        elif token.split("=", 1)[0] in names:
+            is_found = True
+        else:
+            kept.append(token)
+    return kept, is_found

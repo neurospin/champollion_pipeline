@@ -155,8 +155,6 @@ def _run_stage(root, **crop_step):
             str(output_dir),
             "--path_to_graph",
             GRAPH_DIR,
-            "--path_sk_with_hull",
-            "skeleton/path",
             "--masks",
             step.masks_version,
             "--regions",

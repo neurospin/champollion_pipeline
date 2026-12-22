@@ -91,15 +91,14 @@ def _cortical_tiles_argv(
 ) -> list[str]:
     """RunCorticalTiles arguments of one scan, in main.py's order, with the per-worker job count.
 
-    path_to_graph and path_sk_with_hull are passed through unchanged. Datasets whose classic scans sit in
-    acquisition folders other than the one these paths name (usually t1mri/default_acquisition/...) must set
-    them to t1mri/*/...; the single-scan directory exposes only the scan's own acquisition, so * matches it alone.
+    path_to_graph is passed through unchanged. Datasets whose classic scans sit in acquisition folders other than
+    the one this path names (usually t1mri/default_acquisition/...) must set it to t1mri/*/...; the single-scan
+    directory exposes only the scan's own acquisition, so * matches it alone.
     """
     argv = [
         input_dir,
         output_dir,
         f"--path-to-graph={dataset.path_to_graph}",
-        f"--path-sk-with-hull={dataset.path_sk_with_hull}",
         f"--njobs={settings.njobs_per_worker}",
         f"--masks={dataset.masks_version}",
     ]
@@ -111,6 +110,8 @@ def _cortical_tiles_argv(
     argv.extend(f"--graph-label={label}" for label in dataset.graph_label)
     if dataset.bids:
         argv.append("--bids")
+    if dataset.allow_removed_keys:
+        argv.append("--allow-removed-keys")
     if dataset.regions:
         argv += ["--regions", *dataset.regions]
     return argv

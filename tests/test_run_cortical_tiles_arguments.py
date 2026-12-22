@@ -41,13 +41,10 @@ class TestRunCorticalTilesArguments:
     def test_parse_required_arguments(self):
         """Test parsing required arguments."""
         script = RunCorticalTiles()
-        args = script.parse_args(
-            ["/input", "/output", "--path_to_graph", "graphs/path", "--path_sk_with_hull", "skeleton/path"]
-        )
+        args = script.parse_args(["/input", "/output", "--path_to_graph", "graphs/path"])
         assert args.input == "/input"
         assert args.output == "/output"
         assert args.path_to_graph == "graphs/path"
-        assert args.path_sk_with_hull == "skeleton/path"
 
     def test_optional_region_file(self):
         """Test optional region-file argument."""
@@ -58,8 +55,6 @@ class TestRunCorticalTilesArguments:
                 "/output",
                 "--path_to_graph",
                 "graphs/path",
-                "--path_sk_with_hull",
-                "skeleton/path",
                 "--region-file",
                 "/path/to/regions.json",
             ]
@@ -69,17 +64,13 @@ class TestRunCorticalTilesArguments:
     def test_optional_sk_qc_path_default(self):
         """Test that sk_qc_path defaults to empty string."""
         script = RunCorticalTiles()
-        args = script.parse_args(
-            ["/input", "/output", "--path_to_graph", "graphs/path", "--path_sk_with_hull", "skeleton/path"]
-        )
+        args = script.parse_args(["/input", "/output", "--path_to_graph", "graphs/path"])
         assert args.sk_qc_path == ""
 
     def test_optional_njobs_default(self):
         """Test that njobs defaults to None."""
         script = RunCorticalTiles()
-        args = script.parse_args(
-            ["/input", "/output", "--path_to_graph", "graphs/path", "--path_sk_with_hull", "skeleton/path"]
-        )
+        args = script.parse_args(["/input", "/output", "--path_to_graph", "graphs/path"])
         assert args.njobs is None
 
     def test_njobs_custom_value(self):
@@ -91,24 +82,27 @@ class TestRunCorticalTilesArguments:
                 "/output",
                 "--path_to_graph",
                 "graphs/path",
-                "--path_sk_with_hull",
-                "skeleton/path",
                 "--njobs",
                 "10",
             ]
         )
         assert args.njobs == 10
 
-    def test_missing_required_arguments(self):
-        """Test that missing required arguments raise error."""
+    def test_missing_output_exits_with_status_2(self):
+        """REQ-MCPCLI-BDRABCZUK-FED12EE383F5: a command line without the output positional argument exits with 2.
+
+        No option is required since REQ-HULLDROP-BDRABCZUK-1634E4D9FCF9 (--path-sk-with-hull removed) and graph
+        discovery (--path-to-graph optional): the output positional argument is the required argument left.
+        """
         script = RunCorticalTiles()
-        with pytest.raises(SystemExit):
-            script.parse_args(["/input", "/output"])  # Missing path_to_graph and path_sk_with_hull
+        with pytest.raises(SystemExit) as stop:
+            script.parse_args(["/input", "--path_to_graph", "graphs/path"])
+        assert stop.value.code == 2, f"exit status {stop.value.code}, expected 2"
 
     def test_input_types_default_none(self):
         """Test that input_types defaults to None."""
         script = RunCorticalTiles()
-        args = script.parse_args(["/input", "/output", "--path_to_graph", "graphs", "--path_sk_with_hull", "skeleton"])
+        args = script.parse_args(["/input", "/output", "--path_to_graph", "graphs"])
         assert args.input_types is None
 
     def test_input_types_can_be_set(self):
@@ -120,8 +114,6 @@ class TestRunCorticalTilesArguments:
                 "/output",
                 "--path_to_graph",
                 "graphs",
-                "--path_sk_with_hull",
-                "skeleton",
                 "--input-types",
                 "skeleton",
                 "foldlabel",

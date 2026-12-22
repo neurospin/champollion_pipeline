@@ -72,7 +72,6 @@ PATH_FIELDS = (
     "crops_path",
     "embeddings_path",
     "snapshots_path",
-    "path_sk_with_hull",
 )
 OUTPUTS_FIELD = "outputs_path"
 ONE_SCAN_EACH = {"aa01": ("3TV0",), "aa02": ("3TV0",)}

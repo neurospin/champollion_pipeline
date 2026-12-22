@@ -64,7 +64,7 @@ def _prepare_whole_brain_step(temp_dir, subjects, extra_args=None, *, path_to_gr
         lay_out(input_dir, output_dir, subject, value)
 
     argv = [str(input_dir), str(output_dir), "--path_to_graph", path_to_graph]
-    argv += ["--path_sk_with_hull", "skeleton/path", *(extra_args or [])]
+    argv += [*(extra_args or [])]
     script = RunCorticalTiles()
     script.parse_args(argv)
     return script

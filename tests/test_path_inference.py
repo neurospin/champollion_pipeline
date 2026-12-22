@@ -41,7 +41,6 @@ PATH_FIELDS = (
     "dataset.snapshots_path",
     "outputs_path",
     "dataset.path_to_graph",
-    "dataset.path_sk_with_hull",
 )
 
 
@@ -186,30 +185,6 @@ def test_morphologist_path_to_graph_not_read_from_bids_tree(tmp_path: Path) -> N
     )
     result = infer_paths(_config(bids=True), str(root), InputKind.MORPHOLOGIST)
     assert result.dataset.path_to_graph is None
-
-
-@pytest.mark.parametrize(
-    ("kind", "dataset_fields", "expected"),
-    [
-        pytest.param(InputKind.T1, {}, "t1mri/default_acquisition/default_analysis/segmentation", id="t1"),
-        pytest.param(InputKind.T1, {"bids": True}, "t1mri/*/default_analysis/segmentation", id="t1_bids"),
-        pytest.param(InputKind.MORPHOLOGIST, {}, DatasetConfig().path_sk_with_hull, id="morphologist_no_graph_folder"),
-        pytest.param(
-            InputKind.MORPHOLOGIST,
-            {"path_to_graph": "t1mri/a/b/folds/9.9/base"},
-            "t1mri/a/b/segmentation",
-            id="explicit_graph_path",
-        ),
-    ],
-)
-def test_path_sk_with_hull_beside_folds(
-    tmp_path: Path, kind: InputKind, dataset_fields: dict[str, object], expected: str
-) -> None:
-    """The skeleton folder is the segmentation folder beside the folds folder of the returned graph path; with no
-    returned graph path (a Morphologist input given none) it stays the default."""
-    input_path = _t1_input(tmp_path) if kind is InputKind.T1 else _morphologist_root(tmp_path)
-    result = infer_paths(_config(**dataset_fields), str(input_path), kind)
-    assert result.dataset.path_sk_with_hull == expected
 
 
 @pytest.mark.parametrize("kind", [InputKind.T1, InputKind.MORPHOLOGIST], ids=lambda kind: kind.value)

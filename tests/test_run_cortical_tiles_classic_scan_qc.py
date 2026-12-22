@@ -35,7 +35,6 @@ from tests.stage2_skeletons import _stub_stage2_skeletons  # noqa: F401 - the fi
 
 pytestmark = pytest.mark.unit  # noqa: V107
 
-SKELETON_PATH = "t1mri/*/default_analysis/segmentation"  # where _add_scan lays the skeletons of each scan
 MATCHED_GRAPH_PATH = f"t1mri/*/{DEFAULT_GRAPH_FOLDER}"
 DEFAULT_ACQUISITION = "default_acquisition"
 # aa01 holds the default acquisition folder alone (key: the subject folder); aa02 holds SENIOR-like 3TV0.
@@ -81,7 +80,7 @@ def _parsed(input_dir: Path, output_dir: Path, *extra_args: str) -> RunCorticalT
     """A RunCorticalTiles parsed on the two folders, the skeleton wildcard and ``extra_args``."""
     output_dir.mkdir(parents=True, exist_ok=True)
     script = RunCorticalTiles()
-    script.parse_args([str(input_dir), str(output_dir), "--path_sk_with_hull", SKELETON_PATH, *extra_args])
+    script.parse_args([str(input_dir), str(output_dir), *extra_args])
     return script
 
 

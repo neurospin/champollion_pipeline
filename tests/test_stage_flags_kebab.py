@@ -62,11 +62,10 @@ def _flags(script_cls, positionals, required, flag_values):
 STAGE2_FLAGS = _flags(
     RunCorticalTiles,
     ("/synthetic/input", "/synthetic/output"),
-    (("--path-sk-with-hull", "t1mri/*/default_analysis/segmentation"),),
+    (),
     [
         ("--path-to-graph", "t1mri/*/default_analysis/folds/3.3/base"),
         ("--graph-label", "auto"),
-        ("--path-sk-with-hull", "t1mri/*/default_analysis/segmentation"),
         ("--sk-qc-path", "/synthetic/qc.tsv"),
         ("--sk-qc-input-only", None),
         ("--labelling-session", "deepcnn_session_auto"),
@@ -262,7 +261,6 @@ def test_streaming_tiles_argv_options_are_kebab(tmp_path):
     dataset = make_dataset(
         tmp_path,
         path_to_graph="t1mri/*/default_analysis/folds/3.3/base",
-        path_sk_with_hull="t1mri/*/default_analysis/segmentation",
         masks_version="synthetic_masks",
         sk_qc_path="/synthetic/qc.tsv",
         graph_label=["auto"],

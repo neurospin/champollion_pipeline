@@ -62,7 +62,6 @@ INFERRED_DATASET_FIELDS = (
     "embeddings_path",
     "snapshots_path",
     "path_to_graph",
-    "path_sk_with_hull",
 )
 T1 = "t1"
 MORPHOLOGIST = "morphologist"

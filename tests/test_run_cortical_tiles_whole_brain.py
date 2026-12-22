@@ -175,8 +175,6 @@ class TestWholeBrainGeneration:
                     str(output_dir_path),
                     "--path_to_graph",
                     "graphs/path",
-                    "--path_sk_with_hull",
-                    "skeleton/path",
                 ]
             )
 
