@@ -19,7 +19,7 @@ You need Linux x86-64 (Windows: WSL2), Pixi 0.80.0 or newer, and Git. BrainVISA 
 
 ```bash
 mkdir Champollion && cd Champollion
-git clone https://github.com/neurospin/champollion_pipeline.git
+git clone --recurse-submodules https://github.com/neurospin/champollion_pipeline.git
 cd champollion_pipeline
 pixi run install-all
 ```
@@ -184,7 +184,7 @@ Clone the repository and install all dependencies:
 
 ```bash
 mkdir Champollion && cd Champollion
-git clone https://github.com/neurospin/champollion_pipeline.git
+git clone --recurse-submodules https://github.com/neurospin/champollion_pipeline.git
 cd champollion_pipeline
 pixi run install-all
 ```
@@ -193,7 +193,7 @@ pixi run install-all
 
 The recording is played back ten times faster than real time. To record it again, run `scripts/record_install_demo.sh`.
 
-`install-all` initializes the git submodules (`champollion_V1` and `cortical_tiles`), installs them in editable mode, clones `champollion_utils`, and creates the `data/` directory.
+`pixi install` (or the first `pixi run`) installs `champollion_pipeline`, `champollion_utils` v0.5.0 and the two submodule packages (`champollion_V1`, `cortical_tiles`), each in the environments that use it, with no further install command. `install-all` initializes the git submodules, reinstalls `champollion_V1` and `cortical_tiles` in editable mode, creates the `data/` directory, and runs the smoke tests and the install health check.
 
 Prefer an interactive, guided setup instead? Run `./install.sh` (or `pixi run setup` once `pixi install -e default` has run) — the install wizard asks where you're running the pipeline and what you'll use it for, then runs the matching install command for you.
 
@@ -418,7 +418,7 @@ pixi run test-fast          # Stop on first failure
 
 ### `ModuleNotFoundError: No module named 'champollion_pipeline'`
 
-The Python package is installed by `pixi run install-all` (first-time setup) or `pixi run install-embeddings` (embeddings env only). If you reinstalled Pixi, changed environments, or ran `pixi run uninstall`, run the install step again before any pipeline task:
+pixi installs `champollion_pipeline`, `champollion_utils` and the submodule packages (`champollion_V1`, `cortical_tiles`) with each environment that uses them: run `pixi install` (or any `pixi run`) from the repository root, after the submodules are checked out (`git submodule update --init`). If you reinstalled Pixi, changed environments, or ran `pixi run uninstall`, run the install step again before any pipeline task:
 
 ```bash
 pixi run install-embeddings   # re-installs champollion_pipeline, champollion_V1, and champollion_utils
