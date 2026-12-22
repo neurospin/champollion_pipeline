@@ -11,7 +11,8 @@ REQ-E2ECI-BDRABCZUK-0F9FAA3AF354: the E2E_PIXI_VERSION value is not restated.
 REQ-E2ECI-BDRABCZUK-CD7BCE411E0A: sha256sum --check against PIXI_SHA256 before
 the first pixi use (supersedes REQ-E2ECI-BDRABCZUK-28B46213E246).
 REQ-E2ECI-BDRABCZUK-141B8A0A4482: no curl or wget output piped into a shell.
-REQ-E2ECI-BDRABCZUK-3D0E09AF0964: one ``pixi install --locked`` of default.
+REQ-E2ECI-BDRABCZUK-3D0E09AF0964: one ``pixi install --frozen`` of default (user decision
+2026-12-16: --frozen, not --locked).
 REQ-E2ECI-BDRABCZUK-41E0A3EAA7DD: COPY/ADD sources are the allowlisted manifests.
 REQ-E2ECI-BDRABCZUK-E18709434174: no git clone.
 REQ-E2ECI-BDRABCZUK-00648284B7E7: no pixi.toml task run through pixi run.
@@ -230,12 +231,12 @@ def test_no_download_piped_into_shell(instructions: list[Instruction]) -> None:
     assert not offenders, f"download piped into a shell: {offenders}"
 
 
-def test_single_locked_default_pixi_install(instructions: list[Instruction]) -> None:
+def test_single_frozen_default_pixi_install(instructions: list[Instruction]) -> None:
     """REQ-E2ECI-BDRABCZUK-3D0E09AF0964."""
     installs = [m.group(1).split() for _, cmd in _runs(instructions) for m in PIXI_INSTALL.finditer(cmd)]
     assert len(installs) == 1, f"pixi install runs {len(installs)} times, expected exactly once"
     options = installs[0]
-    assert "--locked" in options, f"pixi install without --locked: {options}"
+    assert "--frozen" in options, f"pixi install without --frozen: {options}"
     assert "--all" not in options and "-a" not in options, "pixi install of every environment"
     envs = [options[k + 1] for k, opt in enumerate(options[:-1]) if opt in ("-e", "--environment")]
     envs += [opt.split("=", 1)[1] for opt in options if opt.startswith("--environment=")]

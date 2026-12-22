@@ -36,15 +36,19 @@ ENV CONDA_OVERRIDE_CUDA=12.0
 WORKDIR /opt/pixi
 COPY pixi.toml pixi.lock /opt/pixi/
 
+# --frozen: the context holds only the manifests, so pixi cannot check a lock whose path sources are absent.
+# --skip: the pipeline's own distributions are not installed; their code arrives through PYTHONPATH (the code dir).
 # chmod in the same RUN: in a later one it would copy the environment into a second layer
-RUN PIXI_CACHE_DIR=/tmp/pixi-cache pixi install --locked -e default \
+RUN PIXI_CACHE_DIR=/tmp/pixi-cache pixi install --frozen -e default --skip champollion-pipeline \
     && rm -rf /tmp/pixi-cache \
     && chmod -R a+rX /opt/pixi
 
-RUN PYTHONDONTWRITEBYTECODE=1 pixi run python -c "import torch, soma.aims, p_tqdm; assert torch.version.cuda, 'torch built without CUDA'"
+# PIXI_FROZEN and PIXI_NO_INSTALL: use the environment as installed (no re-solve, no install of
+# the skipped packages, whose path sources are missing)
+RUN PYTHONDONTWRITEBYTECODE=1 PIXI_FROZEN=true PIXI_NO_INSTALL=true pixi run python -c "import torch, soma.aims, p_tqdm; assert torch.version.cuda, 'torch built without CUDA'"
 
 # Runtime activation; pixi itself never runs at run time (read-only image, any uid, no network)
-RUN pixi shell-hook -e default --shell bash > /opt/pixi/activate.sh \
+RUN PIXI_FROZEN=true PIXI_NO_INSTALL=true pixi shell-hook -e default --shell bash > /opt/pixi/activate.sh \
     && chmod 0644 /opt/pixi/activate.sh
 
 ENV PATH=/opt/pixi/.pixi/envs/default/bin:${PATH}

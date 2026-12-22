@@ -103,6 +103,36 @@ install-utils = """
   cd champollion_utils && pip install -e . --no-build-isolation && cd ..
 """
 
+# ── Pipeline feature (this repository's own package) ─────────────────────────
+# The pipeline itself, installed editable by pixi, so `pixi install` (or the automatic one
+# after a pixi.lock change) keeps it (DEF-INSTALL-BDRABCZUK-418B96147FA6). hatchling and
+# editables, its build backend, come from feature `utils`: no build isolation.
+[feature.pipeline.pypi-dependencies]
+champollion-pipeline = { path = ".", editable = true }
+
+[feature.pipeline.pypi-options]
+no-build-isolation = ["champollion-pipeline"]
+
+# ── Package features (packages beside the pipeline, each in its own feature) ──
+# hatchling, editables and setuptools come from the composed features: no build isolation.
+[feature.utils-package.pypi-dependencies]
+champollion-utils = { git = "https://github.com/neurospin/champollion_utils.git", tag = "v0.5.0" }
+
+[feature.utils-package.pypi-options]
+no-build-isolation = ["champollion-utils"]
+
+[feature.cortical-tiles-package.pypi-dependencies]
+cortical-tiles = { path = "external/cortical_tiles", editable = true }
+
+[feature.cortical-tiles-package.pypi-options]
+no-build-isolation = ["cortical-tiles"]
+
+[feature.champollion-v1-package.pypi-dependencies]
+champollion-v1 = { path = "external/champollion_V1", editable = true }
+
+[feature.champollion-v1-package.pypi-options]
+no-build-isolation = ["champollion-v1"]
+
 # ── Embeddings feature (inference + training) ─────────────────────────────────
 [feature.embeddings.dependencies]
 python = ">=3.10"
@@ -204,11 +234,11 @@ docs-serve = "python -m http.server 8080 --directory docs/_build/html"
 
 # ── Environments ──────────────────────────────────────────────────────────────
 [environments]
-default        = { features = ["utils", "brainvisa", "cortical-tiles", "embeddings"] }
-embeddings     = { features = ["utils", "embeddings"], no-default-feature = true, solve-group = "embeddings" }
-training       = { features = ["utils", "embeddings"], no-default-feature = true, solve-group = "embeddings" }
-cortical-tiles = { features = ["utils", "brainvisa", "cortical-tiles"], no-default-feature = true, solve-group = "cortical-tiles" }
-brainvisa      = { features = ["utils", "brainvisa"], no-default-feature = true, solve-group = "brainvisa" }
+default        = { features = ["utils", "brainvisa", "cortical-tiles", "embeddings", "pipeline", "utils-package", "cortical-tiles-package", "champollion-v1-package"] }
+embeddings     = { features = ["utils", "embeddings", "pipeline", "utils-package", "champollion-v1-package"], no-default-feature = true, solve-group = "embeddings" }
+training       = { features = ["utils", "embeddings", "pipeline", "utils-package", "champollion-v1-package"], no-default-feature = true, solve-group = "embeddings" }
+cortical-tiles = { features = ["utils", "brainvisa", "cortical-tiles", "pipeline", "utils-package", "cortical-tiles-package"], no-default-feature = true, solve-group = "cortical-tiles" }
+brainvisa      = { features = ["utils", "brainvisa", "pipeline", "utils-package"], no-default-feature = true, solve-group = "brainvisa" }
 docs           = { features = ["docs"], no-default-feature = true, solve-group = "docs" }
 
 # ── Shared tasks (available in all environments) ──────────────────────────────
@@ -224,7 +254,7 @@ check-install-fix = "python scripts/install_health.py --fix"
 profile-report = "python src/champollion_pipeline/profile_report.py"
 pre-update = "python scripts/install_health.py --pre-update"
 
-install-all = { depends-on = ["init-submodules", "install-cortical-tiles", "install-champollion", "install-pipeline", "install-utils", "setup-data", "test-smoke", "check-install"] }
+install-all = { depends-on = ["init-submodules", "install-cortical-tiles", "install-champollion", "install-pipeline", "setup-data", "test-smoke", "check-install"] }
 
 update-pipeline = """
   export GIT_TERMINAL_PROMPT=0 && \

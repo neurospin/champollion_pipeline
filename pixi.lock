@@ -27,6 +27,8 @@ environments:
     channels:
     - url: https://brainvisa.info/neuro-forge/
     - url: https://conda.anaconda.org/conda-forge/
+    indexes:
+    - https://pypi.org/simple
     packages:
       linux-64:
       - conda: https://brainvisa.info/neuro-forge/linux-64/anatomist-6.0.18-py311.conda
@@ -493,6 +495,8 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/xlwt-1.3.0-py_1.tar.bz2
       - conda: https://conda.anaconda.org/conda-forge/noarch/xvfbwrapper-0.2.38-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
+      - pypi: ./
+      - pypi: git+https://github.com/neurospin/champollion_utils.git?tag=v0.5.0#43254fd8cbcf6de0b49ac002dbd15af3e64e68e9
       linux-64-cuda12:
       - conda: https://brainvisa.info/neuro-forge/linux-64/anatomist-6.0.18-py311.conda
       - conda: https://brainvisa.info/neuro-forge/linux-64/axon-6.0.14-py311.conda
@@ -989,6 +993,8 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/xlwt-1.3.0-py_1.tar.bz2
       - conda: https://conda.anaconda.org/conda-forge/noarch/xvfbwrapper-0.2.38-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
+      - pypi: ./
+      - pypi: git+https://github.com/neurospin/champollion_utils.git?tag=v0.5.0#43254fd8cbcf6de0b49ac002dbd15af3e64e68e9
       linux-64-cuda13:
       - conda: https://brainvisa.info/neuro-forge/linux-64/anatomist-6.0.18-py311.conda
       - conda: https://brainvisa.info/neuro-forge/linux-64/axon-6.0.14-py311.conda
@@ -1485,10 +1491,14 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/xlwt-1.3.0-py_1.tar.bz2
       - conda: https://conda.anaconda.org/conda-forge/noarch/xvfbwrapper-0.2.38-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
+      - pypi: ./
+      - pypi: git+https://github.com/neurospin/champollion_utils.git?tag=v0.5.0#43254fd8cbcf6de0b49ac002dbd15af3e64e68e9
   cortical-tiles:
     channels:
     - url: https://brainvisa.info/neuro-forge/
     - url: https://conda.anaconda.org/conda-forge/
+    indexes:
+    - https://pypi.org/simple
     packages:
       linux-64:
       - conda: https://brainvisa.info/neuro-forge/linux-64/anatomist-6.0.18-py311.conda
@@ -1958,6 +1968,9 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/xlwt-1.3.0-py_1.tar.bz2
       - conda: https://conda.anaconda.org/conda-forge/noarch/xvfbwrapper-0.2.38-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
+      - pypi: ./
+      - pypi: ./external/cortical_tiles
+      - pypi: git+https://github.com/neurospin/champollion_utils.git?tag=v0.5.0#43254fd8cbcf6de0b49ac002dbd15af3e64e68e9
       linux-64-cuda12:
       - conda: https://brainvisa.info/neuro-forge/linux-64/anatomist-6.0.18-py311.conda
       - conda: https://brainvisa.info/neuro-forge/linux-64/axon-6.0.14-py311.conda
@@ -2457,6 +2470,9 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/xlwt-1.3.0-py_1.tar.bz2
       - conda: https://conda.anaconda.org/conda-forge/noarch/xvfbwrapper-0.2.38-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
+      - pypi: ./
+      - pypi: ./external/cortical_tiles
+      - pypi: git+https://github.com/neurospin/champollion_utils.git?tag=v0.5.0#43254fd8cbcf6de0b49ac002dbd15af3e64e68e9
       linux-64-cuda13:
       - conda: https://brainvisa.info/neuro-forge/linux-64/anatomist-6.0.18-py311.conda
       - conda: https://brainvisa.info/neuro-forge/linux-64/axon-6.0.14-py311.conda
@@ -2956,10 +2972,15 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/xlwt-1.3.0-py_1.tar.bz2
       - conda: https://conda.anaconda.org/conda-forge/noarch/xvfbwrapper-0.2.38-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
+      - pypi: ./
+      - pypi: ./external/cortical_tiles
+      - pypi: git+https://github.com/neurospin/champollion_utils.git?tag=v0.5.0#43254fd8cbcf6de0b49ac002dbd15af3e64e68e9
   default:
     channels:
     - url: https://brainvisa.info/neuro-forge/
     - url: https://conda.anaconda.org/conda-forge/
+    indexes:
+    - https://pypi.org/simple
     packages:
       linux-64:
       - conda: https://brainvisa.info/neuro-forge/linux-64/anatomist-6.0.18-py311.conda
@@ -3606,6 +3627,10 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/xlwt-1.3.0-py_1.tar.bz2
       - conda: https://conda.anaconda.org/conda-forge/noarch/xvfbwrapper-0.2.38-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
+      - pypi: ./
+      - pypi: ./external/champollion_V1
+      - pypi: ./external/cortical_tiles
+      - pypi: git+https://github.com/neurospin/champollion_utils.git?tag=v0.5.0#43254fd8cbcf6de0b49ac002dbd15af3e64e68e9
       linux-64-cuda12:
       - conda: https://brainvisa.info/neuro-forge/linux-64/anatomist-6.0.18-py311.conda
       - conda: https://brainvisa.info/neuro-forge/linux-64/axon-6.0.14-py311.conda
@@ -4279,6 +4304,10 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/xlwt-1.3.0-py_1.tar.bz2
       - conda: https://conda.anaconda.org/conda-forge/noarch/xvfbwrapper-0.2.38-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
+      - pypi: ./
+      - pypi: ./external/champollion_V1
+      - pypi: ./external/cortical_tiles
+      - pypi: git+https://github.com/neurospin/champollion_utils.git?tag=v0.5.0#43254fd8cbcf6de0b49ac002dbd15af3e64e68e9
       linux-64-cuda13:
       - conda: https://brainvisa.info/neuro-forge/linux-64/anatomist-6.0.18-py311.conda
       - conda: https://brainvisa.info/neuro-forge/linux-64/axon-6.0.14-py311.conda
@@ -4953,6 +4982,10 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/xlwt-1.3.0-py_1.tar.bz2
       - conda: https://conda.anaconda.org/conda-forge/noarch/xvfbwrapper-0.2.38-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
+      - pypi: ./
+      - pypi: ./external/champollion_V1
+      - pypi: ./external/cortical_tiles
+      - pypi: git+https://github.com/neurospin/champollion_utils.git?tag=v0.5.0#43254fd8cbcf6de0b49ac002dbd15af3e64e68e9
   docs:
     channels:
     - url: https://conda.anaconda.org/conda-forge/
@@ -5028,6 +5061,8 @@ environments:
     channels:
     - url: https://brainvisa.info/neuro-forge/
     - url: https://conda.anaconda.org/conda-forge/
+    indexes:
+    - https://pypi.org/simple
     packages:
       linux-64:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/_openmp_mutex-4.5-8_kmp_llvm.conda
@@ -5397,6 +5432,9 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/urllib3-2.8.1-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/werkzeug-3.1.9-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
+      - pypi: ./
+      - pypi: ./external/champollion_V1
+      - pypi: git+https://github.com/neurospin/champollion_utils.git?tag=v0.5.0#43254fd8cbcf6de0b49ac002dbd15af3e64e68e9
       linux-64-cuda12:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/_openmp_mutex-4.5-8_kmp_llvm.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/aiohttp-3.14.5-py314h93e9acf_1.conda
@@ -5788,6 +5826,9 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/urllib3-2.8.1-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/werkzeug-3.1.9-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
+      - pypi: ./
+      - pypi: ./external/champollion_V1
+      - pypi: git+https://github.com/neurospin/champollion_utils.git?tag=v0.5.0#43254fd8cbcf6de0b49ac002dbd15af3e64e68e9
       linux-64-cuda13:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/_openmp_mutex-4.5-8_kmp_llvm.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/aiohttp-3.14.5-py314h93e9acf_1.conda
@@ -6185,10 +6226,15 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/urllib3-2.8.1-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/werkzeug-3.1.9-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
+      - pypi: ./
+      - pypi: ./external/champollion_V1
+      - pypi: git+https://github.com/neurospin/champollion_utils.git?tag=v0.5.0#43254fd8cbcf6de0b49ac002dbd15af3e64e68e9
   training:
     channels:
     - url: https://brainvisa.info/neuro-forge/
     - url: https://conda.anaconda.org/conda-forge/
+    indexes:
+    - https://pypi.org/simple
     packages:
       linux-64:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/_openmp_mutex-4.5-8_kmp_llvm.conda
@@ -6558,6 +6604,9 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/urllib3-2.8.1-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/werkzeug-3.1.9-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
+      - pypi: ./
+      - pypi: ./external/champollion_V1
+      - pypi: git+https://github.com/neurospin/champollion_utils.git?tag=v0.5.0#43254fd8cbcf6de0b49ac002dbd15af3e64e68e9
       linux-64-cuda12:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/_openmp_mutex-4.5-8_kmp_llvm.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/aiohttp-3.14.5-py314h93e9acf_1.conda
@@ -6949,6 +6998,9 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/urllib3-2.8.1-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/werkzeug-3.1.9-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
+      - pypi: ./
+      - pypi: ./external/champollion_V1
+      - pypi: git+https://github.com/neurospin/champollion_utils.git?tag=v0.5.0#43254fd8cbcf6de0b49ac002dbd15af3e64e68e9
       linux-64-cuda13:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/_openmp_mutex-4.5-8_kmp_llvm.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/aiohttp-3.14.5-py314h93e9acf_1.conda
@@ -7346,6 +7398,9 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/urllib3-2.8.1-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/werkzeug-3.1.9-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
+      - pypi: ./
+      - pypi: ./external/champollion_V1
+      - pypi: git+https://github.com/neurospin/champollion_utils.git?tag=v0.5.0#43254fd8cbcf6de0b49ac002dbd15af3e64e68e9
 packages:
 - conda: https://brainvisa.info/neuro-forge/linux-64/anatomist-6.0.18-py311.conda
   build_number: 0
@@ -7692,6 +7747,7 @@ packages:
   - llvm-openmp >=9.0.1
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - _openmp_mutex >=4.5
@@ -7714,6 +7770,8 @@ packages:
   - libgcc >=15
   - python_abi 3.11.* *_cp311
   license: MIT AND Apache-2.0
+  purls:
+  - pkg:pypi/aiohttp?source=compressed-mapping
   run_exports: {}
   size: 1245918
   timestamp: 1794518206962
@@ -7734,6 +7792,8 @@ packages:
   - __glibc >=2.17,<3.0.a0
   - python_abi 3.14.* *_cp314
   license: MIT AND Apache-2.0
+  purls:
+  - pkg:pypi/aiohttp?source=compressed-mapping
   run_exports: {}
   size: 1295490
   timestamp: 1794518206962
@@ -7745,6 +7805,7 @@ packages:
   - libgcc >=15
   license: LGPL-2.1-or-later
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - alsa-lib >=1.2.16.1,<1.3.0a0
@@ -7759,6 +7820,7 @@ packages:
   - __glibc >=2.17,<3.0.a0
   license: BSD-2-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - aom >=3.15.3,<3.16.0a0
@@ -7788,6 +7850,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/argon2-cffi-bindings?source=hash-mapping
   run_exports: {}
   size: 33925
   timestamp: 1795293352806
@@ -7802,6 +7866,7 @@ packages:
   - libglib >=2.68.1,<3.0a0
   license: LGPL-2.1-or-later
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - at-spi2-atk >=2.38.0,<3.0a0
@@ -7819,6 +7884,7 @@ packages:
   - xorg-libxtst
   license: LGPL-2.1-or-later
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - at-spi2-core >=2.40.3,<2.41.0a0
@@ -7835,6 +7901,7 @@ packages:
   - atk-1.0 2.38.0
   license: LGPL-2.0-or-later
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - atk-1.0 >=2.38.0
@@ -7853,6 +7920,7 @@ packages:
   - aws-c-common >=0.12.4,<0.12.5.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-c-auth >=0.9.1,<0.9.2.0a0
@@ -7871,6 +7939,7 @@ packages:
   - aws-c-io >=1.0.0,<1.1.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-c-auth >=1.0.0,<1.0.1.0a0
@@ -7889,6 +7958,7 @@ packages:
   - aws-c-http >=1.3.1,<1.4.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-c-auth >=1.1.0,<1.2.0a0
@@ -7904,6 +7974,7 @@ packages:
   - openssl >=3.5.1,<4.0a0
   license: Apache-2.0
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - aws-c-cal >=0.9.2,<0.9.3.0a0
@@ -7919,6 +7990,7 @@ packages:
   - aws-c-common >=1.0.7,<1.1.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-c-cal >=1.0.0,<1.1.0a0
@@ -7932,6 +8004,7 @@ packages:
   - libgcc >=14
   license: Apache-2.0
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - aws-c-common >=0.12.4,<0.12.5.0a0
@@ -7945,6 +8018,7 @@ packages:
   - __glibc >=2.17,<3.0.a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-c-common >=1.0.7,<1.1.0a0
@@ -7959,6 +8033,7 @@ packages:
   - aws-c-common >=0.12.4,<0.12.5.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-c-compression >=0.3.1,<0.3.2.0a0
@@ -7973,6 +8048,7 @@ packages:
   - aws-c-common >=1.0.7,<1.1.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-c-compression >=1.0.0,<1.1.0a0
@@ -7990,6 +8066,7 @@ packages:
   - aws-checksums >=0.2.7,<0.2.8.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-c-event-stream >=0.5.6,<0.5.7.0a0
@@ -8007,6 +8084,7 @@ packages:
   - aws-c-io >=1.0.0,<1.1.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-c-event-stream >=1.0.0,<1.1.0a0
@@ -8024,6 +8102,7 @@ packages:
   - aws-c-io >=1.1.4,<1.2.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-c-event-stream >=1.0.0,<1.1.0a0
@@ -8041,6 +8120,7 @@ packages:
   - aws-c-common >=0.12.4,<0.12.5.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-c-http >=0.10.4,<0.10.5.0a0
@@ -8058,6 +8138,7 @@ packages:
   - aws-c-common >=1.0.2,<1.1.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-c-http >=1.0.0,<1.1.0a0
@@ -8075,6 +8156,7 @@ packages:
   - aws-c-compression >=1.0.0,<1.1.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-c-http >=1.3.2,<1.4.0a0
@@ -8091,6 +8173,7 @@ packages:
   - aws-c-common >=0.12.4,<0.12.5.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-c-io >=0.22.0,<0.22.1.0a0
@@ -8107,6 +8190,7 @@ packages:
   - aws-c-cal >=1.0.0,<1.0.1.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-c-io >=1.0.0,<1.1.0a0
@@ -8123,6 +8207,7 @@ packages:
   - s2n >=1.7.15,<1.7.16.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-c-io >=1.1.4,<1.2.0a0
@@ -8139,6 +8224,7 @@ packages:
   - aws-c-http >=0.10.4,<0.10.5.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-c-mqtt >=0.13.3,<0.13.4.0a0
@@ -8155,6 +8241,7 @@ packages:
   - aws-c-common >=1.0.2,<1.1.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-c-mqtt >=1.0.0,<1.1.0a0
@@ -8171,6 +8258,7 @@ packages:
   - aws-c-http >=1.3.1,<1.4.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-c-mqtt >=1.1.5,<1.2.0a0
@@ -8191,6 +8279,7 @@ packages:
   - aws-c-cal >=0.9.2,<0.9.3.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-c-s3 >=0.8.6,<0.8.7.0a0
@@ -8211,6 +8300,7 @@ packages:
   - aws-c-common >=1.0.2,<1.1.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-c-s3 >=1.1.3,<1.2.0a0
@@ -8231,6 +8321,7 @@ packages:
   - aws-checksums >=1.0.1,<1.0.2.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-c-s3 >=1.5.3,<1.6.0a0
@@ -8245,6 +8336,7 @@ packages:
   - aws-c-common >=0.12.4,<0.12.5.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-c-sdkutils >=0.2.4,<0.2.5.0a0
@@ -8259,6 +8351,7 @@ packages:
   - aws-c-common >=1.0.7,<1.1.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-c-sdkutils >=1.0.1,<1.1.0a0
@@ -8273,6 +8366,7 @@ packages:
   - aws-c-common >=0.12.4,<0.12.5.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-checksums >=0.2.7,<0.2.8.0a0
@@ -8287,6 +8381,7 @@ packages:
   - aws-c-common >=1.0.7,<1.1.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-checksums >=1.0.1,<1.0.2.0a0
@@ -8311,6 +8406,7 @@ packages:
   - aws-c-auth >=0.9.1,<0.9.2.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-crt-cpp >=0.34.4,<0.34.5.0a0
@@ -8334,6 +8430,7 @@ packages:
   - aws-c-auth >=1.0.0,<1.0.1.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-crt-cpp >=0.43.8,<0.43.9.0a0
@@ -8357,6 +8454,7 @@ packages:
   - aws-c-sdkutils >=1.0.1,<1.1.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-crt-cpp >=0.43.9,<0.43.10.0a0
@@ -8376,6 +8474,7 @@ packages:
   - libzlib >=1.3.1,<2.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-sdk-cpp >=1.11.606,<1.11.607.0a0
@@ -8395,6 +8494,7 @@ packages:
   - aws-c-event-stream >=1.0.0,<1.1.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-sdk-cpp >=1.11.905,<1.11.906.0a0
@@ -8414,6 +8514,7 @@ packages:
   - aws-c-common >=1.0.7,<1.1.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - aws-sdk-cpp >=1.11.931,<1.11.932.0a0
@@ -8430,6 +8531,7 @@ packages:
   - openssl >=3.5.2,<4.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - azure-core-cpp >=1.16.0,<1.16.1.0a0
@@ -8446,6 +8548,7 @@ packages:
   - openssl >=3.5.5,<4.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - azure-core-cpp >=1.16.3,<1.16.4.0a0
@@ -8462,6 +8565,7 @@ packages:
   - openssl >=3.5.10,<4.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - azure-core-cpp >=1.16.5,<1.16.6.0a0
@@ -8478,6 +8582,7 @@ packages:
   - openssl >=3.5.1,<4.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - azure-identity-cpp >=1.12.0,<1.12.1.0a0
@@ -8494,6 +8599,7 @@ packages:
   - openssl >=3.5.7,<4.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - azure-identity-cpp >=1.13.3,<1.13.4.0a0
@@ -8510,6 +8616,7 @@ packages:
   - openssl >=3.5.10,<4.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - azure-identity-cpp >=1.13.3,<1.13.4.0a0
@@ -8526,6 +8633,7 @@ packages:
   - libstdcxx >=14
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - azure-storage-blobs-cpp >=12.14.0,<12.14.1.0a0
@@ -8542,6 +8650,7 @@ packages:
   - libstdcxx >=14
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - azure-storage-blobs-cpp >=12.18.0,<12.18.1.0a0
@@ -8559,6 +8668,7 @@ packages:
   - libstdcxx >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - azure-storage-blobs-cpp >=12.19.1,<12.19.2.0a0
@@ -8576,6 +8686,7 @@ packages:
   - openssl >=3.5.1,<4.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - azure-storage-common-cpp >=12.10.0,<12.10.1.0a0
@@ -8594,6 +8705,7 @@ packages:
   - openssl >=3.5.7,<4.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - azure-storage-common-cpp >=12.14.0,<12.14.1.0a0
@@ -8612,6 +8724,7 @@ packages:
   - openssl >=3.5.10,<4.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - azure-storage-common-cpp >=12.15.0,<12.15.1.0a0
@@ -8629,6 +8742,7 @@ packages:
   - libstdcxx >=14
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - azure-storage-files-datalake-cpp >=12.12.0,<12.12.1.0a0
@@ -8646,6 +8760,7 @@ packages:
   - libstdcxx >=14
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - azure-storage-files-datalake-cpp >=12.16.0,<12.16.1.0a0
@@ -8663,6 +8778,7 @@ packages:
   - libstdcxx >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - azure-storage-files-datalake-cpp >=12.17.0,<12.17.1.0a0
@@ -8680,6 +8796,8 @@ packages:
   - __glibc >=2.17
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/bcrypt?source=hash-mapping
   run_exports: {}
   size: 279167
   timestamp: 1796376965072
@@ -8692,6 +8810,7 @@ packages:
   - zstd >=1.5.7,<1.6.0a0
   license: GPL-3.0-only
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 3706604
   timestamp: 1791565481839
@@ -8708,6 +8827,7 @@ packages:
   - zstd >=1.5.7,<1.6.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - blosc >=1.21.7,<2.0a0
@@ -8739,6 +8859,7 @@ packages:
   - numpy >=1.19,<3
   - python_abi 3.11.* *_cp311
   license: BSL-1.0
+  purls: []
   run_exports: {}
   size: 18243
   timestamp: 1722290444068
@@ -8753,6 +8874,7 @@ packages:
   - xz >=5.2.6,<6.0a0
   - zstd >=1.5.6,<1.6.0a0
   license: BSL-1.0
+  purls: []
   run_exports: {}
   size: 18122
   timestamp: 1722289881184
@@ -8767,6 +8889,7 @@ packages:
   - libgcc >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libbrotlicommon >=1.1.1,<1.2.0a0
@@ -8785,6 +8908,7 @@ packages:
   - libgcc >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libbrotlicommon >=1.2.1,<1.3.0a0
@@ -8802,6 +8926,7 @@ packages:
   - libgcc >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports: {}
   size: 20078
   timestamp: 1793084483461
@@ -8815,6 +8940,7 @@ packages:
   - libgcc >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports: {}
   size: 21856
   timestamp: 1794870585668
@@ -8830,6 +8956,7 @@ packages:
   - libstdcxx >=14
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - brunsli >=0.1,<1.0a0
@@ -8857,6 +8984,7 @@ packages:
   - libgcc >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - c-ares >=1.34.9,<2.0a0
@@ -8874,6 +9002,7 @@ packages:
   - zstd >=1.5.7,<1.6.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - c-blosc2 >=2.22.0,<2.23.0a0
@@ -8902,6 +9031,7 @@ packages:
   - xorg-libxext >=1.3.6,<2.0a0
   - xorg-libxrender >=0.9.12,<0.10.0a0
   license: LGPL-2.1-only or MPL-1.1
+  purls: []
   run_exports:
     weak:
     - cairo >=1.18.4,<2.0a0
@@ -8931,6 +9061,7 @@ packages:
   - xorg-libxext >=1.3.7,<2.0a0
   - xorg-libxrender >=0.9.12,<0.10.0a0
   license: LGPL-2.1-only or MPL-1.1
+  purls: []
   run_exports:
     weak:
     - cairo >=1.18.6,<2.0a0
@@ -8960,6 +9091,7 @@ packages:
   - xorg-libxext >=1.3.7,<2.0a0
   - xorg-libxrender >=0.9.13,<0.10.0a0
   license: LGPL-2.1-only OR MPL-1.1
+  purls: []
   run_exports:
     weak:
     - cairo >=1.18.6,<2.0a0
@@ -8977,6 +9109,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/cffi?source=hash-mapping
   run_exports: {}
   size: 304057
   timestamp: 1758716282627
@@ -8989,6 +9123,7 @@ packages:
   - libstdcxx >=15
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - charls >=2.4.5,<2.5.0a0
@@ -9006,6 +9141,8 @@ packages:
   - cpython >=3.9
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/charset-normalizer?source=compressed-mapping
   run_exports: {}
   size: 212812
   timestamp: 1795433160219
@@ -9016,6 +9153,7 @@ packages:
   - gcc_impl_linux-64 >=14.4.0,<14.4.1.0a0
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 34048
   timestamp: 1797027089054
@@ -9026,6 +9164,7 @@ packages:
   - gcc_impl_linux-64 >=15.3.0,<15.3.1.0a0
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 34121
   timestamp: 1797027135246
@@ -9036,6 +9175,7 @@ packages:
   - gcc_impl_linux-64 >=16.2.0,<16.2.1.0a0
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 34110
   timestamp: 1797027131445
@@ -9051,6 +9191,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/contourpy?source=hash-mapping
   run_exports: {}
   size: 320553
   timestamp: 1769155975008
@@ -9066,6 +9208,8 @@ packages:
   - python_abi 3.14.* *_cp314
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/contourpy?source=compressed-mapping
   run_exports: {}
   size: 331812
   timestamp: 1796289286089
@@ -9079,6 +9223,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/coverage?source=hash-mapping
   run_exports: {}
   size: 440011
   timestamp: 1797266816491
@@ -9097,6 +9243,8 @@ packages:
   constrains:
   - __glibc >=2.17
   license: Apache-2.0 AND BSD-3-Clause AND PSF-2.0 AND MIT
+  purls:
+  - pkg:pypi/cryptography?source=compressed-mapping
   run_exports: {}
   size: 1864512
   timestamp: 1796389210509
@@ -9106,6 +9254,7 @@ packages:
   depends:
   - cuda-version >=12.9,<12.10.0a0
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 29138
   timestamp: 1753975252445
@@ -9115,6 +9264,7 @@ packages:
   depends:
   - cuda-version >=13.5,<13.6.0a0
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 35253
   timestamp: 1796908747879
@@ -9128,6 +9278,7 @@ packages:
   - libgcc >=13
   - libstdcxx >=13
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 23242
   timestamp: 1749218416505
@@ -9141,6 +9292,7 @@ packages:
   - libgcc >=15
   - libstdcxx >=15
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 28137
   timestamp: 1796881985402
@@ -9154,6 +9306,7 @@ packages:
   - libgcc >=14
   - libstdcxx >=14
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 245074
   timestamp: 1761107448598
@@ -9167,6 +9320,7 @@ packages:
   - libgcc >=15
   - libstdcxx >=15
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 272550
   timestamp: 1796883287003
@@ -9179,6 +9333,7 @@ packages:
   - libgcc >=14
   - libstdcxx >=14
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 1854034
   timestamp: 1784664104747
@@ -9191,6 +9346,7 @@ packages:
   - libgcc >=15
   - libstdcxx >=15
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 2028514
   timestamp: 1796904751096
@@ -9207,6 +9363,7 @@ packages:
   constrains:
   - gcc_impl_linux-64 >=6,<15.0a0
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 27380012
   timestamp: 1753975454194
@@ -9223,6 +9380,7 @@ packages:
   constrains:
   - gcc_impl_linux-64 >=6,<16.0a0
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 36116515
   timestamp: 1796908858917
@@ -9235,6 +9393,7 @@ packages:
   - libgcc >=14
   - libstdcxx >=14
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 5518360
   timestamp: 1761098730432
@@ -9247,6 +9406,7 @@ packages:
   - libgcc >=15
   - libstdcxx >=15
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 5105163
   timestamp: 1796858158666
@@ -9259,6 +9419,7 @@ packages:
   - libgcc >=14
   - libstdcxx >=14
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 67168282
   timestamp: 1760723629347
@@ -9271,6 +9432,7 @@ packages:
   - libgcc >=15
   - libstdcxx >=15
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 43849937
   timestamp: 1796888642534
@@ -9283,6 +9445,7 @@ packages:
   - libgcc >=14
   - libstdcxx >=14
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 29436
   timestamp: 1761098820386
@@ -9295,6 +9458,7 @@ packages:
   - libgcc >=15
   - libstdcxx >=15
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 37835
   timestamp: 1796891088476
@@ -9306,6 +9470,7 @@ packages:
   - cuda-version >=12.9,<12.10.0a0
   - libgcc >=12
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 24246736
   timestamp: 1753975332907
@@ -9317,6 +9482,7 @@ packages:
   - cuda-version >=13.5,<13.6.0a0
   - libgcc >=14
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 31288505
   timestamp: 1796908787959
@@ -9364,6 +9530,7 @@ packages:
   - openssl >=3.5.10,<4.0a0
   license: BSD-3-Clause-Attribution
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - cyrus-sasl >=2.1.28,<3.0a0
@@ -9390,6 +9557,7 @@ packages:
   - libglib >=2.70.2,<3.0a0
   license: GPL-2.0-or-later
   license_family: GPL
+  purls: []
   run_exports:
     weak:
     - dbus >=1.13.6,<2.0a0
@@ -9406,6 +9574,7 @@ packages:
   - libzlib >=1.3.2,<2.0a0
   - libglib >=2.88.3,<3.0a0
   license: AFL-2.1 OR GPL-2.0-or-later
+  purls: []
   run_exports:
     weak:
     - dbus >=1.16.2,<2.0a0
@@ -9425,6 +9594,7 @@ packages:
   - openssl >=3.5.1,<4.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - dcmtk >=3.6.9,<3.7.0a0
@@ -9441,6 +9611,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/debugpy?source=compressed-mapping
   run_exports: {}
   size: 2752407
   timestamp: 1793558449470
@@ -9453,6 +9625,7 @@ packages:
   - libstdcxx >=13
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - double-conversion >=3.3.1,<3.4.0a0
@@ -9467,6 +9640,7 @@ packages:
   - libstdcxx >=15
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - double-conversion >=3.4.0,<3.5.0a0
@@ -9492,6 +9666,7 @@ packages:
   - xorg-libxxf86vm >=1.1.7,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - epoxy >=1.5.10,<1.6.0a0
@@ -9506,6 +9681,7 @@ packages:
   - libgcc >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libexpat >=2.11.0,<3.0a0
@@ -9521,6 +9697,7 @@ packages:
   - libstdcxx-ng >=12
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports: {}
   size: 2104511
   timestamp: 1693913657510
@@ -9533,6 +9710,7 @@ packages:
   - libstdcxx >=14
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - fmt >=12.1.0,<12.2.0a0
@@ -9551,6 +9729,7 @@ packages:
   - libzlib >=1.3.1,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - fontconfig >=2.17.1,<3.0a0
@@ -9570,6 +9749,7 @@ packages:
   - libzlib >=1.3.2,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - fontconfig >=2.18.4,<3.0a0
@@ -9589,6 +9769,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/fonttools?source=compressed-mapping
   run_exports: {}
   size: 3977367
   timestamp: 1796332067744
@@ -9604,6 +9786,8 @@ packages:
   - python_abi 3.14.* *_cp314
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/fonttools?source=compressed-mapping
   run_exports: {}
   size: 4013532
   timestamp: 1796332067744
@@ -9614,6 +9798,7 @@ packages:
   - libfreetype 2.15.0 ha770c72_0
   - libfreetype6 2.15.0 h5e6c136_0
   license: GPL-2.0-only OR FTL
+  purls: []
   run_exports:
     weak:
     - libfreetype >=2.15.0
@@ -9627,6 +9812,7 @@ packages:
   - __glibc >=2.17,<3.0.a0
   - libgcc >=15
   license: LGPL-2.1-or-later
+  purls: []
   run_exports:
     weak:
     - fribidi >=1.0.18,<2.0a0
@@ -9643,6 +9829,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/frozenlist?source=hash-mapping
   run_exports: {}
   size: 61626
   timestamp: 1792669247092
@@ -9657,6 +9845,8 @@ packages:
   - python_abi 3.14.* *_cp314
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/frozenlist?source=compressed-mapping
   run_exports: {}
   size: 61417
   timestamp: 1792669350219
@@ -9668,6 +9858,7 @@ packages:
   - gcc_impl_linux-64 14.4.0 h7dae3fa_8
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports: {}
   size: 30840
   timestamp: 1797027196555
@@ -9679,6 +9870,7 @@ packages:
   - gcc_impl_linux-64 15.3.0 h56f04ad_8
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports: {}
   size: 30876
   timestamp: 1797027246451
@@ -9690,6 +9882,7 @@ packages:
   - gcc_impl_linux-64 16.2.0 hf10c6be_8
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports: {}
   size: 30863
   timestamp: 1797027228080
@@ -9707,6 +9900,7 @@ packages:
   - sysroot_linux-64
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 79623808
   timestamp: 1797026961695
@@ -9724,6 +9918,7 @@ packages:
   - sysroot_linux-64
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 81504688
   timestamp: 1797027028484
@@ -9741,6 +9936,7 @@ packages:
   - sysroot_linux-64
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 86642847
   timestamp: 1797027037215
@@ -9755,6 +9951,7 @@ packages:
   - libtiff >=4.6.0,<4.8.0a0
   license: LGPL-2.1-or-later
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - gdk-pixbuf >=2.42.12,<3.0a0
@@ -9769,6 +9966,7 @@ packages:
   - libgcc >=15
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - gflags >=2.3.1,<2.4.0a0
@@ -9784,6 +9982,7 @@ packages:
   - gfortran_impl_linux-64 14.4.0 he75539a_8
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports: {}
   size: 30325
   timestamp: 1797027209999
@@ -9797,6 +9996,7 @@ packages:
   - gfortran_impl_linux-64 15.3.0 h27ced10_8
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports: {}
   size: 30372
   timestamp: 1797027258731
@@ -9810,6 +10010,7 @@ packages:
   - gfortran_impl_linux-64 16.2.0 hf930d89_8
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports: {}
   size: 30245
   timestamp: 1797027240248
@@ -9824,6 +10025,7 @@ packages:
   - sysroot_linux-64
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 18918140
   timestamp: 1797027131949
@@ -9838,6 +10040,7 @@ packages:
   - sysroot_linux-64
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 20618598
   timestamp: 1797027181872
@@ -9852,6 +10055,7 @@ packages:
   - sysroot_linux-64
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 21109429
   timestamp: 1797027173185
@@ -9863,6 +10067,7 @@ packages:
   - libgcc >=14
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - giflib >=5.2.2,<5.3.0a0
@@ -9876,6 +10081,7 @@ packages:
   - __glibc >=2.17,<3.0.a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - giflib >=6.1.3,<6.2.0a0
@@ -9895,6 +10101,7 @@ packages:
   - pcre2 >=10.44,<10.45.0a0
   - perl 5.*
   license: GPL-2.0-or-later and LGPL-2.1-or-later
+  purls: []
   run_exports: {}
   size: 10702380
   timestamp: 1742298221381
@@ -9908,6 +10115,7 @@ packages:
   - packaging
   - python *
   license: LGPL-2.1-or-later
+  purls: []
   run_exports:
     weak:
     - libglib >=2.84.1,<3.0a0
@@ -9922,6 +10130,7 @@ packages:
   - libglib ==2.90.2 hb382ddc_0
   - glib-tools ==2.90.2 hd6da7f6_0
   license: LGPL-2.1-or-later
+  purls: []
   run_exports:
     weak:
     - libglib >=2.90.2,<3.0a0
@@ -9935,6 +10144,7 @@ packages:
   - libgcc >=13
   - libglib 2.84.1 h2ff4ddf_0
   license: LGPL-2.1-or-later
+  purls: []
   run_exports: {}
   size: 116281
   timestamp: 1743773813311
@@ -9947,6 +10157,7 @@ packages:
   - libgcc >=15
   - __glibc >=2.17,<3.0.a0
   license: LGPL-2.1-or-later
+  purls: []
   run_exports: {}
   size: 238683
   timestamp: 1795787794503
@@ -9960,6 +10171,7 @@ packages:
   - libstdcxx >=15
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - glog >=0.7.1,<0.8.0a0
@@ -9973,6 +10185,7 @@ packages:
   - libgcc >=14
   - libstdcxx >=14
   license: GPL-2.0-or-later OR LGPL-3.0-or-later
+  purls: []
   run_exports:
     weak:
     - gmp >=6.3.0,<7.0a0
@@ -9991,6 +10204,8 @@ packages:
   - mpfr >=4.2.2,<5.0a0
   license: LGPL-3.0-or-later
   license_family: LGPL
+  purls:
+  - pkg:pypi/gmpy2?source=hash-mapping
   run_exports: {}
   size: 312760
   timestamp: 1795317172221
@@ -10007,6 +10222,8 @@ packages:
   - python_abi 3.14.* *_cp314
   license: LGPL-3.0-or-later
   license_family: LGPL
+  purls:
+  - pkg:pypi/gmpy2?source=compressed-mapping
   run_exports: {}
   size: 327773
   timestamp: 1795317174281
@@ -10019,6 +10236,7 @@ packages:
   - libgcc >=14
   license: LGPL-2.0-or-later
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - graphite2 >=1.3.15,<2.0a0
@@ -10046,6 +10264,7 @@ packages:
   - pango >=1.56.1,<2.0a0
   license: EPL-1.0
   license_family: Other
+  purls: []
   run_exports:
     weak:
     - graphviz >=12.2.1,<13.0a0
@@ -10064,6 +10283,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/grpcio?source=hash-mapping
   run_exports: {}
   size: 894164
   timestamp: 1761058803529
@@ -10083,6 +10304,8 @@ packages:
   - typing-extensions >=4.12,<5
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/grpcio?source=hash-mapping
   run_exports: {}
   size: 1048217
   timestamp: 1793866518114
@@ -10102,6 +10325,8 @@ packages:
   - typing-extensions >=4.12,<5
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/grpcio?source=hash-mapping
   run_exports: {}
   size: 1064415
   timestamp: 1796396315378
@@ -10135,6 +10360,7 @@ packages:
   - xorg-libxxf86vm >=1.1.6,<2.0a0
   license: LGPL-2.0-or-later
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - gst-plugins-base >=1.24.11,<1.25.0a0
@@ -10173,6 +10399,7 @@ packages:
   - libogg >=1.3.5,<1.4.0a0
   license: LGPL-2.0-or-later
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - gst-plugins-base >=1.28.10,<1.29.0a0
@@ -10211,6 +10438,7 @@ packages:
   - gstreamer >=1.28.9,<1.29.0a0
   license: LGPL-2.0-or-later
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - gst-plugins-base >=1.28.9,<1.29.0a0
@@ -10229,6 +10457,7 @@ packages:
   - libzlib >=1.3.1,<2.0a0
   license: LGPL-2.0-or-later
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - gstreamer >=1.24.11,<1.25.0a0
@@ -10247,6 +10476,7 @@ packages:
   - libzlib >=1.3.2,<2.0a0
   license: LGPL-2.0-or-later
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - gstreamer >=1.28.10,<1.29.0a0
@@ -10265,6 +10495,7 @@ packages:
   - libglib >=2.90.0,<3.0a0
   license: LGPL-2.0-or-later
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - gstreamer >=1.28.9,<1.29.0a0
@@ -10308,6 +10539,7 @@ packages:
   - xorg-libxrender >=0.9.12,<0.10.0a0
   license: LGPL-2.0-or-later
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - gtk3 >=3.24.43,<4.0a0
@@ -10323,6 +10555,7 @@ packages:
   - libstdcxx-ng >=12
   license: LGPL-2.0-or-later
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - gts >=0.7.6,<0.8.0a0
@@ -10346,6 +10579,7 @@ packages:
   - libzlib >=1.3.1,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - harfbuzz >=11.2.1
@@ -10361,6 +10595,7 @@ packages:
   - libzlib >=1.3.2,<2.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - hdf4 >=4.2.15,<4.2.16.0a0
@@ -10381,6 +10616,7 @@ packages:
   - openssl >=3.4.0,<4.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - hdf5 >=1.14.3,<1.14.4.0a0
@@ -10401,6 +10637,8 @@ packages:
   - __glibc >=2.17
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/hf-xet?source=compressed-mapping
   run_exports: {}
   size: 3509330
   timestamp: 1796752299635
@@ -10409,6 +10647,7 @@ packages:
   md5: bd55e24a51101bcdc51e2c7c8850b333
   license: GPL-2.0-or-later
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 15246
   timestamp: 1794120683401
@@ -10426,6 +10665,8 @@ packages:
   constrains:
   - __glibc >=2.17
   license: MPL-2.0
+  purls:
+  - pkg:pypi/hypothesis?source=hash-mapping
   run_exports: {}
   size: 938126
   timestamp: 1797409328823
@@ -10438,6 +10679,7 @@ packages:
   - libstdcxx-ng >=12
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - icu >=75.1,<76.0a0
@@ -10467,6 +10709,7 @@ packages:
   - libgcc >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - icu >=79.1,<80.0a0
@@ -10513,6 +10756,8 @@ packages:
   - zstd >=1.5.7,<1.6.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/imagecodecs?source=hash-mapping
   run_exports: {}
   size: 1965330
   timestamp: 1761756445208
@@ -10523,6 +10768,7 @@ packages:
   - libgcc-ng >=12
   license: BSD-2-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - jxrlib >=1.1,<1.2.0a0
@@ -10535,6 +10781,7 @@ packages:
   - __glibc >=2.17,<3.0.a0
   - libgcc >=15
   license: LGPL-2.1-or-later
+  purls: []
   run_exports:
     weak:
     - keyutils >=1.6.3,<2.0a0
@@ -10551,6 +10798,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/kiwisolver?source=compressed-mapping
   run_exports: {}
   size: 76633
   timestamp: 1796311529757
@@ -10565,6 +10814,8 @@ packages:
   - python_abi 3.14.* *_cp314
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/kiwisolver?source=compressed-mapping
   run_exports: {}
   size: 75711
   timestamp: 1796311532341
@@ -10587,6 +10838,8 @@ packages:
   - __glibc >=2.17
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/kornia-rs?source=hash-mapping
   run_exports: {}
   size: 2182980
   timestamp: 1746638071707
@@ -10607,6 +10860,8 @@ packages:
   - __glibc >=2.17
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/kornia-rs?source=hash-mapping
   run_exports: {}
   size: 3755618
   timestamp: 1795055403277
@@ -10622,6 +10877,7 @@ packages:
   - openssl >=3.3.1,<4.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - krb5 >=1.21.3,<1.22.0a0
@@ -10639,6 +10895,7 @@ packages:
   - openssl >=3.5.10,<4.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - krb5 >=1.22.3,<1.23.0a0
@@ -10653,6 +10910,7 @@ packages:
   - mpg123 >=1.34.1,<1.35.0a0
   license: LGPL-2.0-only
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - lame >=4.0,<4.1.0a0
@@ -10668,6 +10926,7 @@ packages:
   - libtiff >=4.7.2,<4.8.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - lcms2 >=2.20,<3.0a0
@@ -10682,6 +10941,7 @@ packages:
   - binutils_impl_linux-64 2.46.1
   license: GPL-3.0-only
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 745094
   timestamp: 1791565433030
@@ -10709,6 +10969,7 @@ packages:
   - binutils_impl_linux-64 2.46.1
   license: GPL-3.0-only
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 742109
   timestamp: 1791565468810
@@ -10721,6 +10982,7 @@ packages:
   - libstdcxx >=15
   license: Apache-2.0
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - lerc >=4.3.0,<5.0a0
@@ -10756,6 +11018,7 @@ packages:
   - abseil-cpp =20250512.1
   license: Apache-2.0
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - libabseil >=20250512.1,<20250513.0a0
@@ -10774,6 +11037,7 @@ packages:
   - libabseil-static =20260526.0=cxx17*
   license: Apache-2.0
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - libabseil >=20260526.0,<20260527.0a0
@@ -10792,6 +11056,7 @@ packages:
   - libabseil-static =20260817.0=cxx17*
   license: Apache-2.0
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - libabseil >=20260817.0,<20260818.0a0
@@ -10807,6 +11072,7 @@ packages:
   - libstdcxx >=15
   license: BSD-2-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libaec >=1.1.8,<2.0a0
@@ -10847,6 +11113,7 @@ packages:
   - parquet-cpp <0.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libarrow >=21.0.0,<21.1.0a0
@@ -10887,6 +11154,7 @@ packages:
   - parquet-cpp <0.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libarrow >=26.0.0,<26.1.0a0
@@ -10928,6 +11196,7 @@ packages:
   - parquet-cpp <0.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libarrow >=26.0.1,<26.1.0a0
@@ -10945,6 +11214,7 @@ packages:
   - libstdcxx >=14
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libarrow-acero >=21.0.0,<21.1.0a0
@@ -10962,6 +11232,7 @@ packages:
   - libstdcxx >=15
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libarrow-acero >=26.0.0,<26.1.0a0
@@ -10979,6 +11250,7 @@ packages:
   - libstdcxx >=15
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libarrow-acero >=26.0.1,<26.1.0a0
@@ -10998,6 +11270,7 @@ packages:
   - re2
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libarrow-compute >=21.0.0,<21.1.0a0
@@ -11017,6 +11290,7 @@ packages:
   - re2
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libarrow-compute >=26.0.0,<26.1.0a0
@@ -11036,6 +11310,7 @@ packages:
   - re2
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libarrow-compute >=26.0.1,<26.1.0a0
@@ -11055,6 +11330,7 @@ packages:
   - libstdcxx >=14
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libarrow-dataset >=21.0.0,<21.1.0a0
@@ -11074,6 +11350,7 @@ packages:
   - libstdcxx >=15
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libarrow-dataset >=26.0.0,<26.1.0a0
@@ -11093,6 +11370,7 @@ packages:
   - libstdcxx >=15
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libarrow-dataset >=26.0.1,<26.1.0a0
@@ -11111,6 +11389,7 @@ packages:
   - libstdcxx >=15
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libarrow-s3 >=26.0.0,<26.1.0a0
@@ -11129,6 +11408,7 @@ packages:
   - libstdcxx >=15
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libarrow-s3 >=26.0.1,<26.1.0a0
@@ -11150,6 +11430,7 @@ packages:
   - libstdcxx >=14
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libarrow-substrait >=21.0.0,<21.1.0a0
@@ -11171,6 +11452,7 @@ packages:
   - libstdcxx >=15
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libarrow-substrait >=26.0.0,<26.1.0a0
@@ -11192,6 +11474,7 @@ packages:
   - libstdcxx >=15
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libarrow-substrait >=26.0.1,<26.1.0a0
@@ -11209,6 +11492,7 @@ packages:
   - aom >=3.15.3,<3.16.0a0
   license: BSD-2-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libavif16 >=1.4.2,<2.0a0
@@ -11267,6 +11551,7 @@ packages:
   - blas_mkl_2
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libblas >=3.11.0,<4.0a0
@@ -11288,6 +11573,7 @@ packages:
   - blas_mkl_2
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libblas >=3.11.0,<4.0a0
@@ -11301,6 +11587,7 @@ packages:
   - libstdcxx-ng >=9.4.0
   license: LGPL-3.0-or-later
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - libblitz >=1.0.2,<1.0.3.0a0
@@ -11321,6 +11608,7 @@ packages:
   constrains:
   - boost-cpp =1.85.0
   license: BSL-1.0
+  purls: []
   run_exports: {}
   size: 2869710
   timestamp: 1722289756758
@@ -11333,6 +11621,7 @@ packages:
   constrains:
   - boost-cpp =1.85.0
   license: BSL-1.0
+  purls: []
   run_exports:
     weak:
     - libboost >=1.85.0,<1.86.0a0
@@ -11344,6 +11633,7 @@ packages:
   constrains:
   - boost-cpp =1.85.0
   license: BSL-1.0
+  purls: []
   run_exports: {}
   size: 13961521
   timestamp: 1722289776587
@@ -11361,6 +11651,7 @@ packages:
   - py-boost <0.0a0
   - boost =1.85.0
   license: BSL-1.0
+  purls: []
   run_exports: {}
   size: 123662
   timestamp: 1722290220424
@@ -11377,6 +11668,7 @@ packages:
   - py-boost <0.0a0
   - boost =1.85.0
   license: BSL-1.0
+  purls: []
   run_exports:
     weak:
     - libboost-python >=1.85.0,<1.86.0a0
@@ -11390,6 +11682,7 @@ packages:
   - libgcc >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libbrotlicommon >=1.1.1,<1.2.0a0
@@ -11403,6 +11696,7 @@ packages:
   - libgcc >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libbrotlicommon >=1.2.1,<1.3.0a0
@@ -11417,6 +11711,7 @@ packages:
   - libgcc >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libbrotlidec >=1.1.1,<1.2.0a0
@@ -11431,6 +11726,7 @@ packages:
   - libgcc >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libbrotlidec >=1.2.1,<1.3.0a0
@@ -11445,6 +11741,7 @@ packages:
   - libgcc >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libbrotlienc >=1.1.1,<1.2.0a0
@@ -11459,6 +11756,7 @@ packages:
   - libgcc >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libbrotlienc >=1.2.1,<1.3.0a0
@@ -11472,6 +11770,7 @@ packages:
   - libgcc >=14
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libcap >=2.78,<2.79.0a0
@@ -11508,6 +11807,7 @@ packages:
   - blas_mkl
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libcblas >=3.11.0,<4.0a0
@@ -11527,6 +11827,7 @@ packages:
   - blas_mkl
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libcblas >=3.11.0,<4.0a0
@@ -11542,6 +11843,7 @@ packages:
   - libstdcxx >=15
   license: Apache-2.0 WITH LLVM-exception
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - libclang-cpp19.1 >=19.1.7,<19.2.0a0
@@ -11561,6 +11863,7 @@ packages:
   - libllvm23 >=23.1.6,<23.2.0a0
   license: Apache-2.0 WITH LLVM-exception
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libclang-cpp23.1 >=23.1.6,<23.2.0a0
@@ -11580,6 +11883,7 @@ packages:
   - libllvm23 >=23.1.7,<23.2.0a0
   license: Apache-2.0 WITH LLVM-exception
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libclang-cpp23.1 >=23.1.7,<23.2.0a0
@@ -11595,6 +11899,7 @@ packages:
   - libstdcxx >=14
   license: Apache-2.0 WITH LLVM-exception
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - libclang13 >=21.1.0
@@ -11615,6 +11920,7 @@ packages:
   - libllvm23 >=23.1.6,<23.2.0a0
   license: Apache-2.0 WITH LLVM-exception
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libclang13 >=23.1.6
@@ -11635,6 +11941,7 @@ packages:
   - libllvm23 >=23.1.7,<23.2.0a0
   license: Apache-2.0 WITH LLVM-exception
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libclang13 >=23.1.7
@@ -11649,6 +11956,7 @@ packages:
   - libstdcxx >=15
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libcrc32c >=1.1,<2.0a0
@@ -11664,6 +11972,7 @@ packages:
   - libgcc >=14
   - libstdcxx >=14
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 467672248
   timestamp: 1778771595911
@@ -11677,6 +11986,7 @@ packages:
   - libgcc >=15
   - libstdcxx >=15
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 374130414
   timestamp: 1796912140218
@@ -11694,6 +12004,7 @@ packages:
   constrains:
   - libcudnn-jit <0a
   license: LicenseRef-cuDNN-Software-License-Agreement
+  purls: []
   run_exports: {}
   size: 526823453
   timestamp: 1762823414388
@@ -11712,6 +12023,7 @@ packages:
   constrains:
   - libcudnn-jit <0a
   license: LicenseRef-cuDNN-Software-License-Agreement
+  purls: []
   run_exports: {}
   size: 437935310
   timestamp: 1796259791866
@@ -11747,6 +12059,7 @@ packages:
   - libcudss-commlayer-nccl 0.7.1.4 h4d09622_1
   - libcudss-commlayer-mpi 0.7.1.4 h09b4041_1
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 59974143
   timestamp: 1770671837721
@@ -11765,6 +12078,7 @@ packages:
   - libcudss-commlayer-nccl 0.7.1.4 hd557bf5_1
   - libcudss-commlayer-mpi 0.7.1.4 h6647138_1
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 62715991
   timestamp: 1770671835770
@@ -11783,6 +12097,7 @@ packages:
   - libcudss0 <0.0.0a0
   - libcudss-commlayer-nccl 0.8.0.10 h1b17935_0
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 89804166
   timestamp: 1780355350170
@@ -11802,6 +12117,7 @@ packages:
   - libcudss-commlayer-nccl 1.0.0.35 hfe31ae4_0
   - libcudss0 <0.0.0a0
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 143876498
   timestamp: 1792626854536
@@ -11832,6 +12148,7 @@ packages:
   - libgcc >=14
   - libstdcxx >=14
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 162080769
   timestamp: 1761098842719
@@ -11844,6 +12161,7 @@ packages:
   - libgcc >=15
   - libstdcxx >=15
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 131557765
   timestamp: 1796895158644
@@ -11857,6 +12175,7 @@ packages:
   - libstdcxx >=14
   - rdma-core >=59.0
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 969845
   timestamp: 1761098818759
@@ -11870,6 +12189,7 @@ packages:
   - libstdcxx >=15
   - rdma-core >=65.0
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 1199741
   timestamp: 1796915322731
@@ -11884,6 +12204,7 @@ packages:
   - libzlib >=1.3.1,<2.0a0
   license: Apache-2.0
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - libcups >=2.3.3,<2.4.0a0
@@ -11901,6 +12222,7 @@ packages:
   - openssl >=3.5.10,<4.0a0
   license: Apache-2.0
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - libcups >=2.4.21,<3.0a0
@@ -11915,6 +12237,7 @@ packages:
   - libgcc >=14
   - libstdcxx >=14
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 46221876
   timestamp: 1761098855347
@@ -11927,6 +12250,7 @@ packages:
   - libgcc >=15
   - libstdcxx >=15
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 43199259
   timestamp: 1796916040919
@@ -11944,6 +12268,7 @@ packages:
   - zstd >=1.5.7,<1.6.0a0
   license: curl
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libcurl >=8.18.0,<9.0a0
@@ -11964,6 +12289,7 @@ packages:
   - zstd >=1.5.7,<1.6.0a0
   license: curl
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libcurl >=8.23.0,<9.0a0
@@ -11984,6 +12310,7 @@ packages:
   - zstd >=1.6.0,<1.7.0a0
   license: curl
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libcurl >=8.24.0,<9.0a0
@@ -12001,6 +12328,7 @@ packages:
   - libnvjitlink >=12.9.86,<13.0a0
   - libstdcxx >=14
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 205149446
   timestamp: 1761098826989
@@ -12016,6 +12344,7 @@ packages:
   - libnvjitlink >=13.5.79,<14.0a0
   - libstdcxx >=15
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 245635927
   timestamp: 1796917396488
@@ -12029,6 +12358,7 @@ packages:
   - libnvjitlink >=12.9.86,<13.0a0
   - libstdcxx >=14
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 208846028
   timestamp: 1761069913328
@@ -12042,6 +12372,7 @@ packages:
   - libnvjitlink >=13.5.79,<14.0a0
   - libstdcxx >=15
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 111739917
   timestamp: 1796897819114
@@ -12053,6 +12384,7 @@ packages:
   - libgcc >=15
   license: BSD-2-Clause
   license_family: BSD
+  purls: []
   run_exports: {}
   size: 766287
   timestamp: 1795201606692
@@ -12077,6 +12409,7 @@ packages:
   - libgcc >=14
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libdeflate >=1.25,<1.26.0a0
@@ -12090,6 +12423,7 @@ packages:
   - libgcc >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libdeflate >=1.26,<1.27.0a0
@@ -12103,6 +12437,7 @@ packages:
   - libgcc >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libdeflate >=1.27,<1.28.0a0
@@ -12117,6 +12452,7 @@ packages:
   - libpciaccess >=0.19,<0.20.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libdrm >=2.4.134,<2.5.0a0
@@ -12132,6 +12468,7 @@ packages:
   - ncurses >=6.6,<7.0a0
   license: BSD-2-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libedit >=3.1.20260512,<3.2.0a0
@@ -12144,6 +12481,7 @@ packages:
   - __glibc >=2.17,<3.0.a0
   - libglvnd 1.7.1 ha4b6fd6_0
   license: LicenseRef-libglvnd
+  purls: []
   run_exports: {}
   size: 46948
   timestamp: 1797070285975
@@ -12156,6 +12494,7 @@ packages:
   - libgl-devel 1.7.1 ha4b6fd6_0
   - xorg-libx11
   license: LicenseRef-libglvnd
+  purls: []
   run_exports:
     weak:
     - libegl >=1.7.1,<2.0a0
@@ -12169,6 +12508,7 @@ packages:
   - __glibc >=2.17,<3.0.a0
   license: BSD-2-Clause OR GPL-2.0-or-later
   license_family: GPL
+  purls: []
   run_exports:
     weak:
     - libev >=4.33,<4.34.0a0
@@ -12183,6 +12523,7 @@ packages:
   - openssl >=3.5.8,<4.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libevent >=2.1.12,<2.1.13.0a0
@@ -12197,6 +12538,7 @@ packages:
   - openssl >=3.5.9,<4.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libevent >=2.1.13,<2.1.14.0a0
@@ -12212,6 +12554,7 @@ packages:
   - expat 2.11.0.*
   license: MIT
   license_family: MIT
+  purls: []
   run_exports: {}
   size: 83976
   timestamp: 1795647413550
@@ -12237,6 +12580,7 @@ packages:
   - libgcc >=13
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libffi >=3.4.6,<3.5.0a0
@@ -12267,6 +12611,7 @@ packages:
   - libstdcxx >=15
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libflac >=1.5.0,<1.6.0a0
@@ -12278,6 +12623,7 @@ packages:
   depends:
   - libfreetype6 >=2.15.0
   license: GPL-2.0-only OR FTL
+  purls: []
   run_exports: {}
   size: 8686
   timestamp: 1796236517929
@@ -12292,6 +12638,7 @@ packages:
   constrains:
   - freetype >=2.15.0
   license: GPL-2.0-only OR FTL
+  purls: []
   run_exports: {}
   size: 401958
   timestamp: 1796236517341
@@ -12321,6 +12668,7 @@ packages:
   - libgomp 16.2.0 he0feb66_8
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 1059928
   timestamp: 1797026972308
@@ -12331,6 +12679,7 @@ packages:
   - libgcc 16.2.0 ha9f2e26_8
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports:
     strong:
     - libgcc
@@ -12344,6 +12693,7 @@ packages:
   - libgcrypt-lib 1.12.5 h7cc23a3_0
   - libgcrypt-tools 1.12.5 h7cc23a3_0
   license: LGPL-2.1-or-later AND GPL-2.0-or-later
+  purls: []
   run_exports:
     weak:
     - libgcrypt-lib >=1.12.5,<2.0a0
@@ -12357,6 +12707,7 @@ packages:
   - libgcc >=15
   - libgcrypt-lib 1.12.5 h7cc23a3_0
   license: LGPL-2.1-or-later
+  purls: []
   run_exports:
     weak:
     - libgcrypt-lib >=1.12.5,<2.0a0
@@ -12370,6 +12721,7 @@ packages:
   - libgcc >=15
   - libgpg-error >=1.62,<2.0a0
   license: LGPL-2.1-or-later
+  purls: []
   run_exports:
     weak:
     - libgcrypt-lib >=1.12.5,<2.0a0
@@ -12384,6 +12736,7 @@ packages:
   - libgcrypt-lib 1.12.5 h7cc23a3_0
   - libgpg-error >=1.62,<2.0a0
   license: GPL-2.0-or-later
+  purls: []
   run_exports: {}
   size: 34308
   timestamp: 1797363653881
@@ -12405,6 +12758,7 @@ packages:
   - libzlib >=1.3.1,<2.0a0
   license: GD
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libgd >=2.3.3,<2.4.0a0
@@ -12419,6 +12773,7 @@ packages:
   - libgfortran-ng ==16.2.0=*_8
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 29857
   timestamp: 1797026993483
@@ -12432,6 +12787,7 @@ packages:
   - libgfortran 16.2.0
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 2528358
   timestamp: 1797026979510
@@ -12443,6 +12799,7 @@ packages:
   - libglvnd 1.7.1 ha4b6fd6_0
   - libglx 1.7.1 ha4b6fd6_0
   license: LicenseRef-libglvnd
+  purls: []
   run_exports: {}
   size: 133521
   timestamp: 1797070295852
@@ -12454,6 +12811,7 @@ packages:
   - libgl 1.7.1 ha4b6fd6_0
   - libglx-devel 1.7.1 ha4b6fd6_0
   license: LicenseRef-libglvnd
+  purls: []
   run_exports:
     weak:
     - libgl >=1.7.1,<2.0a0
@@ -12472,6 +12830,7 @@ packages:
   constrains:
   - glib 2.84.1 *_0
   license: LGPL-2.1-or-later
+  purls: []
   run_exports:
     weak:
     - libglib >=2.84.1,<3.0a0
@@ -12490,6 +12849,7 @@ packages:
   constrains:
   - glib >2.66
   license: LGPL-2.1-or-later
+  purls: []
   run_exports:
     weak:
     - libglib >=2.90.2,<3.0a0
@@ -12504,6 +12864,7 @@ packages:
   - libopengl >=1.7.1,<2.0a0
   - libstdcxx >=15
   license: SGI-B-2.0
+  purls: []
   run_exports:
     weak:
     - libglu >=9.0.3,<9.1.0a0
@@ -12515,6 +12876,7 @@ packages:
   depends:
   - __glibc >=2.17,<3.0.a0
   license: LicenseRef-libglvnd
+  purls: []
   run_exports: {}
   size: 139133
   timestamp: 1797070283793
@@ -12526,6 +12888,7 @@ packages:
   - libglvnd 1.7.1 ha4b6fd6_0
   - xorg-libx11 >=1.8.14,<2.0a0
   license: LicenseRef-libglvnd
+  purls: []
   run_exports: {}
   size: 80073
   timestamp: 1797070292297
@@ -12538,6 +12901,7 @@ packages:
   - xorg-libx11 >=1.8.14,<2.0a0
   - xorg-xorgproto
   license: LicenseRef-libglvnd
+  purls: []
   run_exports:
     weak:
     - libglx >=1.7.1,<2.0a0
@@ -12563,6 +12927,7 @@ packages:
   - __glibc >=2.17,<3.0.a0
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports:
     strong:
     - _openmp_mutex >=4.5
@@ -12585,6 +12950,7 @@ packages:
   - libgoogle-cloud 2.39.0 *_0
   license: Apache-2.0
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - libgoogle-cloud >=2.39.0,<2.40.0a0
@@ -12608,6 +12974,7 @@ packages:
   - libgoogle-cloud 3.12.0 *_1
   license: Apache-2.0
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - libgoogle-cloud >=3.12.0,<3.13.0a0
@@ -12633,6 +13000,7 @@ packages:
   - libgoogle-cloud ==3.14.2 *_0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libgoogle-cloud >=3.14.2,<3.15.0a0
@@ -12653,6 +13021,7 @@ packages:
   - openssl
   license: Apache-2.0
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - libgoogle-cloud-storage >=2.39.0,<2.40.0a0
@@ -12673,6 +13042,7 @@ packages:
   - openssl
   license: Apache-2.0
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - libgoogle-cloud-storage >=3.12.0,<3.13.0a0
@@ -12702,6 +13072,7 @@ packages:
   - libgoogle-cloud >=3.14.2,<3.15.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libgoogle-cloud-storage >=3.14.2,<3.15.0a0
@@ -12715,6 +13086,7 @@ packages:
   - libstdcxx >=15
   - libgcc >=15
   license: LGPL-2.1-only
+  purls: []
   run_exports:
     weak:
     - libgpg-error >=1.62,<2.0a0
@@ -12739,6 +13111,7 @@ packages:
   - grpc-cpp =1.73.1
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libgrpc >=1.73.1,<1.74.0a0
@@ -12763,6 +13136,7 @@ packages:
   - grpc-cpp =1.82.3
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libgrpc >=1.82.3,<1.83.0a0
@@ -12789,6 +13163,7 @@ packages:
   - grpc-cpp =1.85.4
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libgrpc >=1.85.4,<1.86.0a0
@@ -12811,6 +13186,7 @@ packages:
   - libzlib >=1.3.2,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports: {}
   size: 1628948
   timestamp: 1792769313795
@@ -12831,6 +13207,7 @@ packages:
   - libzlib >=1.3.2,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports: {}
   size: 1695504
   timestamp: 1796929909647
@@ -12863,6 +13240,7 @@ packages:
   - libxml2 >=2.13.8,<2.14.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libhwloc >=2.12.1,<2.12.2.0a0
@@ -12879,6 +13257,7 @@ packages:
   - libxml2-16 >=2.15.4
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libhwloc >=2.15.0,<2.15.1.0a0
@@ -12892,6 +13271,7 @@ packages:
   - libgcc >=14
   - libstdcxx >=14
   license: Apache-2.0 OR BSD-3-Clause
+  purls: []
   run_exports:
     weak:
     - libhwy >=1.3.0,<1.4.0a0
@@ -12904,6 +13284,7 @@ packages:
   - __glibc >=2.17,<3.0.a0
   - libgcc >=15
   license: LGPL-2.1-only
+  purls: []
   run_exports:
     weak:
     - libiconv >=1.18,<2.0a0
@@ -12918,6 +13299,7 @@ packages:
   constrains:
   - jpeg <0.0.0a
   license: IJG AND BSD-3-Clause AND Zlib
+  purls: []
   run_exports:
     weak:
     - libjpeg-turbo >=3.2.1,<4.0a0
@@ -12935,6 +13317,7 @@ packages:
   - libstdcxx >=14
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libjxl >=0.11,<0.12.0a0
@@ -12971,6 +13354,7 @@ packages:
   - blas_mkl
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - liblapack >=3.11.0,<3.12.0a0
@@ -12990,6 +13374,7 @@ packages:
   - blas_mkl
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - liblapack >=3.11.0,<3.12.0a0
@@ -13007,6 +13392,7 @@ packages:
   - zstd >=1.5.6,<1.6.0a0
   license: Apache-2.0 WITH LLVM-exception
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - libllvm15 >=15.0.7,<15.1.0a0
@@ -13024,6 +13410,7 @@ packages:
   - zstd >=1.5.6,<1.6.0a0
   license: Apache-2.0 WITH LLVM-exception
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - libllvm19 >=19.1.7,<19.2.0a0
@@ -13058,6 +13445,7 @@ packages:
   - zstd >=1.5.7,<1.6.0a0
   license: Apache-2.0 WITH LLVM-exception
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - libllvm21 >=21.1.0,<21.2.0a0
@@ -13076,6 +13464,7 @@ packages:
   - zstd >=1.5.7,<1.6.0a0
   license: Apache-2.0 WITH LLVM-exception
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - libllvm23 >=23.1.6,<23.2.0a0
@@ -13094,6 +13483,7 @@ packages:
   - zstd >=1.6.0,<1.7.0a0
   license: Apache-2.0 WITH LLVM-exception
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - libllvm23 >=23.1.7,<23.2.0a0
@@ -13123,6 +13513,7 @@ packages:
   constrains:
   - xz 5.8.5.*
   license: 0BSD
+  purls: []
   run_exports:
     weak:
     - liblzma >=5.8.5,<6.0a0
@@ -13136,6 +13527,7 @@ packages:
   - libgcc >=15
   - liblzma 5.8.5 h7cc23a3_0
   license: 0BSD
+  purls: []
   run_exports:
     weak:
     - liblzma >=5.8.5,<6.0a0
@@ -13157,6 +13549,7 @@ packages:
   - libstdcxx >=14
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports: {}
   size: 545950720
   timestamp: 1773083369944
@@ -13176,6 +13569,7 @@ packages:
   - libstdcxx >=14
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports: {}
   size: 272468878
   timestamp: 1773078724253
@@ -13216,6 +13610,7 @@ packages:
   - libstdcxx >=14
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports: {}
   size: 554494928
   timestamp: 1767140861880
@@ -13235,6 +13630,7 @@ packages:
   - libstdcxx >=14
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports: {}
   size: 387811432
   timestamp: 1767135866822
@@ -13261,6 +13657,7 @@ packages:
   - zstd >=1.6.0,<1.7.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libnanoarrow >=0.9.0,<0.9.1.0a0
@@ -13287,6 +13684,7 @@ packages:
   - zstd >=1.5.6,<1.6.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libnetcdf >=4.9.2,<4.9.3.0a0
@@ -13306,6 +13704,7 @@ packages:
   - libev >=4.33,<4.34.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libnghttp2 >=1.71.0,<2.0a0
@@ -13319,6 +13718,7 @@ packages:
   - libgcc >=14
   license: LGPL-2.1-or-later
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - libnl >=3.11.0,<4.0a0
@@ -13332,6 +13732,7 @@ packages:
   - libgcc >=13
   license: LGPL-2.1-only
   license_family: GPL
+  purls: []
   run_exports:
     weak:
     - libnsl >=2.0.1,<2.1.0a0
@@ -13344,6 +13745,7 @@ packages:
   - libgcc >=15
   - __glibc >=2.17,<3.0.a0
   license: LGPL-2.1-or-later
+  purls: []
   run_exports:
     weak:
     - libntlm >=1.8,<2.0a0
@@ -13358,6 +13760,7 @@ packages:
   - libgcc >=14
   - libstdcxx >=14
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 30515495
   timestamp: 1760723776293
@@ -13370,6 +13773,7 @@ packages:
   - libgcc >=15
   - libstdcxx >=15
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 35440560
   timestamp: 1796900501145
@@ -13382,6 +13786,7 @@ packages:
   - libgcc >=14
   - libstdcxx >=14
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 3582778
   timestamp: 1761098854056
@@ -13394,6 +13799,7 @@ packages:
   - libgcc >=15
   - libstdcxx >=15
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 3912092
   timestamp: 1796903073333
@@ -13405,6 +13811,7 @@ packages:
   - libgcc >=15
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libogg >=1.3.5,<1.4.0a0
@@ -13434,6 +13841,7 @@ packages:
   - __glibc >=2.17,<3.0.a0
   - libglvnd 1.7.1 ha4b6fd6_0
   license: LicenseRef-libglvnd
+  purls: []
   run_exports: {}
   size: 51340
   timestamp: 1797070293722
@@ -13454,6 +13862,7 @@ packages:
   - cpp-opentelemetry-sdk =1.21.0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libopentelemetry-cpp >=1.21.0,<1.22.0a0
@@ -13476,6 +13885,7 @@ packages:
   - cpp-opentelemetry-sdk =1.30.0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libopentelemetry-cpp >=1.30.0,<1.31.0a0
@@ -13498,6 +13908,7 @@ packages:
   - cpp-opentelemetry-sdk =1.30.0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libopentelemetry-cpp >=1.30.0,<1.31.0a0
@@ -13508,6 +13919,7 @@ packages:
   md5: 9e298d76f543deb06eb0f3413675e13a
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports: {}
   size: 363444
   timestamp: 1751782679053
@@ -13516,6 +13928,7 @@ packages:
   md5: dd695e9a905fb99fc04d3b329760d4d6
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports: {}
   size: 439301
   timestamp: 1792731665213
@@ -13524,6 +13937,7 @@ packages:
   md5: b0cd7ca474a1a32aea6e462f66c8f7df
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports: {}
   size: 439309
   timestamp: 1796423218818
@@ -13535,6 +13949,7 @@ packages:
   - libgcc >=15
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libopus >=1.6.1,<2.0a0
@@ -13555,6 +13970,7 @@ packages:
   - libglib >=2.90.0,<3.0a0
   - libharfbuzz >=14.6.0
   license: LGPL-2.1-or-later
+  purls: []
   run_exports: {}
   size: 343535
   timestamp: 1792050659391
@@ -13573,6 +13989,7 @@ packages:
   - libharfbuzz >=15.2.0
   - libglib >=2.90.2,<3.0a0
   license: LGPL-2.1-or-later
+  purls: []
   run_exports: {}
   size: 345278
   timestamp: 1797052645779
@@ -13589,6 +14006,7 @@ packages:
   - openssl >=3.5.4,<4.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libparquet >=21.0.0,<21.1.0a0
@@ -13608,6 +14026,7 @@ packages:
   - simdjson >=5.1.1,<5.2.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libparquet >=26.0.0,<26.1.0a0
@@ -13627,6 +14046,7 @@ packages:
   - simdjson >=5.4.1,<5.5.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libparquet >=26.0.1,<26.1.0a0
@@ -13640,6 +14060,7 @@ packages:
   - libgcc >=14
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libpciaccess >=0.19,<0.20.0a0
@@ -13653,6 +14074,7 @@ packages:
   - libgcc >=15
   - libzlib >=1.3.2,<2.0a0
   license: zlib-acknowledgement
+  purls: []
   run_exports:
     weak:
     - libpng >=1.6.59,<1.7.0a0
@@ -13667,6 +14089,7 @@ packages:
   - libgcc >=14
   - openssl >=3.5.5,<4.0a0
   license: PostgreSQL
+  purls: []
   run_exports:
     weak:
     - libpq >=16.12,<17.0a0
@@ -13683,6 +14106,7 @@ packages:
   - openldap >=2.7.2,<2.8.0a0
   - openssl >=3.5.10,<4.0a0
   license: PostgreSQL
+  purls: []
   run_exports:
     weak:
     - libpq >=19.0,<20.0a0
@@ -13717,6 +14141,7 @@ packages:
   - libzlib >=1.3.2,<2.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libprotobuf >=6.31.1,<6.31.2.0a0
@@ -13734,6 +14159,7 @@ packages:
   - libzlib >=1.3.2,<2.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libprotobuf >=7.35.1,<7.35.2.0a0
@@ -13751,6 +14177,7 @@ packages:
   - libzlib >=1.3.2,<2.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libprotobuf >=7.35.1,<7.35.2.0a0
@@ -13766,6 +14193,7 @@ packages:
   - icu >=79.1,<80.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libpsl >=0.23.1,<0.24.0a0
@@ -13781,6 +14209,7 @@ packages:
   - icu >=78.3,<79.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libpsl >=0.23.1,<0.24.0a0
@@ -13794,6 +14223,7 @@ packages:
   - __glibc >=2.17,<3.0.a0
   - libgcc >=15
   license: Python-2.0
+  purls: []
   run_exports:
     weak:
     - libpython >=3.14,<4.0a0
@@ -13807,6 +14237,7 @@ packages:
   - __glibc >=2.17,<3.0.a0
   - libgcc >=15
   license: Python-2.0
+  purls: []
   run_exports:
     weak:
     - libpython >=3.14,<4.0a0
@@ -13837,6 +14268,7 @@ packages:
   - fribidi >=1.0.18,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libraqm >=0.11.0,<0.12.0a0
@@ -13854,6 +14286,7 @@ packages:
   - libharfbuzz >=14.2.1
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libraqm >=0.11.0,<0.12.0a0
@@ -13872,6 +14305,7 @@ packages:
   - re2 2025.11.05.*
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libre2-11 >=2025.11.5
@@ -13890,6 +14324,7 @@ packages:
   - re2 2025.11.05.*
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libre2-11 >=2025.11.5
@@ -13908,6 +14343,7 @@ packages:
   - re2 2026.12.08.*
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libre2-11 >=2026.12.8
@@ -13930,6 +14366,7 @@ packages:
   constrains:
   - __glibc >=2.17
   license: LGPL-2.1-or-later
+  purls: []
   run_exports:
     weak:
     - librsvg >=2.58.4,<3.0a0
@@ -13944,6 +14381,7 @@ packages:
   - libstdcxx >=14.4.0
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports:
     weak:
     - libsanitizer 14.4.0
@@ -13958,6 +14396,7 @@ packages:
   - libstdcxx >=15.3.0
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports:
     weak:
     - libsanitizer 15.3.0
@@ -13972,6 +14411,7 @@ packages:
   - libstdcxx >=16.2.0
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports:
     weak:
     - libsanitizer 16.2.0
@@ -13991,6 +14431,7 @@ packages:
   - libopus >=1.6.1,<2.0a0
   - libvorbis >=1.3.7,<1.4.0a0
   license: LGPL-2.1-or-later
+  purls: []
   run_exports:
     weak:
     - libsndfile >=1.2.2,<1.3.0a0
@@ -14002,6 +14443,7 @@ packages:
   depends:
   - libgcc-ng >=12
   license: ISC
+  purls: []
   run_exports:
     weak:
     - libsodium >=1.0.20,<1.0.21.0a0
@@ -14015,6 +14457,7 @@ packages:
   - libgcc >=15
   - libzlib >=1.3.2,<2.0a0
   license: blessing
+  purls: []
   run_exports:
     weak:
     - libsqlite >=3.53.4,<4.0a0
@@ -14044,6 +14487,7 @@ packages:
   - libgcc >=15
   - libzlib >=1.3.2,<2.0a0
   license: blessing
+  purls: []
   run_exports:
     weak:
     - libsqlite >=3.54.1,<4.0a0
@@ -14058,6 +14502,7 @@ packages:
   - libgcc >=15
   - libzlib >=1.3.2,<2.0a0
   license: blessing
+  purls: []
   run_exports:
     weak:
     - libsqlite >=3.55.0,<4.0a0
@@ -14073,6 +14518,7 @@ packages:
   - openssl >=3.5.10,<4.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libssh2 >=1.11.1,<2.0a0
@@ -14102,6 +14548,7 @@ packages:
   - libstdcxx-ng ==16.2.0=*_8
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 6616511
   timestamp: 1797026987181
@@ -14112,6 +14559,7 @@ packages:
   - libstdcxx 16.2.0 h934c35e_8
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports:
     strong:
     - libstdcxx
@@ -14126,6 +14574,7 @@ packages:
   - libstdcxx >=14
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libsvm >=337,<400
@@ -14137,6 +14586,7 @@ packages:
   depends:
   - libsystemd0 262.2 h26e0ef7_2
   license: LGPL-2.1-or-later
+  purls: []
   run_exports:
     weak:
     - libsystemd0 >=262.2
@@ -14150,6 +14600,7 @@ packages:
   - libcap >=2.78,<2.79.0a0
   - libgcc >=15
   license: LGPL-2.1-or-later
+  purls: []
   run_exports: {}
   size: 575553
   timestamp: 1795933745169
@@ -14165,6 +14616,7 @@ packages:
   - openssl >=3.5.9,<4.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libthrift >=0.22.0,<0.22.1.0a0
@@ -14182,6 +14634,7 @@ packages:
   - openssl >=3.5.9,<4.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libthrift >=0.25.0,<0.25.1.0a0
@@ -14202,6 +14655,7 @@ packages:
   - libzlib >=1.3.2,<2.0a0
   - zstd >=1.6.0,<1.7.0a0
   license: HPND
+  purls: []
   run_exports:
     weak:
     - libtiff >=4.7.2,<4.8.0a0
@@ -14222,6 +14676,7 @@ packages:
   - libzlib >=1.3.2,<2.0a0
   - zstd >=1.5.7,<1.6.0a0
   license: HPND
+  purls: []
   run_exports:
     weak:
     - libtiff >=4.7.2,<4.8.0a0
@@ -14242,6 +14697,7 @@ packages:
   - libzlib >=1.3.2,<2.0a0
   - zstd >=1.5.7,<1.6.0a0
   license: HPND
+  purls: []
   run_exports:
     weak:
     - libtiff >=4.7.2,<4.8.0a0
@@ -14274,6 +14730,7 @@ packages:
   - pytorch-cpu 2.10.0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libtorch >=2.10.0,<2.11.0a0
@@ -14321,6 +14778,7 @@ packages:
   - pytorch 2.10.0 cuda129_mkl_*_301
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libtorch >=2.10.0,<2.11.0a0
@@ -14368,6 +14826,7 @@ packages:
   - pytorch 2.10.0 cuda130_mkl_*_301
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libtorch >=2.10.0,<2.11.0a0
@@ -14416,6 +14875,7 @@ packages:
   - pytorch-gpu 2.13.0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libtorch >=2.13.0,<2.14.0a0
@@ -14449,6 +14909,7 @@ packages:
   - pytorch-gpu <0.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libtorch >=2.15.0,<2.16.0a0
@@ -14497,6 +14958,7 @@ packages:
   - pytorch-gpu 2.15.0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libtorch >=2.15.0,<2.16.0a0
@@ -14584,6 +15046,7 @@ packages:
   - libcap >=2.78,<2.79.0a0
   - libgcc >=15
   license: LGPL-2.1-or-later
+  purls: []
   run_exports: {}
   size: 185785
   timestamp: 1795933747316
@@ -14596,6 +15059,7 @@ packages:
   - libstdcxx >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libunwind >=1.8.3,<1.9.0a0
@@ -14609,6 +15073,7 @@ packages:
   - libgcc >=14
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libutf8proc >=2.11.3,<2.12.0a0
@@ -14622,6 +15087,7 @@ packages:
   - libgcc >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libutf8proc >=2.12.0,<2.13.0a0
@@ -14648,6 +15114,7 @@ packages:
   - libgcc >=15
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libuuid >=2.42.4,<3.0a0
@@ -14661,6 +15128,7 @@ packages:
   - __glibc >=2.17,<3.0.a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libuv >=1.52.1,<2.0a0
@@ -14677,6 +15145,7 @@ packages:
   - libogg >=1.3.5,<1.4.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libvorbis >=1.3.7,<1.4.0a0
@@ -14695,6 +15164,7 @@ packages:
   - libvulkan-headers 1.4.363.0.*
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - libvulkan-loader >=1.4.363.0,<2.0a0
@@ -14714,6 +15184,7 @@ packages:
   - libwebp-base >=1.6.0,<2.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libwebp-base >=1.6.0,<2.0a0
@@ -14729,6 +15200,7 @@ packages:
   - libwebp 1.6.0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libwebp-base >=1.6.0,<2.0a0
@@ -14745,6 +15217,7 @@ packages:
   - xorg-libxdmcp >=1.1.5,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libxcb >=1.17.0,<2.0a0
@@ -14757,6 +15230,7 @@ packages:
   - libgcc >=14
   - __glibc >=2.17,<3.0.a0
   license: LGPL-2.1-or-later
+  purls: []
   run_exports:
     weak:
     - libxcrypt >=4.4.38
@@ -14769,6 +15243,7 @@ packages:
   - libgcc >=14
   - __glibc >=2.17,<3.0.a0
   license: LGPL-2.1-or-later
+  purls: []
   run_exports: {}
   size: 88840
   timestamp: 1785887123445
@@ -14785,6 +15260,7 @@ packages:
   - xorg-libxau >=1.0.12,<2.0a0
   license: MIT/X11 Derivative
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libxkbcommon >=1.11.0,<2.0a0
@@ -14803,6 +15279,7 @@ packages:
   - libxcb >=1.17.0,<2.0a0
   - xorg-libxau >=1.0.12,<2.0a0
   license: MIT AND MIT-open-group AND HPND AND HPND-sell-variant AND ISC
+  purls: []
   run_exports:
     weak:
     - libxkbcommon >=1.13.3,<2.0a0
@@ -14817,6 +15294,7 @@ packages:
   - xorg-libx11 >=1.8.14,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libxkbfile >=1.2.0,<2.0a0
@@ -14836,6 +15314,7 @@ packages:
   - libxml2 2.15.4
   license: MIT
   license_family: MIT
+  purls: []
   run_exports: {}
   size: 569555
   timestamp: 1795745994530
@@ -14853,6 +15332,7 @@ packages:
   - libxml2 2.15.4
   license: MIT
   license_family: MIT
+  purls: []
   run_exports: {}
   size: 569062
   timestamp: 1791465631497
@@ -14868,6 +15348,7 @@ packages:
   - libzlib >=1.3.1,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libxml2 >=2.13.9,<2.14.0a0
@@ -14886,6 +15367,7 @@ packages:
   - libzlib >=1.3.2,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libxml2
@@ -14905,6 +15387,7 @@ packages:
   - libzlib >=1.3.2,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libxml2
@@ -14920,6 +15403,7 @@ packages:
   - libxml2 >=2.13.8,<2.14.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libxslt >=1.1.43,<2.0a0
@@ -14935,6 +15419,7 @@ packages:
   - libxml2-16 >=2.15.3
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - libxslt >=1.1.45,<2.0a0
@@ -14951,6 +15436,7 @@ packages:
   - openssl >=3.5.9,<4.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libzip >=1.12.1,<2.0a0
@@ -14980,6 +15466,7 @@ packages:
   - zlib 1.3.2 *_4
   license: Zlib
   license_family: Other
+  purls: []
   run_exports:
     weak:
     - libzlib >=1.3.2,<2.0a0
@@ -14993,6 +15480,7 @@ packages:
   - libstdcxx-ng >=9.3.0
   license: Apache-2.0
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - libzopfli >=1.0.3,<1.1.0a0
@@ -15008,6 +15496,7 @@ packages:
   - openmp 23.1.7|23.1.7.*
   license: Apache-2.0 WITH LLVM-exception
   license_family: APACHE
+  purls: []
   run_exports:
     strong:
     - llvm-openmp >=23.1.7
@@ -15028,6 +15517,8 @@ packages:
   - zstd >=1.5.7,<1.6.0a0
   license: BSD-2-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/llvmlite?source=hash-mapping
   run_exports: {}
   size: 40845810
   timestamp: 1794829599642
@@ -15044,6 +15535,8 @@ packages:
   - zstd >=1.5.7,<1.6.0a0
   license: BSD-2-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/llvmlite?source=hash-mapping
   run_exports: {}
   size: 40840381
   timestamp: 1794829605193
@@ -15060,6 +15553,8 @@ packages:
   - libzlib >=1.3.2,<2.0a0
   license: BSD-2-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/llvmlite?source=hash-mapping
   run_exports: {}
   size: 40839983
   timestamp: 1796051432489
@@ -15075,6 +15570,8 @@ packages:
   - python >=3.11,<3.12.0a0
   - python_abi 3.11.* *_cp311
   license: BSD-3-Clause and MIT-CMU
+  purls:
+  - pkg:pypi/lxml?source=hash-mapping
   run_exports: {}
   size: 1600897
   timestamp: 1758535446426
@@ -15087,6 +15584,7 @@ packages:
   - __glibc >=2.17,<3.0.a0
   license: BSD-2-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - lz4-c >=1.10.0,<1.11.0a0
@@ -15101,6 +15599,7 @@ packages:
   - __glibc >=2.17,<3.0.a0
   license: BSD-2-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - lz4-c >=1.11.1,<1.12.0a0
@@ -15118,6 +15617,8 @@ packages:
   - jinja2 >=3.0.0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/markupsafe?source=compressed-mapping
   run_exports: {}
   size: 28479
   timestamp: 1794823807688
@@ -15133,6 +15634,8 @@ packages:
   - jinja2 >=3.0.0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/markupsafe?source=compressed-mapping
   run_exports: {}
   size: 29195
   timestamp: 1794823807688
@@ -15147,6 +15650,7 @@ packages:
   - tornado >=5
   license: PSF-2.0
   license_family: PSF
+  purls: []
   run_exports: {}
   size: 17808
   timestamp: 1777000594884
@@ -15161,6 +15665,7 @@ packages:
   - tornado >=5
   license: PSF-2.0
   license_family: PSF
+  purls: []
   run_exports: {}
   size: 15132
   timestamp: 1796824515023
@@ -15190,6 +15695,8 @@ packages:
   - tk >=8.6.13,<8.7.0a0
   license: PSF-2.0
   license_family: PSF
+  purls:
+  - pkg:pypi/matplotlib?source=hash-mapping
   run_exports: {}
   size: 8372143
   timestamp: 1777000579013
@@ -15220,6 +15727,8 @@ packages:
   - tk >=8.6.13,<8.7.0a0
   license: PSF-2.0
   license_family: PSF
+  purls:
+  - pkg:pypi/matplotlib?source=hash-mapping
   run_exports: {}
   size: 9094830
   timestamp: 1796824497751
@@ -15234,6 +15743,8 @@ packages:
   constrains:
   - __glibc >=2.17
   license: MPL-2.0 AND (Apache-2.0 OR MIT)
+  purls:
+  - pkg:pypi/meteorjson?source=hash-mapping
   run_exports: {}
   size: 330205
   timestamp: 1797246452799
@@ -15251,6 +15762,7 @@ packages:
   - tbb >=2022.3.0
   license: LicenseRef-IntelSimplifiedSoftwareOct2022
   license_family: Proprietary
+  purls: []
   run_exports: {}
   size: 125389937
   timestamp: 1778104806895
@@ -15267,6 +15779,7 @@ packages:
   - tbb >=2023.2.0
   license: LicenseRef-IntelSimplifiedSoftwareOct2022
   license_family: Proprietary
+  purls: []
   run_exports: {}
   size: 146801815
   timestamp: 1795595796592
@@ -15280,6 +15793,7 @@ packages:
   - mpfr >=4.2.2,<5.0a0
   license: LGPL-3.0-or-later
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - mpc >=1.4.1,<2.0a0
@@ -15294,6 +15808,7 @@ packages:
   - libgcc >=15
   license: LGPL-3.0-only
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - mpfr >=4.2.2,<5.0a0
@@ -15308,6 +15823,7 @@ packages:
   - libstdcxx >=15
   license: LGPL-2.1-only
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - mpg123 >=1.34.1,<1.35.0a0
@@ -15324,6 +15840,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/msgpack?source=hash-mapping
   run_exports: {}
   size: 121584
   timestamp: 1794903026739
@@ -15336,6 +15854,8 @@ packages:
   - python >=3.11,<3.12.0a0
   - python_abi 3.11.* *_cp311
   license: Apache-2.0
+  purls:
+  - pkg:pypi/multidict?source=hash-mapping
   run_exports: {}
   size: 297621
   timestamp: 1797366819558
@@ -15348,6 +15868,8 @@ packages:
   - python >=3.14,<3.15.0a0
   - python_abi 3.14.* *_cp314
   license: Apache-2.0
+  purls:
+  - pkg:pypi/multidict?source=hash-mapping
   run_exports: {}
   size: 299210
   timestamp: 1797366811941
@@ -15362,6 +15884,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/multiprocess?source=hash-mapping
   run_exports: {}
   size: 370802
   timestamp: 1762474435412
@@ -15376,6 +15900,8 @@ packages:
   - python_abi 3.14.* *_cp314
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/multiprocess?source=hash-mapping
   run_exports: {}
   size: 381150
   timestamp: 1762474498822
@@ -15389,6 +15915,7 @@ packages:
   - openssl >=3.4.1,<4.0a0
   license: GPL-2.0-or-later
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 616215
   timestamp: 1744124836761
@@ -15405,6 +15932,7 @@ packages:
   - zstd >=1.5.7,<1.6.0a0
   license: GPL-2.0-or-later
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 1369369
   timestamp: 1744124916632
@@ -15418,6 +15946,7 @@ packages:
   - libstdcxx >=14
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - nccl >=2.32.7.1,<3.0a0
@@ -15433,6 +15962,7 @@ packages:
   - libstdcxx >=15
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - nccl >=2.32.7.1,<3.0a0
@@ -15458,6 +15988,7 @@ packages:
   - nlohmann_json-abi ==3.12.0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports: {}
   size: 136372
   timestamp: 1785920438981
@@ -15481,6 +16012,7 @@ packages:
   - libzlib >=1.3.1,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - nodejs >=24.10.0,<25.0a0
@@ -15520,6 +16052,7 @@ packages:
   - libstdcxx >=15
   license: MPL-2.0
   license_family: MOZILLA
+  purls: []
   run_exports:
     weak:
     - nspr >=4.41,<5.0a0
@@ -15537,6 +16070,7 @@ packages:
   - nspr >=4.38,<5.0a0
   license: MPL-2.0
   license_family: MOZILLA
+  purls: []
   run_exports:
     weak:
     - nss >=3.118,<4.0a0
@@ -15564,6 +16098,8 @@ packages:
   - cuda-python >=11.6
   license: BSD-2-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/numba?source=hash-mapping
   run_exports: {}
   size: 6319321
   timestamp: 1794996326324
@@ -15589,6 +16125,8 @@ packages:
   - cuda-python >=11.6
   license: BSD-2-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/numba?source=hash-mapping
   run_exports: {}
   size: 6253148
   timestamp: 1794996310601
@@ -15607,6 +16145,8 @@ packages:
   - numpy-base <0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/numpy?source=hash-mapping
   run_exports:
     weak:
     - numpy >=1.26.4,<2.0a0
@@ -15628,6 +16168,8 @@ packages:
   - numpy-base <0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/numpy?source=compressed-mapping
   run_exports:
     weak:
     - numpy >=1.25,<3
@@ -15642,6 +16184,7 @@ packages:
   - __glibc >=2.28,<3.0.a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - onednn >=3.14.2,<4.0a0
@@ -15652,6 +16195,7 @@ packages:
   md5: 95321ce2d03500a23a6e80034cbd4804
   license: LicenseRef-IntelSimplifiedSoftwareOct2022
   license_family: Proprietary
+  purls: []
   run_exports: {}
   size: 40041
   timestamp: 1778104572837
@@ -15667,6 +16211,7 @@ packages:
   - libpng >=1.6.58,<1.7.0a0
   license: BSD-2-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - openjpeg >=2.5.4,<3.0a0
@@ -15684,6 +16229,7 @@ packages:
   - openssl >=3.5.10,<4.0a0
   license: OLDAP-2.8
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - openldap >=2.7.2,<2.8.0a0
@@ -15699,6 +16245,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/openpyxl?source=compressed-mapping
   run_exports: {}
   size: 492058
   timestamp: 1794944015196
@@ -15726,6 +16274,7 @@ packages:
   - libgcc >=15
   license: Apache-2.0
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - openssl >=3.6.5,<4.0a0
@@ -15743,6 +16292,8 @@ packages:
   - typing-extensions >=4.10
   license: Apache-2.0
   license_family: Apache
+  purls:
+  - pkg:pypi/optree?source=hash-mapping
   run_exports: {}
   size: 574169
   timestamp: 1794999479880
@@ -15758,6 +16309,8 @@ packages:
   - typing-extensions >=4.12
   license: Apache-2.0
   license_family: Apache
+  purls:
+  - pkg:pypi/optree?source=hash-mapping
   run_exports: {}
   size: 596146
   timestamp: 1794999529476
@@ -15776,6 +16329,7 @@ packages:
   - zstd >=1.5.7,<1.6.0a0
   license: Apache-2.0
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - orc >=2.2.1,<2.2.2.0a0
@@ -15798,6 +16352,7 @@ packages:
   - libabseil * cxx17*
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - orc >=2.3.1,<2.3.2.0a0
@@ -15820,6 +16375,7 @@ packages:
   - zstd >=1.5.7,<1.6.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - orc >=2.3.1,<2.3.2.0a0
@@ -15834,6 +16390,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: MPL-2.0
   license_family: MOZILLA
+  purls:
+  - pkg:pypi/orjson?source=hash-mapping
   run_exports: {}
   size: 19615
   timestamp: 1797246452799
@@ -15890,6 +16448,8 @@ packages:
   - zstandard >=0.23.0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/pandas?source=compressed-mapping
   run_exports: {}
   size: 15318970
   timestamp: 1789803360037
@@ -15943,6 +16503,8 @@ packages:
   - zstandard >=0.23.0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/pandas?source=compressed-mapping
   run_exports: {}
   size: 17424596
   timestamp: 1796487926992
@@ -15963,6 +16525,7 @@ packages:
   - libpng >=1.6.47,<1.7.0a0
   - libzlib >=1.3.1,<2.0a0
   license: LGPL-2.1-or-later
+  purls: []
   run_exports:
     weak:
     - pango >=1.56.3,<2.0a0
@@ -15977,6 +16540,7 @@ packages:
   - libstdcxx-ng >=4.9
   license: BSD 3-Clause
   license_family: BSD
+  purls: []
   run_exports: {}
   size: 20821154
   timestamp: 1525968046858
@@ -15990,6 +16554,7 @@ packages:
   - libzlib >=1.3.1,<2.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - pcre2 >=10.44,<10.45.0a0
@@ -16005,6 +16570,7 @@ packages:
   - libzlib >=1.3.2,<2.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - pcre2 >=10.49,<10.50.0a0
@@ -16019,6 +16585,7 @@ packages:
   - libgcc >=15
   - libxcrypt >=4.4.38
   license: GPL-1.0-or-later OR Artistic-1.0-Perl
+  purls: []
   run_exports:
     weak:
     - perl >=5.44.0,<5.45.0a0
@@ -16045,6 +16612,8 @@ packages:
   - libfreetype6 >=2.14.1
   - libjpeg-turbo >=3.1.2,<4.0a0
   license: HPND
+  purls:
+  - pkg:pypi/pillow?source=hash-mapping
   run_exports: {}
   size: 1044595
   timestamp: 1764033139051
@@ -16089,6 +16658,8 @@ packages:
   - libxcb >=1.17.0,<2.0a0
   - tk >=8.6.13,<8.7.0a0
   license: HPND
+  purls:
+  - pkg:pypi/pillow?source=compressed-mapping
   run_exports: {}
   size: 1114407
   timestamp: 1794884445940
@@ -16101,6 +16672,7 @@ packages:
   - __glibc >=2.17,<3.0.a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - pixman >=0.46.4,<1.0a0
@@ -16118,6 +16690,7 @@ packages:
   - zlib
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - prometheus-cpp >=1.3.0,<1.4.0a0
@@ -16135,6 +16708,7 @@ packages:
   - zlib
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - prometheus-cpp >=1.3.0,<1.4.0a0
@@ -16150,6 +16724,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/propcache?source=hash-mapping
   run_exports: {}
   size: 61305
   timestamp: 1794690606056
@@ -16163,6 +16739,8 @@ packages:
   - python_abi 3.14.* *_cp314
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/propcache?source=hash-mapping
   run_exports: {}
   size: 61384
   timestamp: 1794690559108
@@ -16182,6 +16760,8 @@ packages:
   - libprotobuf 6.31.1
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/protobuf?source=hash-mapping
   run_exports: {}
   size: 486563
   timestamp: 1760393355981
@@ -16201,6 +16781,8 @@ packages:
   - libprotobuf 7.35.1
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/protobuf?source=hash-mapping
   run_exports: {}
   size: 497294
   timestamp: 1788687351519
@@ -16220,6 +16802,8 @@ packages:
   - libprotobuf 7.35.1.*
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/protobuf?source=hash-mapping
   run_exports: {}
   size: 538809
   timestamp: 1796371182045
@@ -16233,6 +16817,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/psutil?source=compressed-mapping
   run_exports: {}
   size: 231752
   timestamp: 1794808632223
@@ -16246,6 +16832,8 @@ packages:
   - python_abi 3.14.* *_cp314
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/psutil?source=compressed-mapping
   run_exports: {}
   size: 231688
   timestamp: 1794808635490
@@ -16257,6 +16845,7 @@ packages:
   - libgcc >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports: {}
   size: 9630
   timestamp: 1788381877753
@@ -16276,6 +16865,7 @@ packages:
   - pulseaudio 17.0 *_1
   license: LGPL-2.1-or-later
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - pulseaudio-client >=17.0,<17.1.0a0
@@ -16294,6 +16884,7 @@ packages:
   - python_abi 3.11.* *_cp311
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports: {}
   size: 33463
   timestamp: 1770649789982
@@ -16311,6 +16902,7 @@ packages:
   - python_abi 3.14.* *_cp314
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports: {}
   size: 25891
   timestamp: 1793667830749
@@ -16328,6 +16920,8 @@ packages:
   - python_abi 3.14.* *_cp314
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/pyarrow?source=compressed-mapping
   run_exports: {}
   size: 27150
   timestamp: 1797203122445
@@ -16349,6 +16943,8 @@ packages:
   - apache-arrow-proc * cpu
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/pyarrow?source=hash-mapping
   run_exports: {}
   size: 4710753
   timestamp: 1770650011966
@@ -16370,6 +16966,8 @@ packages:
   - numpy >=2.0,<3
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/pyarrow?source=hash-mapping
   run_exports: {}
   size: 6198959
   timestamp: 1793667773320
@@ -16391,6 +16989,8 @@ packages:
   - numpy >=2.0,<3
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/pyarrow?source=compressed-mapping
   run_exports: {}
   size: 5064169
   timestamp: 1797203042467
@@ -16408,6 +17008,8 @@ packages:
   - python >=3.11,<3.12.0a0
   - python_abi 3.11.* *_cp311
   license: LGPL-2.1-only OR MPL-1.1
+  purls:
+  - pkg:pypi/pycairo?source=hash-mapping
   run_exports: {}
   size: 121569
   timestamp: 1788834498804
@@ -16420,6 +17022,8 @@ packages:
   - __glibc >=2.17,<3.0.a0
   - python_abi 3.11.* *_cp311
   license: BSD-2-Clause AND Unlicense AND (Apache-2.0 OR ISC OR MIT)
+  purls:
+  - pkg:pypi/pycryptodome?source=hash-mapping
   run_exports: {}
   size: 2068673
   timestamp: 1797006340468
@@ -16436,6 +17040,8 @@ packages:
   - __glibc >=2.17
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/pydantic-core?source=hash-mapping
   run_exports: {}
   size: 2004426
   timestamp: 1795117581208
@@ -16452,6 +17058,8 @@ packages:
   - __glibc >=2.17
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/pydantic-core?source=hash-mapping
   run_exports: {}
   size: 2013004
   timestamp: 1795117583925
@@ -16465,6 +17073,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/pygltflib?source=hash-mapping
   run_exports: {}
   size: 59288
   timestamp: 1756870548188
@@ -16481,6 +17091,8 @@ packages:
   - six
   license: Apache-2.0
   license_family: Apache
+  purls:
+  - pkg:pypi/pynacl?source=hash-mapping
   run_exports: {}
   size: 1214091
   timestamp: 1767324024308
@@ -16513,6 +17125,8 @@ packages:
   - xorg-libxxf86vm >=1.1.6,<2.0a0
   license: GPL-3.0-only
   license_family: GPL
+  purls:
+  - pkg:pypi/pyqt5?source=hash-mapping
   run_exports:
     weak:
     - pyqt >=5.15.11,<5.16.0a0
@@ -16532,6 +17146,8 @@ packages:
   - toml
   license: GPL-3.0-only
   license_family: GPL
+  purls:
+  - pkg:pypi/pyqt5-sip?source=hash-mapping
   run_exports: {}
   size: 85010
   timestamp: 1759495564200
@@ -16565,6 +17181,8 @@ packages:
   - xorg-libxxf86vm >=1.1.6,<2.0a0
   license: GPL-3.0-only
   license_family: GPL
+  purls:
+  - pkg:pypi/pyqtwebengine?source=hash-mapping
   run_exports:
     weak:
     - pyqtwebengine >=5.15.11,<5.16.0a0
@@ -16600,6 +17218,7 @@ packages:
   - xorg-libxxf86vm >=1.1.6,<2.0a0
   license: LicenseRef-Commercial or GPL-3.0-only
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 155415
   timestamp: 1759596350152
@@ -16624,6 +17243,8 @@ packages:
   - qt6-main >=6.12.1,<7.0a0
   license: LGPL-3.0-only
   license_family: LGPL
+  purls:
+  - pkg:pypi/pyside6?source=compressed-mapping
   run_exports: {}
   size: 14171227
   timestamp: 1796129748355
@@ -16648,6 +17269,9 @@ packages:
   - qt6-main >=6.12.1,<7.0a0
   license: LGPL-3.0-only
   license_family: LGPL
+  purls:
+  - pkg:pypi/pyside6?source=hash-mapping
+  - pkg:pypi/shiboken6?source=hash-mapping
   run_exports: {}
   size: 14171125
   timestamp: 1796387392752
@@ -16670,6 +17294,9 @@ packages:
   - qt6-main >=6.7.3,<6.9.0a0
   license: LGPL-3.0-only
   license_family: LGPL
+  purls:
+  - pkg:pypi/pyside6?source=hash-mapping
+  - pkg:pypi/shiboken6?source=hash-mapping
   run_exports: {}
   size: 10466702
   timestamp: 1727987874439
@@ -16695,6 +17322,7 @@ packages:
   constrains:
   - python_abi 3.11.* *_cp311
   license: Python-2.0
+  purls: []
   run_exports:
     weak:
     - python_abi 3.11.* *_cp311
@@ -16727,6 +17355,7 @@ packages:
   - tzdata
   - zstd >=1.5.7,<1.6.0a0
   license: Python-2.0
+  purls: []
   run_exports:
     weak:
     - python_abi 3.14.* *_cp314
@@ -16760,6 +17389,7 @@ packages:
   - tzdata
   - zstd >=1.6.0,<1.7.0a0
   license: Python-2.0
+  purls: []
   run_exports:
     weak:
     - python_abi 3.14.* *_cp314
@@ -16813,6 +17443,8 @@ packages:
   - xxhash >=0.8.3,<0.8.4.0a0
   license: BSD-2-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/xxhash?source=compressed-mapping
   run_exports: {}
   size: 31616
   timestamp: 1795426547630
@@ -16827,6 +17459,8 @@ packages:
   - xxhash >=0.8.3,<0.8.4.0a0
   license: BSD-2-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/xxhash?source=hash-mapping
   run_exports: {}
   size: 31095
   timestamp: 1795426554113
@@ -16869,6 +17503,8 @@ packages:
   - pytorch-cpu 2.10.0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/torch?source=hash-mapping
   run_exports:
     weak:
     - pytorch >=2.10.0,<2.11.0a0
@@ -16931,6 +17567,8 @@ packages:
   - pytorch-cpu <0.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/torch?source=hash-mapping
   run_exports:
     weak:
     - pytorch >=2.10.0,<2.11.0a0
@@ -16993,6 +17631,8 @@ packages:
   - pytorch-cpu <0.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/torch?source=hash-mapping
   run_exports:
     weak:
     - pytorch >=2.10.0,<2.11.0a0
@@ -17056,6 +17696,8 @@ packages:
   - pytorch-gpu 2.13.0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/torch?source=hash-mapping
   run_exports:
     weak:
     - pytorch >=2.13.0,<2.14.0a0
@@ -17103,6 +17745,8 @@ packages:
   - pytorch-gpu <0.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/torch?source=compressed-mapping
   run_exports:
     weak:
     - pytorch >=2.15.0,<2.16.0a0
@@ -17167,6 +17811,8 @@ packages:
   - pytorch-gpu 2.15.0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/torch?source=hash-mapping
   run_exports:
     weak:
     - pytorch >=2.15.0,<2.16.0a0
@@ -17280,6 +17926,7 @@ packages:
   - pytorch 2.10.0 cuda*_mkl*301
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports: {}
   size: 51690
   timestamp: 1769746241667
@@ -17290,6 +17937,7 @@ packages:
   - pytorch 2.13.0 cuda*_mkl*305
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports: {}
   size: 57767
   timestamp: 1791525806696
@@ -17300,6 +17948,7 @@ packages:
   - pytorch 2.15.0 cuda*_mkl*304
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports: {}
   size: 63299
   timestamp: 1797308132200
@@ -17317,6 +17966,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/webp?source=compressed-mapping
   run_exports: {}
   size: 42718
   timestamp: 1789951663083
@@ -17331,6 +17982,8 @@ packages:
   - yaml >=0.2.7,<0.3.0a0
   - python_abi 3.11.* *_cp311
   license: MIT
+  purls:
+  - pkg:pypi/pyyaml?source=compressed-mapping
   run_exports: {}
   size: 233603
   timestamp: 1797340385699
@@ -17345,6 +17998,8 @@ packages:
   - yaml >=0.2.7,<0.3.0a0
   - python_abi 3.14.* *_cp314
   license: MIT
+  purls:
+  - pkg:pypi/pyyaml?source=compressed-mapping
   run_exports: {}
   size: 231039
   timestamp: 1797340385699
@@ -17360,6 +18015,8 @@ packages:
   - zeromq >=4.3.5,<4.4.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/pyzmq?source=hash-mapping
   run_exports: {}
   size: 399030
   timestamp: 1795495633523
@@ -17371,6 +18028,7 @@ packages:
   - libgcc >=15
   - libstdcxx >=15
   license: LicenseRef-Qhull
+  purls: []
   run_exports:
     weak:
     - qhull >=2020.2,<2020.3.0a0
@@ -17433,6 +18091,7 @@ packages:
   - qt 5.15.15
   license: LGPL-3.0-only
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - qt-main >=5.15.15,<5.16.0a0
@@ -17484,6 +18143,7 @@ packages:
   - qt 5.15.3|5.15.4|5.15.6|5.15.8|5.15.15
   license: LGPL-3.0-only
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - qt-webengine >=5.15.15,<5.16.0a0
@@ -17559,6 +18219,7 @@ packages:
   - qt ==6.12.1
   license: LGPL-3.0-only
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - qt6-main >=6.12.1,<7.0a0
@@ -17634,6 +18295,7 @@ packages:
   - qt ==6.12.1
   license: LGPL-3.0-only
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - qt6-main >=6.12.1,<7.0a0
@@ -17694,6 +18356,7 @@ packages:
   - qt 6.7.3
   license: LGPL-3.0-only
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - qt6-main >=6.7.3,<6.8.0a0
@@ -17717,6 +18380,7 @@ packages:
   - libzlib >=1.3.1,<2.0a0
   - qt-main >=5.15.15,<5.16.0a0
   license: LGPL-2.1-only
+  purls: []
   run_exports:
     weak:
     - qtwebkit
@@ -17731,6 +18395,7 @@ packages:
   - libstdcxx-ng >=12
   - qt-main >=5.15.8,<5.16.0a0
   license: Qwt, Version 1.0
+  purls: []
   run_exports:
     weak:
     - qwt >=6.3.0,<6.4.0a0
@@ -17746,6 +18411,7 @@ packages:
   - __glibc >=2.17
   license: BSD-2-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - rav1e >=0.8.1,<0.9.0a0
@@ -17763,6 +18429,7 @@ packages:
   - libudev1 >=257.13
   license: Linux-OpenIB
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - rdma-core >=66.0
@@ -17775,6 +18442,7 @@ packages:
   - libre2-11 2025.11.05 h7b12aa8_0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libre2-11 >=2025.11.5
@@ -17788,6 +18456,7 @@ packages:
   - libre2-11 2025.11.05 hbb87c76_2
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libre2-11 >=2025.11.5
@@ -17801,6 +18470,7 @@ packages:
   - libre2-11 2026.12.08 h02ca46f_0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - libre2-11 >=2026.12.8
@@ -17817,6 +18487,7 @@ packages:
   - ncurses >=6.6,<7.0a0
   license: GPL-3.0-only
   license_family: GPL
+  purls: []
   run_exports:
     weak:
     - readline >=8.3,<9.0a0
@@ -17847,6 +18518,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/regex?source=hash-mapping
   run_exports: {}
   size: 476324
   timestamp: 1796955886894
@@ -17860,6 +18533,8 @@ packages:
   - python_abi 3.14.* *_cp314
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/regex?source=compressed-mapping
   run_exports: {}
   size: 471158
   timestamp: 1796955881818
@@ -17875,6 +18550,8 @@ packages:
   - __glibc >=2.17
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/rpds-py?source=compressed-mapping
   run_exports: {}
   size: 299753
   timestamp: 1795793783400
@@ -17888,6 +18565,8 @@ packages:
   - __glibc >=2.17
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/ruff?source=compressed-mapping
   run_exports: {}
   size: 9000181
   timestamp: 1796963124308
@@ -17900,6 +18579,7 @@ packages:
   - openssl >=3.5.2,<4.0a0
   license: Apache-2.0
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - s2n >=1.5.26,<1.5.27.0a0
@@ -17914,6 +18594,7 @@ packages:
   - openssl >=3.5.10,<4.0a0
   license: Apache-2.0
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - s2n >=1.7.15,<1.7.16.0a0
@@ -17928,6 +18609,7 @@ packages:
   - openssl >=3.5.7,<4.0a0
   license: Apache-2.0
   license_family: Apache
+  purls: []
   run_exports:
     weak:
     - s2n >=1.7.7,<1.7.8.0a0
@@ -17945,6 +18627,8 @@ packages:
   - __glibc >=2.17
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/safetensors?source=hash-mapping
   run_exports: {}
   size: 500275
   timestamp: 1795072571863
@@ -17960,6 +18644,8 @@ packages:
   - __glibc >=2.17
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/safetensors?source=hash-mapping
   run_exports: {}
   size: 500828
   timestamp: 1795072575183
@@ -17991,6 +18677,8 @@ packages:
   - scikit-learn >=1.2
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/scikit-image?source=compressed-mapping
   run_exports: {}
   size: 18657668
   timestamp: 1796102415024
@@ -18022,6 +18710,8 @@ packages:
   - scikit-learn >=1.2
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/scikit-image?source=compressed-mapping
   run_exports: {}
   size: 18703284
   timestamp: 1796102417748
@@ -18043,6 +18733,8 @@ packages:
   - python_abi 3.14.* *_cp314
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/scikit-learn?source=hash-mapping
   run_exports: {}
   size: 10692686
   timestamp: 1796886306705
@@ -18064,6 +18756,8 @@ packages:
   - numpy >=1.23,<3
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/scikit-learn?source=compressed-mapping
   run_exports: {}
   size: 10198151
   timestamp: 1796654979401
@@ -18086,6 +18780,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/scipy?source=hash-mapping
   run_exports: {}
   size: 17303931
   timestamp: 1779874783665
@@ -18108,6 +18804,8 @@ packages:
   - libblas >=3.9.0,<4.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/scipy?source=hash-mapping
   run_exports: {}
   size: 18157334
   timestamp: 1796435916740
@@ -18121,6 +18819,7 @@ packages:
   - libsigcpp 2.10.8
   license: LGPL-3.0-or-later
   license_family: LGPL
+  purls: []
   run_exports:
     weak:
     - sigcpp-2.0 >=2.10.8
@@ -18135,6 +18834,7 @@ packages:
   - __glibc >=2.17,<3.0.a0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - simdjson >=5.1.1,<5.2.0a0
@@ -18149,6 +18849,7 @@ packages:
   - libgcc >=15
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports:
     weak:
     - simdjson >=5.4.1,<5.5.0a0
@@ -18164,6 +18865,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/simplejson?source=hash-mapping
   run_exports: {}
   size: 209952
   timestamp: 1794394182179
@@ -18177,6 +18880,8 @@ packages:
   - python_abi 3.14.* *_cp314
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/simplejson?source=hash-mapping
   run_exports: {}
   size: 205757
   timestamp: 1794394187149
@@ -18195,6 +18900,8 @@ packages:
   - tomli
   license: BSD-2-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/sip?source=hash-mapping
   run_exports:
     weak:
     - sip >=6.10.0,<6.11.0a0
@@ -18209,6 +18916,7 @@ packages:
   - libgcc >=15
   - libstdcxx >=15
   license: BSL-1.0
+  purls: []
   run_exports:
     weak:
     - sleef >=3.9.0,<4.0a0
@@ -18223,6 +18931,7 @@ packages:
   - __glibc >=2.17,<3.0.a0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - snappy >=1.2.2,<1.3.0a0
@@ -18237,6 +18946,7 @@ packages:
   - libstdcxx >=15
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - snappy >=1.3.1,<1.4.0a0
@@ -18253,6 +18963,7 @@ packages:
   - ncurses >=6.6,<7.0a0
   - readline >=8.3,<9.0a0
   license: blessing
+  purls: []
   run_exports:
     weak:
     - libsqlite >=3.53.4,<4.0a0
@@ -18275,6 +18986,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/statsmodels?source=compressed-mapping
   run_exports: {}
   size: 13712595
   timestamp: 1790033614388
@@ -18295,6 +19008,8 @@ packages:
   - python_abi 3.14.* *_cp314
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/statsmodels?source=compressed-mapping
   run_exports: {}
   size: 14186732
   timestamp: 1790033647794
@@ -18321,6 +19036,7 @@ packages:
   - libstdcxx >=15
   license: BSD-2-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - svt-av1 >=4.3.0,<4.3.1.0a0
@@ -18336,6 +19052,7 @@ packages:
   - libstdcxx >=14
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports: {}
   size: 181262
   timestamp: 1762509955687
@@ -18350,6 +19067,7 @@ packages:
   - tcm 1.6.0 haa8c3ee_0
   license: Apache-2.0
   license_family: APACHE
+  purls: []
   run_exports: {}
   size: 193693
   timestamp: 1795194723036
@@ -18363,6 +19081,7 @@ packages:
   - libstdcxx >=15
   license: Apache-2.0 WITH LLVM-exception
   license_family: APACHE
+  purls: []
   run_exports: {}
   size: 62335
   timestamp: 1795194694115
@@ -18379,6 +19098,8 @@ packages:
   - __glibc >=2.17
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/tensorboard-data-server?source=hash-mapping
   run_exports: {}
   size: 3494880
   timestamp: 1764929829640
@@ -18395,6 +19116,8 @@ packages:
   - __glibc >=2.17
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/tensorboard-data-server?source=hash-mapping
   run_exports: {}
   size: 3491148
   timestamp: 1764929810070
@@ -18430,6 +19153,8 @@ packages:
   - __glibc >=2.17
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/tokenizers?source=hash-mapping
   run_exports: {}
   size: 2529260
   timestamp: 1797277674229
@@ -18448,6 +19173,8 @@ packages:
   - __glibc >=2.17
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/tokenizers?source=compressed-mapping
   run_exports: {}
   size: 2533349
   timestamp: 1797277666764
@@ -18529,6 +19256,8 @@ packages:
   - libwebp-base >=1.6.0,<2.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/torchvision?source=hash-mapping
   run_exports: {}
   size: 1489911
   timestamp: 1775790346710
@@ -18558,6 +19287,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/torchvision?source=hash-mapping
   run_exports: {}
   size: 3200737
   timestamp: 1775790345254
@@ -18587,6 +19318,8 @@ packages:
   - libnvjpeg >=13.0.1.86,<14.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/torchvision?source=hash-mapping
   run_exports: {}
   size: 2813535
   timestamp: 1775790347225
@@ -18616,6 +19349,8 @@ packages:
   - libcusolver >=11.7.5.82,<12.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/torchvision?source=hash-mapping
   run_exports: {}
   size: 3363084
   timestamp: 1787586788700
@@ -18639,6 +19374,8 @@ packages:
   - pytorch >=2.15.0,<2.16.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/torchvision?source=hash-mapping
   run_exports: {}
   size: 1405865
   timestamp: 1796091531773
@@ -18668,6 +19405,8 @@ packages:
   - libjpeg-turbo >=3.2.1,<4.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/torchvision?source=hash-mapping
   run_exports: {}
   size: 2725882
   timestamp: 1796091531057
@@ -18699,6 +19438,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/tornado?source=compressed-mapping
   run_exports: {}
   size: 1118335
   timestamp: 1796286637808
@@ -18712,6 +19453,8 @@ packages:
   - python_abi 3.14.* *_cp314
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/tornado?source=compressed-mapping
   run_exports: {}
   size: 1166097
   timestamp: 1796286633344
@@ -18727,6 +19470,8 @@ packages:
   - traitsui >=7.0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/traits?source=hash-mapping
   run_exports: {}
   size: 5384259
   timestamp: 1733996364722
@@ -18772,6 +19517,8 @@ packages:
   - cuda-cupti >=12.9.79,<13.0a0
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/triton?source=hash-mapping
   run_exports: {}
   size: 236155474
   timestamp: 1779452390686
@@ -18795,6 +19542,8 @@ packages:
   - zstd >=1.5.7,<1.6.0a0
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/triton?source=hash-mapping
   run_exports: {}
   size: 236216505
   timestamp: 1779452631156
@@ -18818,6 +19567,8 @@ packages:
   - libzlib >=1.3.2,<2.0a0
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/triton?source=hash-mapping
   run_exports: {}
   size: 40376752
   timestamp: 1781881962251
@@ -18840,6 +19591,8 @@ packages:
   - python_abi 3.14.* *_cp314
   - cuda-cupti >=13.4.92,<14.0a0
   license: MIT
+  purls:
+  - pkg:pypi/triton?source=hash-mapping
   run_exports: {}
   size: 61533286
   timestamp: 1797354128296
@@ -18852,6 +19605,8 @@ packages:
   - __glibc >=2.17,<3.0.a0
   - python_abi 3.11.* *_cp311
   license: BSD-3-Clause AND Apache-2.0 AND BSD-2-Clause AND MIT
+  purls:
+  - pkg:pypi/turbohtml?source=compressed-mapping
   run_exports: {}
   size: 2206288
   timestamp: 1797372218890
@@ -18871,6 +19626,8 @@ packages:
   - tqdm
   license: BSD-2-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/umap-learn?source=hash-mapping
   run_exports: {}
   size: 289733
   timestamp: 1794403092610
@@ -18890,6 +19647,8 @@ packages:
   - tqdm
   license: BSD-2-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/umap-learn?source=hash-mapping
   run_exports: {}
   size: 291645
   timestamp: 1794403097863
@@ -18903,6 +19662,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: Apache-2.0
   license_family: Apache
+  purls:
+  - pkg:pypi/unicodedata2?source=compressed-mapping
   run_exports: {}
   size: 422737
   timestamp: 1796322783654
@@ -18915,6 +19676,7 @@ packages:
   - libstdcxx >=15
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - uriparser >=0.9.9,<1.0a0
@@ -18929,6 +19691,7 @@ packages:
   - libstdcxx >=15
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - uriparser >=1.0.3,<2.0a0
@@ -18960,6 +19723,8 @@ packages:
   - __glibc >=2.17
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/wandb?source=hash-mapping
   run_exports: {}
   size: 19948425
   timestamp: 1796406082627
@@ -18989,6 +19754,8 @@ packages:
   - __glibc >=2.17
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/wandb?source=hash-mapping
   run_exports: {}
   size: 20051081
   timestamp: 1796406041812
@@ -19003,6 +19770,7 @@ packages:
   - libstdcxx >=13
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - wayland >=1.24.0,<2.0a0
@@ -19019,6 +19787,7 @@ packages:
   - libstdcxx >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - wayland >=1.26.0,<2.0a0
@@ -19038,6 +19807,8 @@ packages:
   - cpython >=3.11
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/wcwidth?source=compressed-mapping
   run_exports: {}
   size: 411944
   timestamp: 1796378376165
@@ -19050,6 +19821,7 @@ packages:
   - xorg-libxrender
   license: LGPL-3.0-or-later
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 36785212
   timestamp: 1776560717992
@@ -19063,6 +19835,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: BSD-2-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/wrapt?source=hash-mapping
   run_exports: {}
   size: 156661
   timestamp: 1793358795865
@@ -19076,6 +19850,8 @@ packages:
   - python_abi 3.14.* *_cp314
   license: BSD-2-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/wrapt?source=compressed-mapping
   run_exports: {}
   size: 157827
   timestamp: 1793358807107
@@ -19102,6 +19878,7 @@ packages:
   - libxcb >=1.17.0,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xcb-util >=0.4.1,<0.5.0a0
@@ -19119,6 +19896,7 @@ packages:
   - xcb-util-renderutil >=0.3.10,<0.4.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xcb-util-cursor >=0.1.6,<0.2.0a0
@@ -19134,6 +19912,7 @@ packages:
   - xcb-util >=0.4.1,<0.5.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xcb-util-image >=0.4.0,<0.5.0a0
@@ -19148,6 +19927,7 @@ packages:
   - libxcb >=1.17.0,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xcb-util-keysyms >=0.4.1,<0.5.0a0
@@ -19162,6 +19942,7 @@ packages:
   - libxcb >=1.17.0,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xcb-util-renderutil >=0.3.10,<0.4.0a0
@@ -19176,6 +19957,7 @@ packages:
   - libxcb >=1.17.0,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xcb-util-wm >=0.4.2,<0.5.0a0
@@ -19190,6 +19972,7 @@ packages:
   - xorg-libx11 >=1.8.14,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports: {}
   size: 441638
   timestamp: 1792698743043
@@ -19201,6 +19984,7 @@ packages:
   - __glibc >=2.17,<3.0.a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xorg-libice >=1.1.2,<2.0a0
@@ -19216,6 +20000,7 @@ packages:
   - libuuid >=2.42.2,<3.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xorg-libsm >=1.2.6,<2.0a0
@@ -19230,6 +20015,7 @@ packages:
   - libxcb >=1.17.0,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xorg-libx11 >=1.8.14,<2.0a0
@@ -19243,6 +20029,7 @@ packages:
   - libgcc >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xorg-libxau >=1.0.12,<2.0a0
@@ -19258,6 +20045,7 @@ packages:
   - xorg-libxfixes >=6.0.2,<7.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xorg-libxcomposite >=0.4.7,<1.0a0
@@ -19274,6 +20062,7 @@ packages:
   - xorg-libxrender >=0.9.13,<0.10.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xorg-libxcursor >=1.2.3,<2.0a0
@@ -19290,6 +20079,7 @@ packages:
   - xorg-libxfixes >=6.0.2,<7.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xorg-libxdamage >=1.1.6,<2.0a0
@@ -19303,6 +20093,7 @@ packages:
   - libgcc >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xorg-libxdmcp >=1.1.5,<2.0a0
@@ -19317,6 +20108,7 @@ packages:
   - xorg-libx11 >=1.8.13,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xorg-libxext >=1.3.7,<2.0a0
@@ -19331,6 +20123,7 @@ packages:
   - xorg-libx11 >=1.8.13,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xorg-libxfixes >=6.0.2,<7.0a0
@@ -19347,6 +20140,7 @@ packages:
   - xorg-libxfixes >=6.0.2,<7.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xorg-libxi >=1.8.4,<2.0a0
@@ -19363,6 +20157,7 @@ packages:
   - xorg-libxext >=1.3.7,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xorg-libxinerama >=1.1.6,<1.2.0a0
@@ -19379,6 +20174,7 @@ packages:
   - xorg-libxt >=1.3.1,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xorg-libxmu >=1.3.1,<2.0a0
@@ -19395,6 +20191,7 @@ packages:
   - xorg-libxrender >=0.9.12,<0.10.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xorg-libxrandr >=1.5.5,<2.0a0
@@ -19409,6 +20206,7 @@ packages:
   - xorg-libx11 >=1.8.13,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xorg-libxrender >=0.9.13,<0.10.0a0
@@ -19422,6 +20220,7 @@ packages:
   - libgcc >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xorg-libxshmfence >=1.3.3,<2.0a0
@@ -19438,6 +20237,7 @@ packages:
   - xorg-libx11 >=1.8.13,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xorg-libxt >=1.3.1,<2.0a0
@@ -19454,6 +20254,7 @@ packages:
   - xorg-libxi >=1.8.3,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xorg-libxtst >=1.2.6,<2.0a0
@@ -19469,6 +20270,7 @@ packages:
   - xorg-libxext >=1.3.7,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - xorg-libxxf86vm >=1.1.7,<2.0a0
@@ -19486,6 +20288,7 @@ packages:
   - xorg-libxmu >=1.2.1,<2.0a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports: {}
   size: 29107
   timestamp: 1767245767752
@@ -19497,6 +20300,7 @@ packages:
   - libgcc >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports: {}
   size: 28357
   timestamp: 1794116981641
@@ -19508,6 +20312,7 @@ packages:
   - __glibc >=2.17,<3.0.a0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports: {}
   size: 596340
   timestamp: 1788874111132
@@ -19519,6 +20324,7 @@ packages:
   - libgcc >=14
   license: BSD-2-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - xxhash >=0.8.3,<0.8.4.0a0
@@ -19535,6 +20341,7 @@ packages:
   - xz-gpl-tools 5.8.5 h82af818_0
   - xz-tools 5.8.5 h7cc23a3_0
   license: 0BSD AND LGPL-2.1-or-later AND GPL-2.0-or-later
+  purls: []
   run_exports:
     weak:
     - liblzma >=5.8.5,<6.0a0
@@ -19550,6 +20357,7 @@ packages:
   constrains:
   - xz 5.8.5.*
   license: 0BSD AND LGPL-2.1-or-later AND GPL-2.0-or-later
+  purls: []
   run_exports:
     weak:
     - liblzma >=5.8.5,<6.0a0
@@ -19565,6 +20373,7 @@ packages:
   constrains:
   - xz 5.8.5.*
   license: 0BSD AND LGPL-2.1-or-later
+  purls: []
   run_exports: {}
   size: 97391
   timestamp: 1796411108650
@@ -19576,6 +20385,7 @@ packages:
   - libgcc >=15
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - yaml >=0.2.7,<0.3.0a0
@@ -19594,6 +20404,8 @@ packages:
   - python_abi 3.11.* *_cp311
   license: Apache-2.0
   license_family: Apache
+  purls:
+  - pkg:pypi/yarl?source=compressed-mapping
   run_exports: {}
   size: 187464
   timestamp: 1794500590863
@@ -19610,6 +20422,8 @@ packages:
   - python_abi 3.14.* *_cp314
   license: Apache-2.0
   license_family: Apache
+  purls:
+  - pkg:pypi/yarl?source=hash-mapping
   run_exports: {}
   size: 188729
   timestamp: 1794500638309
@@ -19625,6 +20439,7 @@ packages:
   - krb5 >=1.21.3,<1.22.0a0
   license: MPL-2.0
   license_family: MOZILLA
+  purls: []
   run_exports:
     weak:
     - zeromq >=4.3.5,<4.4.0a0
@@ -19640,6 +20455,7 @@ packages:
   - libstdcxx >=15
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - zfp >=1.0.1,<2.0a0
@@ -19653,6 +20469,7 @@ packages:
   - libzlib 1.3.2 hc0fcb76_4
   license: Zlib
   license_family: Other
+  purls: []
   run_exports:
     weak:
     - libzlib >=1.3.2,<2.0a0
@@ -19667,6 +20484,7 @@ packages:
   - libstdcxx >=14
   license: Zlib
   license_family: Other
+  purls: []
   run_exports:
     weak:
     - zlib-ng >=2.2.5,<2.3.0a0
@@ -19681,6 +20499,7 @@ packages:
   - libstdcxx >=15
   license: Zlib
   license_family: Other
+  purls: []
   run_exports:
     weak:
     - zlib-ng >=2.3.3,<2.4.0a0
@@ -19708,6 +20527,7 @@ packages:
   - libzlib >=1.3.2,<2.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - zstd >=1.6.0,<1.7.0a0
@@ -19721,6 +20541,7 @@ packages:
   - python-gil
   license: MIT
   license_family: MIT
+  purls: []
   run_exports: {}
   size: 8144
   timestamp: 1784221492234
@@ -19732,6 +20553,8 @@ packages:
   - python
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/absl-py?source=compressed-mapping
   run_exports: {}
   size: 121380
   timestamp: 1791814996533
@@ -19755,6 +20578,8 @@ packages:
   - python
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/acres?source=hash-mapping
   run_exports: {}
   size: 22572
   timestamp: 1762519020731
@@ -19766,6 +20591,7 @@ packages:
   - hicolor-icon-theme
   - librsvg
   license: LGPL-3.0-or-later OR CC-BY-SA-3.0
+  purls: []
   run_exports: {}
   size: 687517
   timestamp: 1790100765464
@@ -19777,6 +20603,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/aenum?source=hash-mapping
   run_exports: {}
   size: 113247
   timestamp: 1796945967298
@@ -19787,6 +20615,8 @@ packages:
   - python >=3.10
   license: PSF-2.0
   license_family: PSF
+  purls:
+  - pkg:pypi/aiohappyeyeballs?source=hash-mapping
   run_exports: {}
   size: 24690
   timestamp: 1782986823268
@@ -19799,6 +20629,8 @@ packages:
   - typing_extensions >=4.2
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/aiosignal?source=hash-mapping
   run_exports: {}
   size: 13688
   timestamp: 1751626573984
@@ -19820,6 +20652,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/annotated-doc?source=compressed-mapping
   run_exports: {}
   size: 16671
   timestamp: 1795105791412
@@ -19831,6 +20665,8 @@ packages:
   - typing-extensions >=4.0.0
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/annotated-types?source=hash-mapping
   run_exports: {}
   size: 19461
   timestamp: 1784935220549
@@ -19841,6 +20677,8 @@ packages:
   - python >=3.6
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/antlr4-python3-runtime?source=hash-mapping
   run_exports: {}
   size: 101065
   timestamp: 1638309284042
@@ -19858,6 +20696,8 @@ packages:
   - winloop >=0.2.3
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/anyio?source=compressed-mapping
   run_exports: {}
   size: 186057
   timestamp: 1793540058382
@@ -19872,6 +20712,8 @@ packages:
   - argon2_cffi ==999
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/argon2-cffi?source=hash-mapping
   run_exports: {}
   size: 18715
   timestamp: 1749017288144
@@ -19885,6 +20727,8 @@ packages:
   - python
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/arrow?source=hash-mapping
   run_exports: {}
   size: 113854
   timestamp: 1760831179410
@@ -19897,6 +20741,8 @@ packages:
   - astroid >=2,<5
   license: Apache-2.0
   license_family: Apache
+  purls:
+  - pkg:pypi/asttokens?source=hash-mapping
   run_exports: {}
   size: 34639
   timestamp: 1783975742052
@@ -19908,6 +20754,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/async-lru?source=compressed-mapping
   run_exports: {}
   size: 27568
   timestamp: 1796926667778
@@ -19919,6 +20767,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/attrs?source=hash-mapping
   run_exports: {}
   size: 64927
   timestamp: 1773935801332
@@ -19932,6 +20782,8 @@ packages:
   - pytz >=2015.7
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/babel?source=compressed-mapping
   run_exports: {}
   size: 8311822
   timestamp: 1795734188932
@@ -19942,6 +20794,8 @@ packages:
   - python >=3.9
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/backoff?source=hash-mapping
   run_exports: {}
   size: 18816
   timestamp: 1733771192649
@@ -19954,6 +20808,8 @@ packages:
   - typing-extensions
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/beautifulsoup4?source=hash-mapping
   run_exports: {}
   size: 92704
   timestamp: 1780853175566
@@ -19964,6 +20820,8 @@ packages:
   - python >=3.9
   license: BSD-2-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/boolean-py?source=hash-mapping
   run_exports: {}
   size: 29946
   timestamp: 1743687383956
@@ -19974,6 +20832,8 @@ packages:
   - python >=3.6
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/bounded-pool-executor?source=hash-mapping
   run_exports: {}
   size: 6996
   timestamp: 1635175240515
@@ -19993,6 +20853,7 @@ packages:
   depends:
   - __unix
   license: ISC
+  purls: []
   run_exports: {}
   size: 123617
   timestamp: 1795239311426
@@ -20006,6 +20867,8 @@ packages:
   - python
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/cachecontrol?source=hash-mapping
   run_exports: {}
   size: 24722
   timestamp: 1794919209247
@@ -20020,6 +20883,8 @@ packages:
   - tqdm
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/captum?source=hash-mapping
   run_exports: {}
   size: 246481
   timestamp: 1776412296455
@@ -20039,6 +20904,8 @@ packages:
   - ca-certificates >=2026.11.20
   - python >=3.10
   license: ISC
+  purls:
+  - pkg:pypi/certifi?source=compressed-mapping
   run_exports: {}
   size: 13845
   timestamp: 1795250605936
@@ -20053,6 +20920,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/choreographer?source=compressed-mapping
   run_exports: {}
   size: 49464
   timestamp: 1790163165928
@@ -20064,6 +20933,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/ci-info?source=hash-mapping
   run_exports: {}
   size: 15461
   timestamp: 1770244486956
@@ -20075,6 +20946,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/click?source=compressed-mapping
   run_exports: {}
   size: 112921
   timestamp: 1794046236533
@@ -20086,6 +20959,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/cloudpickle?source=compressed-mapping
   run_exports: {}
   size: 27601
   timestamp: 1795162952370
@@ -20096,6 +20971,8 @@ packages:
   - python >=3.9
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/colorama?source=hash-mapping
   run_exports: {}
   size: 27011
   timestamp: 1733218222191
@@ -20107,6 +20984,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/comm?source=hash-mapping
   run_exports: {}
   size: 14690
   timestamp: 1753453984907
@@ -20118,6 +20997,8 @@ packages:
   - six
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/configobj?source=hash-mapping
   run_exports: {}
   size: 37629
   timestamp: 1734075539654
@@ -20129,6 +21010,7 @@ packages:
   - python >=3.11,<3.12.0a0
   - python_abi * *_cp311
   license: Python-2.0
+  purls: []
   run_exports: {}
   size: 49161
   timestamp: 1793014358592
@@ -20140,6 +21022,7 @@ packages:
   - python >=3.14,<3.15.0a0
   - python_abi * *_cp314
   license: Python-2.0
+  purls: []
   run_exports: {}
   size: 51392
   timestamp: 1796778513441
@@ -20152,6 +21035,7 @@ packages:
   constrains:
   - __cuda_arch <0.0a0
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports:
     weak:
     - cuda-arch >=7.5
@@ -20163,6 +21047,7 @@ packages:
   depends:
   - cuda-version >=12.9,<12.10.0a0
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 197249
   timestamp: 1749218394213
@@ -20172,6 +21057,7 @@ packages:
   depends:
   - cuda-version >=13.5,<13.6.0a0
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 218064
   timestamp: 1796881982293
@@ -20182,6 +21068,7 @@ packages:
   - cudatoolkit 12.9|12.9.*
   - __cuda >=12
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 21578
   timestamp: 1746134436166
@@ -20192,6 +21079,7 @@ packages:
   - __cuda >=13
   - cudatoolkit 13.5|13.5.*
   license: LicenseRef-NVIDIA-End-User-License-Agreement
+  purls: []
   run_exports: {}
   size: 21361
   timestamp: 1793820338666
@@ -20209,6 +21097,8 @@ packages:
   - python
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/cwevals?source=hash-mapping
   run_exports: {}
   size: 118511
   timestamp: 1795213007240
@@ -20220,6 +21110,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/cycler?source=hash-mapping
   run_exports: {}
   size: 14778
   timestamp: 1764466758386
@@ -20236,6 +21128,8 @@ packages:
   - python
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/cyclonedx-python-lib?source=hash-mapping
   run_exports: {}
   size: 202197
   timestamp: 1796078427598
@@ -20249,6 +21143,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/dataclasses-json?source=hash-mapping
   run_exports: {}
   size: 32744
   timestamp: 1765156866143
@@ -20275,6 +21171,8 @@ packages:
   - python
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/datasets?source=hash-mapping
   run_exports: {}
   size: 367571
   timestamp: 1766170230908
@@ -20285,6 +21183,8 @@ packages:
   - python >=3.6
   license: PSF-2.0
   license_family: PSF
+  purls:
+  - pkg:pypi/defusedxml?source=hash-mapping
   run_exports: {}
   size: 24062
   timestamp: 1615232388757
@@ -20296,6 +21196,8 @@ packages:
   - wrapt <3,>=1.10
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/deprecated?source=hash-mapping
   run_exports: {}
   size: 15896
   timestamp: 1768934186726
@@ -20307,6 +21209,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/dill?source=hash-mapping
   run_exports: {}
   size: 94889
   timestamp: 1764517905571
@@ -20317,6 +21221,8 @@ packages:
   - python >=3.9
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/distro?source=hash-mapping
   run_exports: {}
   size: 41773
   timestamp: 1734729953882
@@ -20337,6 +21243,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/editables?source=hash-mapping
   run_exports: {}
   size: 13160
   timestamp: 1776172429816
@@ -20347,6 +21255,8 @@ packages:
   - python >=3.9
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/et-xmlfile?source=hash-mapping
   run_exports: {}
   size: 21908
   timestamp: 1733749746332
@@ -20360,6 +21270,8 @@ packages:
   - requests
   license: Apache-2.0
   license_family: Apache
+  purls:
+  - pkg:pypi/etelemetry?source=hash-mapping
   run_exports: {}
   size: 11684
   timestamp: 1734985894404
@@ -20371,6 +21283,8 @@ packages:
   - typing_extensions >=4.6.0
   - python
   license: MIT and PSF-2.0
+  purls:
+  - pkg:pypi/exceptiongroup?source=compressed-mapping
   run_exports: {}
   size: 24576
   timestamp: 1795172939981
@@ -20381,6 +21295,8 @@ packages:
   - python >=3.10
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/execnet?source=hash-mapping
   run_exports: {}
   size: 39499
   timestamp: 1762974150770
@@ -20391,6 +21307,8 @@ packages:
   - python >=3.11
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/executing?source=compressed-mapping
   run_exports: {}
   size: 32653
   timestamp: 1791894647138
@@ -20402,6 +21320,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/filelock?source=compressed-mapping
   run_exports: {}
   size: 191391
   timestamp: 1797281279828
@@ -20410,6 +21330,7 @@ packages:
   md5: 0c96522c6bdaed4b1566d11387caaf45
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports: {}
   size: 397370
   timestamp: 1566932522327
@@ -20418,6 +21339,7 @@ packages:
   md5: 34893075a5c9e55cdafac56607368fc6
   license: OFL-1.1
   license_family: Other
+  purls: []
   run_exports: {}
   size: 96530
   timestamp: 1620479909603
@@ -20426,6 +21348,7 @@ packages:
   md5: 4d59c254e01d9cde7957100457e2d5fb
   license: OFL-1.1
   license_family: Other
+  purls: []
   run_exports: {}
   size: 700814
   timestamp: 1620479612257
@@ -20434,6 +21357,7 @@ packages:
   md5: 1df978a6efeb98fa80b96f2860b9b280
   license: Ubuntu-font-1.0
   license_family: Other
+  purls: []
   run_exports: {}
   size: 1619009
   timestamp: 1794346192807
@@ -20444,6 +21368,7 @@ packages:
   - fonts-conda-forge
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports: {}
   size: 3667
   timestamp: 1566974674465
@@ -20457,6 +21382,7 @@ packages:
   - font-ttf-source-code-pro
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports: {}
   size: 4059
   timestamp: 1762351264405
@@ -20478,6 +21404,8 @@ packages:
   - sympy >=1.3,!=1.10
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/formulaic?source=hash-mapping
   run_exports: {}
   size: 90142
   timestamp: 1780453843138
@@ -20489,6 +21417,8 @@ packages:
   - python
   license: MPL-2.0
   license_family: MOZILLA
+  purls:
+  - pkg:pypi/fqdn?source=compressed-mapping
   run_exports: {}
   size: 28558
   timestamp: 1790601212080
@@ -20500,6 +21430,8 @@ packages:
   - python >=3.7
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/freetype-py?source=hash-mapping
   run_exports: {}
   size: 58932
   timestamp: 1650983451848
@@ -20510,6 +21442,8 @@ packages:
   - python >=3.10
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/fsspec?source=hash-mapping
   run_exports: {}
   size: 146592
   timestamp: 1761840236679
@@ -20547,6 +21481,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/git-filter-repo?source=hash-mapping
   run_exports: {}
   size: 78437
   timestamp: 1765799455107
@@ -20558,6 +21494,8 @@ packages:
   - smmap >=3.0.1,<6
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/gitdb?source=hash-mapping
   run_exports: {}
   size: 53136
   timestamp: 1735887290843
@@ -20571,6 +21509,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/gitpython?source=hash-mapping
   run_exports: {}
   size: 186188
   timestamp: 1792007726948
@@ -20583,6 +21523,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/h11?source=hash-mapping
   run_exports: {}
   size: 39069
   timestamp: 1767729720872
@@ -20596,6 +21538,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/h2?source=hash-mapping
   run_exports: {}
   size: 100789
   timestamp: 1785796355216
@@ -20613,6 +21557,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/hatchling?source=compressed-mapping
   run_exports: {}
   size: 62916
   timestamp: 1793191159729
@@ -20623,6 +21569,8 @@ packages:
   - python >=3.10
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/hpack?source=hash-mapping
   run_exports: {}
   size: 32884
   timestamp: 1782283986153
@@ -20635,6 +21583,8 @@ packages:
   - webencodings
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/html5lib?source=hash-mapping
   run_exports: {}
   size: 94853
   timestamp: 1734075276288
@@ -20651,6 +21601,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/httpcore?source=hash-mapping
   run_exports: {}
   size: 49483
   timestamp: 1745602916758
@@ -20669,6 +21621,8 @@ packages:
   - trio >=0.34.0,<1.0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/httpcore2?source=compressed-mapping
   run_exports: {}
   size: 57147
   timestamp: 1796653915647
@@ -20683,6 +21637,8 @@ packages:
   - python >=3.11
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/httpx?source=compressed-mapping
   run_exports: {}
   size: 64911
   timestamp: 1795769689060
@@ -20707,6 +21663,8 @@ packages:
   - wsproto >=1.2
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/httpx2?source=compressed-mapping
   run_exports: {}
   size: 89462
   timestamp: 1796653915647
@@ -20727,6 +21685,8 @@ packages:
   - python
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/huggingface-hub?source=compressed-mapping
   run_exports: {}
   size: 580471
   timestamp: 1789926993861
@@ -20740,6 +21700,8 @@ packages:
   - python >=3.10
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/hydra-core?source=hash-mapping
   run_exports: {}
   size: 124613
   timestamp: 1797007234445
@@ -20751,6 +21713,8 @@ packages:
   - joblib >=0.14.0
   - python >=3.9
   license: Apache-2.0 AND BSD-3-Clause AND MIT
+  purls:
+  - pkg:pypi/hydra-joblib-launcher?source=hash-mapping
   run_exports: {}
   size: 20539
   timestamp: 1753426340819
@@ -20761,6 +21725,8 @@ packages:
   - python >=3.9
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/hyperframe?source=hash-mapping
   run_exports: {}
   size: 17397
   timestamp: 1737618427549
@@ -20772,6 +21738,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/idna?source=compressed-mapping
   run_exports: {}
   size: 180228
   timestamp: 1796998177875
@@ -20785,6 +21753,8 @@ packages:
   - python
   license: BSD-2-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/imageio?source=compressed-mapping
   run_exports: {}
   size: 321586
   timestamp: 1794826636502
@@ -20807,6 +21777,8 @@ packages:
   - lazy-importer >=0.1
   - python
   license: Apache-2.0
+  purls:
+  - pkg:pypi/importlib-metadata?source=compressed-mapping
   run_exports: {}
   size: 39335
   timestamp: 1797404922675
@@ -20820,6 +21792,8 @@ packages:
   - importlib-resources >=7.1.0,<7.1.1.0a0
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/importlib-resources?source=hash-mapping
   run_exports: {}
   size: 34809
   timestamp: 1776068839274
@@ -20830,6 +21804,8 @@ packages:
   - python >=3.11
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/iniconfig?source=compressed-mapping
   run_exports: {}
   size: 14485
   timestamp: 1791588553866
@@ -20840,6 +21816,8 @@ packages:
   - python >=3.9
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/interface-meta?source=hash-mapping
   run_exports: {}
   size: 18422
   timestamp: 1734284523576
@@ -20850,6 +21828,8 @@ packages:
   - python >=3.10
   license: BSD-2-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/invoke?source=hash-mapping
   run_exports: {}
   size: 133811
   timestamp: 1775579645825
@@ -20865,6 +21845,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/ipycanvas?source=hash-mapping
   run_exports: {}
   size: 92719
   timestamp: 1782890799425
@@ -20876,6 +21858,8 @@ packages:
   - python >=3.10
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/ipyevents?source=hash-mapping
   run_exports: {}
   size: 74044
   timestamp: 1761124408592
@@ -20903,6 +21887,8 @@ packages:
   - appnope >=0.1.2
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/ipykernel?source=hash-mapping
   run_exports: {}
   size: 129645
   timestamp: 1760967030510
@@ -20925,6 +21911,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/ipython?source=compressed-mapping
   run_exports: {}
   size: 752407
   timestamp: 1795432404380
@@ -20937,6 +21925,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/ipython-pygments-lexers?source=compressed-mapping
   run_exports: {}
   size: 15936
   timestamp: 1796378023365
@@ -20952,6 +21942,8 @@ packages:
   - widgetsnbextension >=4.0.16,<4.1.0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/ipywidgets?source=compressed-mapping
   run_exports: {}
   size: 115707
   timestamp: 1787052940568
@@ -20962,6 +21954,8 @@ packages:
   - python >=3.9
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/isodate?source=hash-mapping
   run_exports: {}
   size: 23778
   timestamp: 1733230826126
@@ -20973,6 +21967,8 @@ packages:
   - python >=3.9
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/isoduration?source=hash-mapping
   run_exports: {}
   size: 19832
   timestamp: 1733493720346
@@ -20984,6 +21980,8 @@ packages:
   - parso >=0.8.7,<0.9.0
   - python
   license: Apache-2.0 AND MIT
+  purls:
+  - pkg:pypi/jedi?source=compressed-mapping
   run_exports: {}
   size: 2717452
   timestamp: 1796805545975
@@ -20996,6 +21994,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/jinja2?source=hash-mapping
   run_exports: {}
   size: 120685
   timestamp: 1764517220861
@@ -21008,6 +22008,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/joblib?source=compressed-mapping
   run_exports: {}
   size: 228858
   timestamp: 1788177170105
@@ -21018,6 +22020,8 @@ packages:
   - python >=3.11
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/json5?source=compressed-mapping
   run_exports: {}
   size: 41061
   timestamp: 1791598476126
@@ -21029,6 +22033,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/jsonpointer?source=compressed-mapping
   run_exports: {}
   size: 16488
   timestamp: 1794439671069
@@ -21044,6 +22050,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/jsonschema?source=compressed-mapping
   run_exports: {}
   size: 82084
   timestamp: 1787579299493
@@ -21056,6 +22064,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/jsonschema-specifications?source=hash-mapping
   run_exports: {}
   size: 19236
   timestamp: 1757335715225
@@ -21075,6 +22085,7 @@ packages:
   - webcolors >=24.6.0
   license: MIT
   license_family: MIT
+  purls: []
   run_exports: {}
   size: 4809
   timestamp: 1787579299493
@@ -21089,6 +22100,8 @@ packages:
   constrains:
   - nodejs >=22
   license: Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND ISC AND MIT
+  purls:
+  - pkg:pypi/jupyter-builder?source=compressed-mapping
   run_exports: {}
   size: 894320
   timestamp: 1797101260178
@@ -21102,6 +22115,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/jupyter-lsp?source=hash-mapping
   run_exports: {}
   size: 61633
   timestamp: 1775136333147
@@ -21119,6 +22134,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/jupyter-client?source=compressed-mapping
   run_exports: {}
   size: 118962
   timestamp: 1787929615607
@@ -21136,6 +22153,8 @@ packages:
   - pywin32 >=300
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/jupyter-core?source=hash-mapping
   run_exports: {}
   size: 65503
   timestamp: 1760643864586
@@ -21155,6 +22174,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/jupyter-events?source=hash-mapping
   run_exports: {}
   size: 24002
   timestamp: 1776861872237
@@ -21184,6 +22205,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/jupyter-server?source=compressed-mapping
   run_exports: {}
   size: 368842
   timestamp: 1796846884215
@@ -21196,6 +22219,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/jupyter-server-terminals?source=hash-mapping
   run_exports: {}
   size: 22052
   timestamp: 1768574057200
@@ -21220,6 +22245,8 @@ packages:
   - typing_extensions >=4.6.1
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/jupyterlab?source=compressed-mapping
   run_exports: {}
   size: 13646579
   timestamp: 1797265625621
@@ -21233,6 +22260,8 @@ packages:
   - jupyterlab >=4.0.8,<5.0.0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/jupyterlab-pygments?source=hash-mapping
   run_exports: {}
   size: 18711
   timestamp: 1733328194037
@@ -21251,6 +22280,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/jupyterlab-server?source=compressed-mapping
   run_exports: {}
   size: 51900
   timestamp: 1796749422842
@@ -21264,6 +22295,8 @@ packages:
   - jupyterlab >=4,<5
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/jupyterlab-widgets?source=hash-mapping
   run_exports: {}
   size: 219589
   timestamp: 1787045328396
@@ -21274,6 +22307,7 @@ packages:
   - sysroot_linux-64 ==2.28
   license: LGPL-2.0-or-later AND LGPL-2.0-or-later WITH exceptions AND GPL-2.0-or-later
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 1278712
   timestamp: 1765578681495
@@ -21287,6 +22321,8 @@ packages:
   - pytorch >=1.10
   license: Apache-2.0
   license_family: Apache
+  purls:
+  - pkg:pypi/kornia?source=hash-mapping
   run_exports: {}
   size: 545594
   timestamp: 1762607962308
@@ -21300,6 +22336,8 @@ packages:
   - pytorch >=2.5.1
   license: Apache-2.0
   license_family: Apache
+  purls:
+  - pkg:pypi/kornia?source=hash-mapping
   run_exports: {}
   size: 1311549
   timestamp: 1796476114533
@@ -21310,6 +22348,8 @@ packages:
   - python >=3.10
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/lark?source=hash-mapping
   run_exports: {}
   size: 94312
   timestamp: 1761596921009
@@ -21320,6 +22360,8 @@ packages:
   - python >=3.6
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/lark-parser?source=hash-mapping
   run_exports: {}
   size: 86134
   timestamp: 1725742423890
@@ -21330,6 +22372,8 @@ packages:
   - python >=3.11
   - python
   license: Apache-2.0
+  purls:
+  - pkg:pypi/lazy-importer?source=hash-mapping
   run_exports: {}
   size: 27814
   timestamp: 1797358257259
@@ -21341,6 +22385,8 @@ packages:
   - python >=3.11
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/lazy-loader?source=compressed-mapping
   run_exports: {}
   size: 15985
   timestamp: 1790248688216
@@ -21351,6 +22397,7 @@ packages:
   - __unix
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 3082544
   timestamp: 1797026830668
@@ -21361,6 +22408,7 @@ packages:
   - __unix
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 3088791
   timestamp: 1797026898631
@@ -21371,6 +22419,7 @@ packages:
   - __unix
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 3098943
   timestamp: 1797026914713
@@ -21381,6 +22430,7 @@ packages:
   - __unix
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 20426446
   timestamp: 1797026845349
@@ -21391,6 +22441,7 @@ packages:
   - __unix
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 19798747
   timestamp: 1797026914587
@@ -21401,6 +22452,7 @@ packages:
   - __unix
   license: GPL-3.0-only WITH GCC-exception-3.1
   license_family: GPL
+  purls: []
   run_exports: {}
   size: 22492897
   timestamp: 1797026930375
@@ -21413,6 +22465,8 @@ packages:
   - python
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/license-expression?source=hash-mapping
   run_exports: {}
   size: 120884
   timestamp: 1753294907822
@@ -21437,6 +22491,8 @@ packages:
   - urllib3 >=1.25.3
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/lightly?source=hash-mapping
   run_exports: {}
   size: 178049
   timestamp: 1794345388369
@@ -21449,6 +22505,8 @@ packages:
   - python >=3.9
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/lightly-utils?source=hash-mapping
   run_exports: {}
   size: 12262
   timestamp: 1735071037718
@@ -21462,6 +22520,8 @@ packages:
   - typing_extensions
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/lightning-utilities?source=hash-mapping
   run_exports: {}
   size: 32379
   timestamp: 1772138325789
@@ -21473,6 +22533,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/logistro?source=hash-mapping
   run_exports: {}
   size: 15543
   timestamp: 1762185534234
@@ -21483,6 +22545,8 @@ packages:
   - python >=2
   license: PSF-2.0
   license_family: PSF
+  purls:
+  - pkg:pypi/looseversion?source=hash-mapping
   run_exports: {}
   size: 14298
   timestamp: 1688586611887
@@ -21495,6 +22559,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/markdown?source=compressed-mapping
   run_exports: {}
   size: 94149
   timestamp: 1795642290804
@@ -21506,6 +22572,8 @@ packages:
   - python >=3.10
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/markdown-it-py?source=compressed-mapping
   run_exports: {}
   size: 74305
   timestamp: 1794422554733
@@ -21516,6 +22584,8 @@ packages:
   - packaging >=17.0
   - python >=3.10
   license: MIT AND BSD-3-Clause
+  purls:
+  - pkg:pypi/marshmallow?source=hash-mapping
   run_exports: {}
   size: 95005
   timestamp: 1777392296426
@@ -21528,6 +22598,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/matplotlib-inline?source=compressed-mapping
   run_exports: {}
   size: 16480
   timestamp: 1796205842703
@@ -21549,6 +22621,8 @@ packages:
   - python >=3.9
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/mdurl?source=hash-mapping
   run_exports: {}
   size: 14465
   timestamp: 1733255681319
@@ -21560,6 +22634,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/mistune?source=compressed-mapping
   run_exports: {}
   size: 103476
   timestamp: 1792409478700
@@ -21570,6 +22646,8 @@ packages:
   - python >=3.10
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/mpmath?source=hash-mapping
   run_exports: {}
   size: 464918
   timestamp: 1773662068273
@@ -21580,6 +22658,8 @@ packages:
   - python >=3.9
   license: Apache-2.0
   license_family: Apache
+  purls:
+  - pkg:pypi/munkres?source=hash-mapping
   run_exports: {}
   size: 15851
   timestamp: 1749895533014
@@ -21591,6 +22671,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/mypy-extensions?source=compressed-mapping
   run_exports: {}
   size: 13303
   timestamp: 1795802978040
@@ -21618,6 +22700,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/narwhals?source=compressed-mapping
   run_exports: {}
   size: 321830
   timestamp: 1796794777152
@@ -21633,6 +22717,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/nbclient?source=compressed-mapping
   run_exports: {}
   size: 29971
   timestamp: 1788212974885
@@ -21661,6 +22747,8 @@ packages:
   - nbconvert ==7.18.0 *_0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/nbconvert?source=compressed-mapping
   run_exports: {}
   size: 205454
   timestamp: 1796923407475
@@ -21676,6 +22764,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/nbformat?source=compressed-mapping
   run_exports: {}
   size: 107750
   timestamp: 1787133512599
@@ -21686,6 +22776,8 @@ packages:
   - python >=3.9
   license: BSD-2-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/nest-asyncio?source=hash-mapping
   run_exports: {}
   size: 11543
   timestamp: 1733325673691
@@ -21702,6 +22794,8 @@ packages:
   - pandas >=2.0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/networkx?source=hash-mapping
   run_exports: {}
   size: 1587439
   timestamp: 1765215107045
@@ -21718,6 +22812,8 @@ packages:
   - pandas >=2.0
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/networkx?source=compressed-mapping
   run_exports: {}
   size: 1642541
   timestamp: 1790068597221
@@ -21733,6 +22829,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/nibabel?source=hash-mapping
   run_exports: {}
   size: 2770866
   timestamp: 1780969059111
@@ -21763,6 +22861,8 @@ packages:
   - xvfbwrapper
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/nipype?source=hash-mapping
   run_exports: {}
   size: 2107380
   timestamp: 1746452556312
@@ -21790,6 +22890,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/notebook?source=compressed-mapping
   run_exports: {}
   size: 4797326
   timestamp: 1797271296604
@@ -21801,6 +22903,8 @@ packages:
   - python >=3.9
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/notebook-shim?source=hash-mapping
   run_exports: {}
   size: 16817
   timestamp: 1733408419340
@@ -21813,6 +22917,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/objgraph?source=hash-mapping
   run_exports: {}
   size: 24099
   timestamp: 1793409697222
@@ -21824,6 +22930,8 @@ packages:
   - python >=3.9
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/odfpy?source=hash-mapping
   run_exports: {}
   size: 105874
   timestamp: 1734511869535
@@ -21837,6 +22945,8 @@ packages:
   - typing_extensions
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/omegaconf?source=hash-mapping
   run_exports: {}
   size: 167304
   timestamp: 1791613761073
@@ -21848,6 +22958,8 @@ packages:
   - typing-extensions >=4.5.0
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/opentelemetry-api?source=compressed-mapping
   run_exports: {}
   size: 56032
   timestamp: 1796463306778
@@ -21860,6 +22972,8 @@ packages:
   - python >=3.11
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/opentelemetry-exporter-otlp-proto-common?source=hash-mapping
   run_exports: {}
   size: 23684
   timestamp: 1796753422697
@@ -21871,6 +22985,8 @@ packages:
   - python >=3.11
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/opentelemetry-proto?source=hash-mapping
   run_exports: {}
   size: 51354
   timestamp: 1796455621061
@@ -21885,6 +23001,8 @@ packages:
   - typing_extensions >=4.5.0
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/opentelemetry-sdk?source=hash-mapping
   run_exports: {}
   size: 106245
   timestamp: 1796497093665
@@ -21898,6 +23016,8 @@ packages:
   - typing_extensions >=4.5.0
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/opentelemetry-semantic-conventions?source=hash-mapping
   run_exports: {}
   size: 141976
   timestamp: 1796477727972
@@ -21909,6 +23029,8 @@ packages:
   - typing_utils
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/overrides?source=hash-mapping
   run_exports: {}
   size: 30139
   timestamp: 1734587755455
@@ -21923,6 +23045,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/p-tqdm?source=hash-mapping
   run_exports: {}
   size: 13632
   timestamp: 1788687848692
@@ -21934,6 +23058,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/packageurl-python?source=hash-mapping
   run_exports: {}
   size: 33897
   timestamp: 1764001202900
@@ -21945,6 +23071,8 @@ packages:
   - python
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/packaging?source=compressed-mapping
   run_exports: {}
   size: 123480
   timestamp: 1795582404902
@@ -21956,6 +23084,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/pandocfilters?source=compressed-mapping
   run_exports: {}
   size: 15513
   timestamp: 1790829434421
@@ -21970,6 +23100,8 @@ packages:
   - python >=3.11
   license: LGPL-2.1-or-later
   license_family: LGPL
+  purls:
+  - pkg:pypi/paramiko?source=hash-mapping
   run_exports: {}
   size: 163395
   timestamp: 1792301920321
@@ -21981,6 +23113,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/parso?source=compressed-mapping
   run_exports: {}
   size: 82489
   timestamp: 1796819320405
@@ -21995,6 +23129,8 @@ packages:
   - python >=3.9
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/pathos?source=hash-mapping
   run_exports: {}
   size: 53346
   timestamp: 1744896517532
@@ -22005,6 +23141,8 @@ packages:
   - python >=3.10
   license: MPL-2.0
   license_family: MOZILLA
+  purls:
+  - pkg:pypi/pathspec?source=hash-mapping
   run_exports: {}
   size: 56559
   timestamp: 1777271601895
@@ -22017,6 +23155,8 @@ packages:
   - python >=3.10
   - python
   license: BSD-2-Clause AND PSF-2.0
+  purls:
+  - pkg:pypi/patsy?source=hash-mapping
   run_exports: {}
   size: 193838
   timestamp: 1788106018957
@@ -22027,6 +23167,8 @@ packages:
   - ptyprocess >=0.5
   - python >=3.9
   license: ISC
+  purls:
+  - pkg:pypi/pexpect?source=hash-mapping
   run_exports: {}
   size: 53561
   timestamp: 1733302019362
@@ -22037,6 +23179,8 @@ packages:
   - python >=3.13.0a0
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/pip?source=hash-mapping
   run_exports: {}
   size: 1177084
   timestamp: 1762776338614
@@ -22049,6 +23193,8 @@ packages:
   - wheel
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/pip?source=hash-mapping
   run_exports: {}
   size: 1177534
   timestamp: 1762776258783
@@ -22060,6 +23206,8 @@ packages:
   - python >=3.6
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/pip-api?source=hash-mapping
   run_exports: {}
   size: 105443
   timestamp: 1720569935582
@@ -22083,6 +23231,8 @@ packages:
   - python
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/pip-audit?source=hash-mapping
   run_exports: {}
   size: 56024
   timestamp: 1797173131152
@@ -22095,6 +23245,8 @@ packages:
   - python >=3.9
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/pip-requirements-parser?source=hash-mapping
   run_exports: {}
   size: 113962
   timestamp: 1734796725791
@@ -22105,6 +23257,8 @@ packages:
   - python >=3.11
   - python
   license: MIT
+  purls:
+  - pkg:pypi/platformdirs?source=compressed-mapping
   run_exports: {}
   size: 96663
   timestamp: 1797372287052
@@ -22119,6 +23273,8 @@ packages:
   - ipywidgets >=7.6
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/plotly?source=hash-mapping
   run_exports: {}
   size: 4432034
   timestamp: 1795598102951
@@ -22130,6 +23286,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/pluggy?source=compressed-mapping
   run_exports: {}
   size: 30111
   timestamp: 1792063298993
@@ -22140,6 +23298,8 @@ packages:
   - python >=3.9
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/ply?source=hash-mapping
   run_exports: {}
   size: 49052
   timestamp: 1733239818090
@@ -22151,6 +23311,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/pox?source=hash-mapping
   run_exports: {}
   size: 28265
   timestamp: 1768998241130
@@ -22162,6 +23324,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/ppft?source=hash-mapping
   run_exports: {}
   size: 35537
   timestamp: 1769007436649
@@ -22175,6 +23339,8 @@ packages:
   - typing-extensions
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/pqdm?source=hash-mapping
   run_exports: {}
   size: 12479
   timestamp: 1736588158290
@@ -22185,6 +23351,8 @@ packages:
   - python >=3.11
   license: Apache-2.0
   license_family: Apache
+  purls:
+  - pkg:pypi/prometheus-client?source=compressed-mapping
   run_exports: {}
   size: 64941
   timestamp: 1797417088058
@@ -22198,6 +23366,8 @@ packages:
   - prompt_toolkit 3.0.53
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/prompt-toolkit?source=hash-mapping
   run_exports: {}
   size: 276081
   timestamp: 1785160613307
@@ -22214,6 +23384,7 @@ packages:
   - rdflib >=7.1.1,<8
   license: MIT
   license_family: MIT
+  purls: []
   run_exports: {}
   size: 8043
   timestamp: 1795604094689
@@ -22224,6 +23395,8 @@ packages:
   - python >=3.10
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/prov?source=hash-mapping
   run_exports: {}
   size: 143449
   timestamp: 1795604091780
@@ -22233,6 +23406,8 @@ packages:
   depends:
   - python >=3.9
   license: ISC
+  purls:
+  - pkg:pypi/ptyprocess?source=hash-mapping
   run_exports: {}
   size: 19457
   timestamp: 1733302371990
@@ -22243,6 +23418,8 @@ packages:
   - python >=3.11
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/pure-eval?source=compressed-mapping
   run_exports: {}
   size: 18473
   timestamp: 1789159440378
@@ -22254,6 +23431,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/puremagic?source=hash-mapping
   run_exports: {}
   size: 45735
   timestamp: 1751686224320
@@ -22266,6 +23445,8 @@ packages:
   - python
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/py-serializable?source=hash-mapping
   run_exports: {}
   size: 42560
   timestamp: 1793973673641
@@ -22280,6 +23461,8 @@ packages:
   - pybind11-abi ==11
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/pybind11?source=compressed-mapping
   run_exports: {}
   size: 251088
   timestamp: 1786199539429
@@ -22294,6 +23477,8 @@ packages:
   - pybind11-abi ==12
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/pybind11?source=hash-mapping
   run_exports: {}
   size: 254992
   timestamp: 1786200320545
@@ -22302,6 +23487,7 @@ packages:
   md5: f0599959a2447c1e544e216bddf393fa
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - pybind11-abi ==11
@@ -22312,6 +23498,7 @@ packages:
   md5: 09aeb0e36d083ddb10904928445191fb
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports:
     weak:
     - pybind11-abi ==12
@@ -22328,6 +23515,8 @@ packages:
   - pybind11-abi ==11
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/pybind11-global?source=compressed-mapping
   run_exports: {}
   size: 244363
   timestamp: 1786199539429
@@ -22342,6 +23531,8 @@ packages:
   - pybind11-abi ==12
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/pybind11-global?source=hash-mapping
   run_exports: {}
   size: 247376
   timestamp: 1786200320545
@@ -22353,6 +23544,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/pycparser?source=compressed-mapping
   run_exports: {}
   size: 68212
   timestamp: 1792687210543
@@ -22368,6 +23561,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/pydantic?source=compressed-mapping
   run_exports: {}
   size: 363491
   timestamp: 1795122247924
@@ -22381,6 +23576,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/pydot?source=hash-mapping
   run_exports: {}
   size: 150656
   timestamp: 1766345630713
@@ -22392,6 +23589,8 @@ packages:
   - python
   license: BSD-2-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/pygments?source=compressed-mapping
   run_exports: {}
   size: 959376
   timestamp: 1786995678795
@@ -22408,6 +23607,8 @@ packages:
   - setuptools
   license: BSD-2-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/pynndescent?source=hash-mapping
   run_exports: {}
   size: 126836
   timestamp: 1796133276029
@@ -22418,6 +23619,8 @@ packages:
   - python >=3.11
   - python
   license: MIT
+  purls:
+  - pkg:pypi/pyparsing?source=compressed-mapping
   run_exports: {}
   size: 112262
   timestamp: 1797400779129
@@ -22438,6 +23641,8 @@ packages:
   - pytest-faulthandler >=2
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/pytest?source=compressed-mapping
   run_exports: {}
   size: 326683
   timestamp: 1793214631903
@@ -22452,6 +23657,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/pytest-cov?source=hash-mapping
   run_exports: {}
   size: 29559
   timestamp: 1774139250481
@@ -22463,6 +23670,8 @@ packages:
   - python >=3.11
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/pytest-mock?source=hash-mapping
   run_exports: {}
   size: 28824
   timestamp: 1792254892113
@@ -22477,6 +23686,8 @@ packages:
   constrains:
   - psutil >=3.0
   license: MIT
+  purls:
+  - pkg:pypi/pytest-xdist?source=compressed-mapping
   run_exports: {}
   size: 42418
   timestamp: 1797347362590
@@ -22489,6 +23700,7 @@ packages:
   - python 3.11.*
   license: MIT
   license_family: MIT
+  purls: []
   run_exports:
     weak:
     - _python_abi3_support 1.*
@@ -22504,6 +23716,8 @@ packages:
   - python
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/python-dateutil?source=compressed-mapping
   run_exports: {}
   size: 90142
   timestamp: 1793535232782
@@ -22515,6 +23729,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/python-dotenv?source=compressed-mapping
   run_exports: {}
   size: 28844
   timestamp: 1790859080558
@@ -22526,6 +23742,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/fastjsonschema?source=compressed-mapping
   run_exports: {}
   size: 257481
   timestamp: 1793637414172
@@ -22536,6 +23754,7 @@ packages:
   - cpython 3.11.18.*
   - python_abi * *_cp311
   license: Python-2.0
+  purls: []
   run_exports: {}
   size: 49169
   timestamp: 1793014366277
@@ -22546,6 +23765,7 @@ packages:
   - cpython 3.14.11.*
   - python_abi * *_cp314
   license: Python-2.0
+  purls: []
   run_exports: {}
   size: 51380
   timestamp: 1796778520466
@@ -22557,6 +23777,8 @@ packages:
   - python >=3.9
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/graphviz?source=hash-mapping
   run_exports: {}
   size: 38837
   timestamp: 1749998558249
@@ -22568,6 +23790,8 @@ packages:
   - typing_extensions
   license: BSD-2-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/python-json-logger?source=compressed-mapping
   run_exports: {}
   size: 19367
   timestamp: 1786872772907
@@ -22582,6 +23806,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/kaleido?source=hash-mapping
   run_exports: {}
   size: 54859
   timestamp: 1795175760123
@@ -22593,6 +23819,8 @@ packages:
   - python
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/tzdata?source=compressed-mapping
   run_exports: {}
   size: 141245
   timestamp: 1793205938858
@@ -22604,6 +23832,7 @@ packages:
   - python 3.11.* *_cpython
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports: {}
   size: 6770
   timestamp: 1788302830198
@@ -22638,6 +23867,8 @@ packages:
   - typing_extensions >=4.0.0
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/pytorch-lightning?source=hash-mapping
   run_exports: {}
   size: 426375
   timestamp: 1703184350828
@@ -22649,6 +23880,7 @@ packages:
   - python >=2.7
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports: {}
   size: 4856
   timestamp: 1646866525560
@@ -22661,6 +23893,7 @@ packages:
   - qtconsole-base >=5.7.2,<5.7.3.0a0
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports: {}
   size: 8549
   timestamp: 1774450526675
@@ -22679,6 +23912,8 @@ packages:
   - traitlets
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/qtconsole?source=hash-mapping
   run_exports: {}
   size: 103142
   timestamp: 1774450507445
@@ -22690,6 +23925,8 @@ packages:
   - python >=3.9
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/qtpy?source=hash-mapping
   run_exports: {}
   size: 63041
   timestamp: 1749167192680
@@ -22703,6 +23940,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/rdflib?source=hash-mapping
   run_exports: {}
   size: 488680
   timestamp: 1770995041015
@@ -22717,6 +23956,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/referencing?source=hash-mapping
   run_exports: {}
   size: 51788
   timestamp: 1760379115194
@@ -22732,6 +23973,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/reportlab?source=compressed-mapping
   run_exports: {}
   size: 1757103
   timestamp: 1796146187772
@@ -22764,6 +24007,8 @@ packages:
   - chardet >=3.0.2,<8
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/requests?source=hash-mapping
   run_exports: {}
   size: 68709
   timestamp: 1778851103479
@@ -22775,6 +24020,8 @@ packages:
   - six
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/rfc3339-validator?source=hash-mapping
   run_exports: {}
   size: 10209
   timestamp: 1733600040800
@@ -22785,6 +24032,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/rfc3986-validator?source=hash-mapping
   run_exports: {}
   size: 7818
   timestamp: 1598024297745
@@ -22797,6 +24046,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/rfc3987-syntax?source=hash-mapping
   run_exports: {}
   size: 22913
   timestamp: 1752876729969
@@ -22811,6 +24062,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/rich?source=hash-mapping
   run_exports: {}
   size: 208577
   timestamp: 1775991661559
@@ -22823,6 +24076,8 @@ packages:
   - python >=3.10
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/rlpycairo?source=hash-mapping
   run_exports: {}
   size: 15558
   timestamp: 1756864268077
@@ -22857,6 +24112,8 @@ packages:
   - tomli >=1.2.2
   - python
   license: Apache-2.0
+  purls:
+  - pkg:pypi/scikit-build-core?source=compressed-mapping
   run_exports: {}
   size: 376409
   timestamp: 1797397146790
@@ -22869,6 +24126,7 @@ packages:
   - statsmodels >=0.12
   license: BSD-3-Clause
   license_family: BSD
+  purls: []
   run_exports: {}
   size: 6876
   timestamp: 1733730113224
@@ -22885,6 +24143,8 @@ packages:
   - seaborn =0.13.2=*_3
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/seaborn?source=hash-mapping
   run_exports: {}
   size: 227843
   timestamp: 1733730112409
@@ -22897,6 +24157,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/send2trash?source=compressed-mapping
   run_exports: {}
   size: 26404
   timestamp: 1794494271624
@@ -22907,6 +24169,8 @@ packages:
   - python >=3.10
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/setuptools?source=hash-mapping
   run_exports: {}
   size: 678888
   timestamp: 1769601206751
@@ -22917,6 +24181,8 @@ packages:
   - python >=3.10
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/shellingham?source=hash-mapping
   run_exports: {}
   size: 15018
   timestamp: 1762858315311
@@ -22928,6 +24194,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/six?source=hash-mapping
   run_exports: {}
   size: 18455
   timestamp: 1753199211006
@@ -22939,6 +24207,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/smmap?source=hash-mapping
   run_exports: {}
   size: 27262
   timestamp: 1781021238494
@@ -22949,6 +24219,8 @@ packages:
   - python >=3.10
   license: Apache-2.0
   license_family: Apache
+  purls:
+  - pkg:pypi/sniffio?source=hash-mapping
   run_exports: {}
   size: 15698
   timestamp: 1762941572482
@@ -22969,6 +24241,8 @@ packages:
   - python >=3.9
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/sortedcontainers?source=hash-mapping
   run_exports: {}
   size: 28657
   timestamp: 1738440459037
@@ -22979,6 +24253,8 @@ packages:
   - python >=3.11
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/soupsieve?source=compressed-mapping
   run_exports: {}
   size: 60888
   timestamp: 1797123845285
@@ -22992,6 +24268,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/sparse?source=hash-mapping
   run_exports: {}
   size: 136105
   timestamp: 1793003886478
@@ -23133,6 +24411,8 @@ packages:
   - python >=3.9
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/stack-data?source=hash-mapping
   run_exports: {}
   size: 26988
   timestamp: 1733569565672
@@ -23147,6 +24427,8 @@ packages:
   - python >=3.10
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/sympy?source=hash-mapping
   run_exports: {}
   size: 4661767
   timestamp: 1771952371059
@@ -23159,6 +24441,7 @@ packages:
   - tzdata
   license: LGPL-2.0-or-later AND LGPL-2.0-or-later WITH exceptions AND GPL-2.0-or-later
   license_family: GPL
+  purls: []
   run_exports:
     strong:
     - __glibc >=2.28,<3.0.a0
@@ -23182,6 +24465,8 @@ packages:
   - python
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/tensorboard?source=hash-mapping
   run_exports: {}
   size: 5250339
   timestamp: 1779644105575
@@ -23203,6 +24488,8 @@ packages:
   - python
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/tensorboard?source=compressed-mapping
   run_exports: {}
   size: 5235577
   timestamp: 1790966508574
@@ -23217,6 +24504,8 @@ packages:
   - python
   license: BSD-2-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/terminado?source=compressed-mapping
   run_exports: {}
   size: 35714
   timestamp: 1796844824122
@@ -23227,6 +24516,8 @@ packages:
   - python >=3.11
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/threadpoolctl?source=compressed-mapping
   run_exports: {}
   size: 37101
   timestamp: 1794307004320
@@ -23241,6 +24532,8 @@ packages:
   - matplotlib-base >=3.3
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/tifffile?source=hash-mapping
   run_exports: {}
   size: 182232
   timestamp: 1765719846531
@@ -23256,6 +24549,8 @@ packages:
   - matplotlib-base >=3.3
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/tifffile?source=hash-mapping
   run_exports: {}
   size: 239163
   timestamp: 1797158402045
@@ -23272,6 +24567,8 @@ packages:
   - python
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/timm?source=hash-mapping
   run_exports: {}
   size: 1816593
   timestamp: 1796830426148
@@ -23283,6 +24580,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/toml?source=hash-mapping
   run_exports: {}
   size: 24017
   timestamp: 1764486833072
@@ -23294,6 +24593,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/tomli?source=compressed-mapping
   run_exports: {}
   size: 21687
   timestamp: 1791394576814
@@ -23304,6 +24605,8 @@ packages:
   - python >=3.9
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/tomli-w?source=hash-mapping
   run_exports: {}
   size: 12680
   timestamp: 1736962345843
@@ -23315,6 +24618,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/tomlkit?source=compressed-mapping
   run_exports: {}
   size: 53900
   timestamp: 1796808578204
@@ -23326,6 +24631,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/toolz?source=compressed-mapping
   run_exports: {}
   size: 56736
   timestamp: 1791368097449
@@ -23337,6 +24644,8 @@ packages:
   - pytorch >=1.6
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/torchinfo?source=hash-mapping
   run_exports: {}
   size: 25200
   timestamp: 1735141461719
@@ -23353,6 +24662,8 @@ packages:
   - typing_extensions
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/torchmetrics?source=hash-mapping
   run_exports: {}
   size: 398600
   timestamp: 1773827733172
@@ -23367,6 +24678,8 @@ packages:
   - envwrap >=0.2
   - ipywidgets >=6.0
   license: MPL-2.0 and MIT
+  purls:
+  - pkg:pypi/tqdm?source=compressed-mapping
   run_exports: {}
   size: 96845
   timestamp: 1797378715273
@@ -23378,6 +24691,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/traitlets?source=hash-mapping
   run_exports: {}
   size: 116935
   timestamp: 1785761789772
@@ -23398,6 +24713,8 @@ packages:
   - python
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/transformers?source=hash-mapping
   run_exports: {}
   size: 5113778
   timestamp: 1795566846761
@@ -23409,6 +24726,8 @@ packages:
   - python
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/trove-classifiers?source=compressed-mapping
   run_exports: {}
   size: 24553
   timestamp: 1790234842223
@@ -23420,6 +24739,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/truststore?source=hash-mapping
   run_exports: {}
   size: 24467
   timestamp: 1791873594717
@@ -23435,6 +24756,8 @@ packages:
   - shellingham >=1.3.0
   - python
   license: MIT AND BSD-3-Clause
+  purls:
+  - pkg:pypi/typer?source=compressed-mapping
   run_exports: {}
   size: 187798
   timestamp: 1795705642530
@@ -23445,6 +24768,7 @@ packages:
   - typing_extensions ==4.16.0 pyhcf101f3_0
   license: PSF-2.0
   license_family: PSF
+  purls: []
   run_exports: {}
   size: 94080
   timestamp: 1783002732887
@@ -23457,6 +24781,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/typing-inspection?source=compressed-mapping
   run_exports: {}
   size: 20983
   timestamp: 1793805183548
@@ -23468,6 +24794,8 @@ packages:
   - python
   license: PSF-2.0
   license_family: PSF
+  purls:
+  - pkg:pypi/typing-extensions?source=hash-mapping
   run_exports: {}
   size: 52631
   timestamp: 1783002732887
@@ -23480,6 +24808,8 @@ packages:
   - typing_extensions >=3.7.4
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/typing-inspect?source=hash-mapping
   run_exports: {}
   size: 14919
   timestamp: 1733845966415
@@ -23490,6 +24820,8 @@ packages:
   - python >=3.9
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/typing-utils?source=hash-mapping
   run_exports: {}
   size: 15183
   timestamp: 1733331395943
@@ -23505,6 +24837,7 @@ packages:
   sha256: 2b7ca858879f183ce2dcc65b300f48a0133d5430550f35b23d80d405a0788dbf
   md5: abccc3810d2b97e570dee487f2b46e38
   license: LicenseRef-Public-Domain
+  purls: []
   run_exports: {}
   size: 119208
   timestamp: 1792758382821
@@ -23515,6 +24848,8 @@ packages:
   - python >=3.9
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/uri-template?source=hash-mapping
   run_exports: {}
   size: 23990
   timestamp: 1733323714454
@@ -23526,6 +24861,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/urllib3?source=compressed-mapping
   run_exports: {}
   size: 114813
   timestamp: 1797321351617
@@ -23538,6 +24875,8 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/vulture?source=hash-mapping
   run_exports: {}
   size: 30309
   timestamp: 1797184560815
@@ -23548,6 +24887,8 @@ packages:
   - python >=3.10
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/webcolors?source=hash-mapping
   run_exports: {}
   size: 18987
   timestamp: 1761899393153
@@ -23559,6 +24900,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/webencodings?source=compressed-mapping
   run_exports: {}
   size: 15503
   timestamp: 1792563247408
@@ -23570,6 +24913,8 @@ packages:
   - python
   license: Apache-2.0
   license_family: APACHE
+  purls:
+  - pkg:pypi/websocket-client?source=compressed-mapping
   run_exports: {}
   size: 78254
   timestamp: 1788531123810
@@ -23582,6 +24927,8 @@ packages:
   - python
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/werkzeug?source=compressed-mapping
   run_exports: {}
   size: 260273
   timestamp: 1790550578594
@@ -23593,6 +24940,8 @@ packages:
   - python >=3.10
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/wheel?source=compressed-mapping
   run_exports: {}
   size: 34528
   timestamp: 1786613220176
@@ -23603,6 +24952,8 @@ packages:
   - python >=3.10
   license: BSD-3-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/widgetsnbextension?source=hash-mapping
   run_exports: {}
   size: 901988
   timestamp: 1787044664327
@@ -23613,6 +24964,8 @@ packages:
   - python >=3.10
   license: BSD-3-Clause AND BSD-4-Clause
   license_family: BSD
+  purls:
+  - pkg:pypi/xlrd?source=hash-mapping
   run_exports: {}
   size: 93671
   timestamp: 1756170155688
@@ -23623,6 +24976,8 @@ packages:
   - python
   license: BSD
   license_family: BSD
+  purls:
+  - pkg:pypi/xlwt?source=hash-mapping
   run_exports: {}
   size: 85227
   timestamp: 1531611142582
@@ -23633,6 +24988,8 @@ packages:
   - python >=3.11
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/xvfbwrapper?source=hash-mapping
   run_exports: {}
   size: 14805
   timestamp: 1794459060158
@@ -23644,6 +25001,32 @@ packages:
   - python
   license: MIT
   license_family: MIT
+  purls:
+  - pkg:pypi/zipp?source=compressed-mapping
   run_exports: {}
   size: 24791
   timestamp: 1792622774790
+- pypi: ./
+  name: champollion-pipeline
+  requires_python: '>=3.10'
+- pypi: ./external/champollion_V1
+  name: champollion-v1
+  requires_dist:
+  - numpy
+  - pandas
+  - scipy
+  - torch
+  - torchvision
+  - tensorboard
+  - hydra-core
+  - hydra-joblib-launcher
+  - omegaconf
+  - pytorch-lightning==2.1.3
+  - sparse
+- pypi: ./external/cortical_tiles
+  name: cortical-tiles
+  requires_python: '>=3.11'
+- pypi: git+https://github.com/neurospin/champollion_utils.git?tag=v0.5.0#43254fd8cbcf6de0b49ac002dbd15af3e64e68e9
+  name: champollion-utils
+  version: 0.5.0
+  requires_python: '>=3.10'

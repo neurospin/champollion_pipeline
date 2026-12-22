@@ -12,12 +12,14 @@ Clone the repository and install all dependencies:
 
 ```bash
 mkdir Champollion && cd Champollion
-git clone https://github.com/neurospin/champollion_pipeline.git
+git clone --recurse-submodules https://github.com/neurospin/champollion_pipeline.git
 cd champollion_pipeline
 pixi run install-all
 ```
 
-`install-all` initializes the git submodules (`champollion_V1` and `cortical_tiles`), installs them in editable mode, clones `champollion_utils`, and creates the `data/` directory.
+`pixi install` (or the first `pixi run`) installs `champollion_pipeline`, `champollion_utils` v0.5.0 and the two submodule packages (`champollion_V1`, `cortical_tiles`), each in the environments that use it, with no further install command. `install-all` initializes the git submodules, reinstalls `champollion_V1` and `cortical_tiles` in editable mode, creates the `data/` directory, and runs the smoke tests and the install health check.
+
+pixi installs `champollion_utils` v0.5.0 from its git tag. To work on a local copy, `pixi run install-utils` replaces it with the sibling clone `../champollion_utils` until the next pixi install of that environment.
 
 To enter the managed environment interactively:
 
@@ -39,7 +41,7 @@ Steps:
 4. Optionally install `external/champollion_V1` in editable mode.
 
 ```bash
-git clone https://github.com/neurospin/champollion_pipeline.git
+git clone --recurse-submodules https://github.com/neurospin/champollion_pipeline.git
 cd champollion_pipeline
 git submodule update --init
 

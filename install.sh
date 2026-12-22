@@ -79,6 +79,14 @@ require_minimum_pixi_version
 
 cd "$SCRIPT_DIR"
 
+# pixi cannot lock, install or run an environment whose editable path source is missing:
+# fetch the two submodules before the first pixi command (REQ-INSTALL-BDRABCZUK-281E85B29BDD).
+if [ -e "$SCRIPT_DIR/.git" ]; then
+    git submodule update --init external/champollion_V1 external/cortical_tiles
+else
+    echo "install.sh: $SCRIPT_DIR is not a git checkout; submodule init skipped (clone with --recurse-submodules)." >&2
+fi
+
 # Resolve the conda environment first: the wizard itself runs inside it and
 # needs rich, so 'pixi run setup' cannot be the first command.
 pixi install -e default
