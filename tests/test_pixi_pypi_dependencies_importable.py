@@ -15,6 +15,8 @@ hundreds of ``ModuleNotFoundError`` collection errors that looked like code fail
 """
 
 import inspect
+import os
+import subprocess
 import sys
 import time
 from importlib import metadata
@@ -184,10 +186,26 @@ def test_the_active_environment_provides_the_declared_pypi_dependencies() -> Non
     assert message is None, message
 
 
-def test_live_check_runs_in_a_blink() -> None:
-    start = time.perf_counter()
+def test_live_check_runs_in_a_blink(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The live check stays cheap: no subprocess, no module import, little CPU.
+
+    Wall-clock time is not measured: it fails under a parallel full suite. The checked work is
+    measured instead (structure), plus process CPU time, which other workers do not inflate.
+    """
+    spawned: list[object] = []
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: spawned.append(a))
+    modules_before = set(sys.modules)
+    cpu_start = time.process_time()
     check.check_environment(ROOT / "pixi.toml")
-    assert time.perf_counter() - start < 2.0
+    cpu_used = time.process_time() - cpu_start
+    imported = set(sys.modules) - modules_before
+    measures = os.environ.get("ALM_MEASURES")  # REQ-VENV-BDRABCZUK-19DFFC935DB9 budget env_check_cpu_s
+    if measures:
+        with open(measures, "a", encoding="utf-8") as handle:
+            handle.write(f"env_check_cpu_s={cpu_used}\n")
+    assert spawned == []
+    assert all(name.startswith(("importlib", "packaging", "tomllib")) for name in imported), imported
+    assert cpu_used < 2.0
 
 
 def test_session_start_stops_with_the_message_on_failure(monkeypatch: pytest.MonkeyPatch) -> None:
